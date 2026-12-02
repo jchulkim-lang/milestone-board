@@ -157,17 +157,73 @@
     return o;
   }
   function reloadFresh(){ try{ const u=new URL(location.href); u.searchParams.set("v", String(Date.now())); location.replace(u.toString()); }catch(_){ location.reload(); } }
+  /* ⚠ 새로고침 전에 **저장 대기분을 반드시 비운다** (2026-12-02, build 2026120215).
+     그전에는 4초 타이머가 저장 완료를 안 기다려서, 0.8초 디바운스에 걸려 있던 변경이 그대로 날아갔다.
+     사용자 지적: "작업 중인 데이터가 소실될 수 있습니다." */
+  async function flushThenReload(){
+    try{
+      if(remote && remote._t){ clearTimeout(remote._t); remote._t=null; }
+      if(typeof dirty!=="undefined" && dirty && typeof canEdit==="function" && canEdit()) await doPush();
+    }catch(_){}
+    reloadFresh();
+  }
   function blockOldVersion(){
-    if(_blocked) return; _blocked = true;
+    if(_blocked) return;
+    /* 차단 표시는 먼저 띄우되 **_blocked 는 저장을 비운 뒤에** 세운다 — doPush 가 _blocked 를 보고 포기한다 */
     try{ remote.active = false; }catch(_){}
     blockBoard("oldVersionBlock", "새 버전이 배포되었습니다",
-      "구버전에서는 데이터 보호를 위해 접속이 제한됩니다.<br>잠시 후 자동으로 최신 버전으로 새로고침됩니다.",
-      "지금 새로고침", reloadFresh);
-    setTimeout(reloadFresh, 4000);
+      "구버전에서는 데이터 보호를 위해 접속이 제한됩니다.<br>저장 중인 변경을 먼저 올린 뒤 새로고침합니다.",
+      "지금 새로고침", flushThenReload);
+    setTimeout(()=>{ flushThenReload(); }, 4000);
+  }
+
+  /* ===== 새 버전 안내(선택) — 2026-12-02, build 2026120215 =====================================
+     [stated] "새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다."
+     서버가 응답에 실어 준 `build` 가 내 버전보다 크면(= 호환은 깨지지 않은 기능 추가) 여기로 온다.
+     차단하지 않고 상단 배너만 띄운다. 계속 작업할 수 있다.
+     ⚠ 다만 무한정 두면 구버전이 남으므로, **안전한 순간**에 조용히 적용한다:
+        저장 대기 없음 + 입력 포커스 없음 + 열린 모달 없음 + 배너 뜬 지 5분 경과. */
+  let _newBuild = 0, _newBuildAt = 0, _newBuildTimer = 0;
+  function showNewBuild(b){
+    if(_blocked || _newBuild >= b) return;
+    _newBuild = b; _newBuildAt = Date.now();
+    let bar = document.getElementById("newBuildBar");
+    if(!bar){
+      bar = document.createElement("div"); bar.id = "newBuildBar";
+      bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99998;background:#1f2937;color:#fff;"
+        + "font-weight:700;font-size:13px;padding:9px 16px;display:flex;align-items:center;gap:10px;"
+        + "box-shadow:0 2px 10px rgba(0,0,0,.25)";
+      const msg = document.createElement("span");
+      msg.textContent = "새 버전이 배포됐습니다. 지금 작업을 계속해도 되고, 아무 때나 새로고침하면 적용됩니다.";
+      const sp = document.createElement("span"); sp.style.cssText = "flex:1";
+      const btn = document.createElement("button");
+      btn.textContent = "지금 새로고침";
+      btn.style.cssText = "background:#fff;color:#1f2937;border:0;border-radius:7px;padding:5px 12px;"
+        + "font-weight:800;font-size:12px;cursor:pointer";
+      btn.onclick = flushThenReload;
+      const later = document.createElement("button");
+      later.textContent = "나중에";
+      later.style.cssText = "background:transparent;color:#cbd5e1;border:1px solid #4b5563;border-radius:7px;"
+        + "padding:5px 10px;font-weight:700;font-size:12px;cursor:pointer";
+      later.onclick = ()=>{ bar.remove(); };     /* 배너만 닫는다 — 안전한 순간 자동 적용은 그대로 둔다 */
+      bar.appendChild(msg); bar.appendChild(sp); bar.appendChild(btn); bar.appendChild(later);
+      document.body.appendChild(bar);
+    }
+    if(!_newBuildTimer) _newBuildTimer = setInterval(()=>{
+      if(_blocked || !_newBuild) return;
+      if(Date.now() - _newBuildAt < 5*60*1000) return;              // 5분은 기다려 준다
+      if(typeof dirty!=="undefined" && dirty) return;               // 저장 대기 중이면 미룬다
+      if(typeof focusedControl==="function" && focusedControl()) return;   // 입력 중이면 미룬다
+      if(document.querySelector(".modal-bg.show, .pick.show")) return;     // 창을 열어 뒀으면 미룬다
+      clearInterval(_newBuildTimer); _newBuildTimer = 0;
+      flushThenReload();
+    }, 15000);
   }
 
   /* 세션이 끊겼을 때 — 예전엔 !r.ok 로 조용히 return 해서 낡은 화면을 계속 보여 줬다.
      이제는 명확히 알리고 폴링을 멈춘다(무한 401 재시도 방지). */
+  /* index.html 의 강제 새로고침(forceReloadAt)도 저장을 비우고 가도록 창구를 열어 둔다 */
+  try{ window.__msFlushReload = flushThenReload; }catch(_){}
   function blockSessionExpired(){
     if(_blocked) return; _blocked = true;
     try{ remote.active = false; }catch(_){}
@@ -201,6 +257,11 @@
         const j = await r.json();
         if(j.presence) showPresence(j.presence);
         showLastEdit(j.updatedBy, j.updatedAt);
+        /* 기능만 추가된 새 빌드 → 차단 없이 배너만 (unchanged 응답에도 build 가 들어 있다).
+           ⚠ 내 버전이 **숫자로 확실할 때만** 비교한다. 로컬(file://)에서는 `__APP_BUILD__` 가
+              치환되지 않아 APPVER() 가 숫자가 아니고, 그대로 비교하면 배너가 늘 떠 있게 된다. */
+        const _mine = Number(APPVER());
+        if(j.build && _mine > 0 && Number(j.build) > _mine) showNewBuild(Number(j.build));
         if(j.unchanged) return;                  // 서버와 버전 동일 — 할 일 없음
         const remoteData = (j.data && j.data.milestones) ? j.data : { milestones:[], tasks:[] };
         if(initial){

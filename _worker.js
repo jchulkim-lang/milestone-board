@@ -15,7 +15,20 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120214;
+const APP_BUILD = 2026120215;
+/* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
+   [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
+            그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
+            그치만 영향을 주는 콘텐츠는 무조건 강제 새로고침하고요"
+   그전까지는 `clientVersion < APP_BUILD` 면 **무조건 426 차단**이었다 → UI 만 바뀐 빌드에도
+   전원이 4초 뒤 강제로 튕겼다. 이제 두 갈래다:
+     · clientVersion < APP_MIN_BUILD           → 426 차단 (강제 새로고침)
+     · APP_MIN_BUILD ≤ clientVersion < APP_BUILD → 차단 안 함. 클라이언트가 배너만 띄운다(선택)
+   ⚠ **APP_MIN_BUILD 를 올릴 때 = 구버전과 호환이 깨질 때만.** 판정 기준:
+     올린다  — state 필드 추가·삭제·의미 변경 / mergeState3 변경 / 서버 가드 변경 / 트렐로 동기화 로직 변경
+     그대로 — UI·테마·새 모달·읽기 전용 기능 (영입 시뮬·획득처·캐릭터 뷰어가 전부 여기)
+   지금 값 2026120210 = dpEdit 서버 가드가 들어간 빌드(마지막으로 저장 경로가 바뀐 지점). */
+const APP_MIN_BUILD = 2026120210;
 function clientVersion(request){ const v = parseInt(request.headers.get("X-App-Version") || "0", 10); return isNaN(v) ? 0 : v; }
 
 function b64urlFromBytes(buf){ let s = btoa(String.fromCharCode(...new Uint8Array(buf))); return s.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
@@ -935,9 +948,10 @@ async function handleApi(request, env, url, ctx){
     return json({ ok:true });
   }
 
-  // 구버전 클라이언트 차단: 상태 동기화(읽기·쓰기) 자체를 막아 데이터 손상을 원천 봉쇄
-  if(p === "/api/state" && clientVersion(request) < APP_BUILD){
-    return json({ error:"version", reason:"upgrade-required", min:APP_BUILD }, 426);
+  /* 호환이 깨진 구버전만 차단: 상태 동기화(읽기·쓰기) 자체를 막아 데이터 손상을 원천 봉쇄.
+     그 위(기능만 추가된 버전)는 통과시키고, 응답의 `build` 를 보고 클라이언트가 배너를 띄운다. */
+  if(p === "/api/state" && clientVersion(request) < APP_MIN_BUILD){
+    return json({ error:"version", reason:"upgrade-required", min:APP_MIN_BUILD }, 426);
   }
   if(p === "/api/state" && request.method === "GET"){
     /* 요청 수 절감(2026-08-22): 접속자 하트비트·목록을 이 응답에 함께 실어 보낸다.
@@ -958,13 +972,13 @@ async function handleApi(request, env, url, ctx){
         presence = { users: results || [], count: (results||[]).length }; }catch(_){}
     }
     const rh = await renewHeader(user, env);          // 세션 자동 연장(요청 수 증가 없음)
-    if(!row) return json({ data:{ tasks:[], milestones:[] }, version:0, presence }, 200, rh);
+    if(!row) return json({ data:{ tasks:[], milestones:[] }, version:0, presence, build:APP_BUILD }, 200, rh);
     const known = Number(q.get("v"));
     if(Number.isFinite(known) && known === row.version && q.get("v")!==null){
-      return json({ unchanged:true, version:row.version, updatedAt:row.updated_at, updatedBy:row.updated_by, presence }, 200, rh);   // 본문만 생략(수정자 정보는 항상 보낸다)
+      return json({ unchanged:true, version:row.version, updatedAt:row.updated_at, updatedBy:row.updated_by, presence, build:APP_BUILD }, 200, rh);   // 본문만 생략(수정자·빌드는 항상 보낸다)
     }
     let data; try{ data = JSON.parse(row.data); }catch(_){ data = { tasks:[], milestones:[] }; }
-    return json({ data, version:row.version, updatedAt:row.updated_at, updatedBy:row.updated_by, presence }, 200, rh);
+    return json({ data, version:row.version, updatedAt:row.updated_at, updatedBy:row.updated_by, presence, build:APP_BUILD }, 200, rh);
   }
   if(p === "/api/state" && request.method === "PUT"){
     const role = await effectiveRole(env, user.email);

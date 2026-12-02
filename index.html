@@ -11062,8 +11062,13 @@ function triggerForceReload(){
   checkForceReload();
 }
 function doForceReload(){
-  try{ const u=new URL(location.href); u.searchParams.set("v", String(state.forceReloadAt||Date.now())); location.replace(u.toString()); }
-  catch(_){ location.reload(); }
+  /* ⚠ 저장 대기분을 먼저 비운다 (2026-12-02, build 2026120215). cloud.js 가 창구(`__msFlushReload`)를
+     열어 두면 그걸 쓰고, 로컬 단독(file://)이면 그냥 새로고침한다.
+     그전에는 5초 카운트다운이 저장 완료를 안 기다려서 디바운스(0.8초)에 걸린 변경이 날아갔다. */
+  const go = () => { try{ const u=new URL(location.href); u.searchParams.set("v", String(state.forceReloadAt||Date.now())); location.replace(u.toString()); }
+    catch(_){ location.reload(); } };
+  if(typeof window.__msFlushReload === "function"){ try{ window.__msFlushReload(); return; }catch(_){} }
+  go();
 }
 function checkForceReload(){
   if(reloadPending) return;
@@ -11080,7 +11085,7 @@ function checkForceReload(){
   btn.textContent="지금 새로고침";
   btn.style.cssText="background:#fff;color:#2563eb;border:0;border-radius:7px;padding:5px 12px;font-weight:800;font-size:12px;cursor:pointer";
   btn.onclick=doForceReload;
-  const upd=()=>{ msg.textContent="관리자가 업데이트를 적용했습니다. "+n+"초 후 자동 새로고침됩니다."; };
+  const upd=()=>{ msg.textContent="관리자가 업데이트를 적용했습니다. 저장 중인 변경을 올린 뒤 "+n+"초 후 새로고침됩니다."; };
   upd(); bar.appendChild(msg); bar.appendChild(btn); document.body.appendChild(bar);
   const iv=setInterval(()=>{ n--; if(n<=0){ clearInterval(iv); doForceReload(); } else upd(); },1000);
 }
