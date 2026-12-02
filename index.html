@@ -893,6 +893,15 @@
   .smx-kind.ch{ color:var(--gA); border-color:var(--gA); }
   .smx-note{ font-size:11px; color:var(--muted); margin:0 0 7px; line-height:1.6; }
   .smx-note b{ color:var(--gS); }
+  /* 데이터 이상 경고 — 같은 풀에서 서로 다른 ItemID 가 같은 이름을 쓰는 경우(텍스트 누락) */
+  .smx-warn{ border:1px solid #f59e0b; background:rgba(245,158,11,.10); border-radius:9px;
+     padding:8px 12px; margin:0 0 10px; font-size:11.5px; color:var(--text); line-height:1.65; }
+  .smx-warn .h{ font-weight:800; color:#f59e0b; }
+  .smx-warn .d{ color:var(--muted); font-size:11px; }
+  body.light .smx-warn{ background:#fff7ed; border-color:#fdba74; }
+  body.light .smx-warn .h{ color:#9a3412; }
+  .smx-dup{ color:#f59e0b; font-weight:800; margin-left:3px; }
+  body.light .smx-dup{ color:#9a3412; }
   /* ①과 ③을 좌우로 — [stated] "표를 왼쪽으로 몰고 잔여 공간에 넣어 한눈에 보고 싶다" */
   .smx-split{ display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1fr); gap:16px;
      align-items:start; margin-top:11px; }
@@ -8009,6 +8018,13 @@ function smDetail(did,N){
   const ex=smExact(S), rp=smMc(S,N,true), rn=smMc(S,N,false), truth=smD.truth[SM_TRUTH[did]]||null;
   const ids=[...new Set([...Object.keys(ex),...(truth?Object.keys(truth):[])])]
     .sort((x,y)=>(SM_ORD.indexOf(smGr(x))-SM_ORD.indexOf(smGr(y)))||((ex[y]||0)-(ex[x]||0)));
+  /* 같은 풀 안에서 **서로 다른 ItemID 가 같은 이름**을 쓰면 원본 텍스트가 누락된 것이다.
+     (2026-12-02 실제 사례: 1101301 넬린의 Item.Name 이 1101001 루니와 같은 501117 을 가리켰다)
+     확률은 ItemID 기준이라 계산엔 영향이 없지만, 표에서 둘을 구분할 수 없다. */
+  const byName={};
+  ids.forEach(i=>{ const n=String(smNm(i)); (byName[n]=byName[n]||[]).push(i); });
+  const dups=Object.keys(byName).filter(n=>byName[n].length>1);
+  const dupIds={}; dups.forEach(n=>byName[n].forEach(i=>dupIds[i]=1));
   let worst=0, rows="", nCh=0, nIt=0;
   ids.forEach(i=>{
     const t=truth?(truth[i]||0):null, e=ex[i]||0, m=(rn.heroes[i]||0)/N;
@@ -8017,6 +8033,7 @@ function smDetail(did,N){
     const isCh=smIsChar(i);
     rows+=`<tr><td class="l"><span class="smx-kind${isCh?' ch':''}">${isCh?'캐릭터':'재화'}</span>`
       +`<span class="sm-g sm-g${smGx(smGr(i))}">${smGx(smGr(i))}</span> ${escapeHtml(String(smNm(i)).replace("브레이커 - ",""))}`
+      +`${dupIds[i]?'<span class="smx-dup" title="같은 풀에 이름이 같은 다른 아이템이 있습니다">⚠</span>':''}`
       +`${pu?' <span class="sm-pu">PICKUP</span>':''} <span style="color:var(--muted)">${i}</span></td>`
       +`<td>${t===null?'—':smPct(t,2)}</td><td>${smPct(e,3)}</td><td>${smPct(m,3)}</td>`
       +`<td style="color:${d!==null&&d>0.00006?'#ef4444':'var(--muted)'}">${d===null?'—':(d*100).toFixed(4)+'%p'}</td>`
@@ -8071,6 +8088,11 @@ function smDetail(did,N){
         ${CH?`현금은 <b>${CH.unit.toFixed(2)}원/${escapeHtml(CH.flowerName)}</b>(정가 — 전 패키지 공통) × <b>${escapeHtml(smNm(b.NeedCurrencyID))} 1개 = ${escapeHtml(CH.gemName)} ${CH.gemPer}</b>(상시 교환) 기준입니다. 보너스 ${escapeHtml(CH.gemName)}까지 세면 실효 ${CH.eff.toFixed(2)}원 → 영입 1회 ${smWon(CH.wonEff)}.`
              +(CH.disc.length?` 한정 할인(${CH.disc.map(x=>escapeHtml(CH.gemName)+" "+x.per+"/개, "+escapeHtml(x.limit)).join(" · ")})은 뺐습니다.`:"")
             :`이 영입은 재화를 ${escapeHtml((smD.cash&&smD.cash.gemName)||"보석")}으로 사는 상시 교환이 없어 현금 환산을 하지 않습니다.`}</div>
+      ${dups.length?`<div class="smx-warn"><span class="h">⚠ 이름 중복 ${dups.length}건 — 원본 테이블의 텍스트가 누락된 것으로 보입니다</span><br>
+        ${dups.map(n=>`<b>${escapeHtml(n)}</b> → ${byName[n].join(" · ")}`).join("<br>")}
+        <div class="d">서로 다른 아이템인데 <code>Item.Name</code> 의 텍스트 ID가 같습니다.
+          확률은 ItemID 기준이라 <b>계산에는 영향이 없고</b>, 표에서 둘을 구분할 수 없을 뿐입니다.
+          <code>TextItem</code> 에 빠진 이름을 넣고 <code>Item.Name</code> 을 고친 뒤 <code>gacha.json</code> 을 다시 빌드하면 사라집니다.</div></div>`:""}
       <div class="smx-prob">
         <div class="smx-pc"><div class="k">표기 S 확률</div><div class="v">${smPct(base,2)}</div>
           <div class="n">유저에게 공시되는 값</div></div>
