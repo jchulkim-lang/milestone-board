@@ -845,6 +845,13 @@
   .sm-log .r .no{ color:var(--muted); font-size:10.5px; min-width:40px; }
   .sm-log .r .pt{ margin-left:auto; font-size:10px; color:#f59e0b; font-weight:700; }
   body.light .sm-log .r .pt{ color:#9a3412; }
+  .sm-tabs{ display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+  .sm-tab{ font:inherit; font-size:11.5px; font-weight:700; border:1px solid var(--line); background:var(--panel);
+     color:var(--muted); border-radius:999px; padding:3px 11px; cursor:pointer; white-space:nowrap; }
+  .sm-tab:hover{ color:var(--text); background:var(--panel2); }
+  .sm-tab.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .sm-tab .kd{ font-weight:600; opacity:.75; font-size:10px; margin-left:3px; }
+  .sm-tabgap{ width:1px; height:16px; background:var(--line); margin:0 4px; }
   .sm-assume{ background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:10px 13px;
      font-size:11.5px; color:var(--muted); line-height:1.65; }
   .sm-assume b{ color:var(--text); }
@@ -2910,6 +2917,7 @@
         <button class="meta-btn" id="smRun">↻ 다시 돌리기</button>
         <span class="gx-src" id="smNote"></span>
       </div>
+      <div class="sm-tabs" id="smTabs" style="margin:0 0 9px"></div>
       <div class="sm-main" id="smMain"></div>
       <div class="modal-actions"><div class="gx-src">읽기 전용 — 보드에 아무것도 저장하지 않습니다.</div>
         <div class="right"><button class="btn" data-close>닫기</button></div></div>
@@ -7758,7 +7766,7 @@ function ncxDownload(){
      ⚠ ①의 몬테카를로는 반드시 천장을 빼고 돌릴 것. 천장을 넣으면 값이 올라가는데 그게 불일치처럼 보인다.
    - 확률 모델(검증 완료): 등급 추첨(분모 1000) → 그 등급 풀에서 EachRate 가중. 등급은 Item.Grade 로 조인.
    ⚠ 가정 5가지는 화면 하단에 그대로 노출한다 — 데이터만으로 판정이 안 되는 것들이다. [[gacha-tables]] */
-let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null;
+let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null, smTab="all";
 const SM_ORD=["Grade_S","Grade_A","Grade_B","Grade_C","Grade_D"];
 /* 표기 확률표 ↔ 배너 대응. ⚠ PickUpData 는 3개뿐이라 **두 번째 픽업 배너(500102)는 대조표가 없다**
    — Pool 5002 의 픽업 영웅이 5001 과 달라서 Special 을 갖다 대면 2%p 넘게 어긋난다(확인함). */
@@ -7826,7 +7834,7 @@ function smKind(b){
 function smSummary(N0){
   /* 요약표는 배너 수만큼 몬테카를로를 돌린다 → 5만 회로 제한해 창이 바로 뜨게 한다.
      정밀한 값은 아래 상세(선택한 배너)에서 고른 횟수로 본다. */
-  const N=Math.min(N0,50000);
+  const N=Math.min(N0,30000);
   /* 영웅 영입을 먼저, 그 다음 의상·쿠지. 같은 종류 안에서는 Order 순. */
   const kindOrd=x=> x.GachaType==="Kuji" ? 2 : (x.GachaItemType==="Costume" ? 1 : 0);
   const rows=smD.banners.filter(smLive)
@@ -7880,7 +7888,7 @@ function smSummary(N0){
   });
   return html+`</tbody></table>`
     + (off.length?`<div class="sm-hint">· <b>${off.length}종</b>은 <code>Gacha.Enable = false</code> 라 숨겼습니다 — ${off.map(b=>escapeHtml(b.title||String(b.DataID))).join(" · ")}</div>`:"")
-    + `<div class="sm-hint">영웅 영입 줄을 누르면 아래에 그 배너의 상세 검증이 펼쳐집니다. 이 표의 「실제 S」는 ${N.toLocaleString()}회 기준(요약용)이고, 상세는 고른 횟수로 돌립니다. 의상·쿠지는 확률 체계가 달라(분모 1,000,000 · 재고 소진형) 확률 합만 점검합니다.</div>`;
+    + `<div class="sm-hint">영웅 영입 줄을 누르면 그 탭으로 이동합니다. 이 표의 「실제 S」는 ${N.toLocaleString()}회 기준(여러 배너를 한꺼번에 돌려서 가볍게 잡은 값)이고, 각 탭의 상세는 고른 횟수로 돌립니다. 의상·쿠지는 확률 체계가 달라(분모 1,000,000 · 재고 소진형) 확률 합만 점검합니다.</div>`;
 }
 function smDetail(did,N){
   const S=smSetup(did); if(!S) return "";
@@ -7955,6 +7963,58 @@ function smDetail(did,N){
         <span class="sm-gauge"><i id="smAb" style="width:0;background:var(--muted)"></i></span></div>
       <div class="sm-log" id="smLog"></div></div></div>`;
 }
+/* 탭 — [stated] 2026-12-02 "영입이 탭으로 노출되고, 탭을 선택하면 하위의 확률 검증이 노출되는 형태로".
+   첫 탭은 「전체 비교」(옛 요약표), 그 다음이 켜져 있는 배너들. 영웅 → 의상·쿠지 순. */
+function smTabsHtml(){
+  const kindOrd=x=> x.GachaType==="Kuji" ? 2 : (x.GachaItemType==="Costume" ? 1 : 0);
+  const list=smD.banners.filter(smLive).sort((a,b)=>(kindOrd(a)-kindOrd(b))||((a.Order||0)-(b.Order||0)));
+  let html=`<button type="button" class="sm-tab ${smTab==="all"?"on":""}" data-smtab="all">📊 전체 비교</button>`;
+  let prev=null;
+  list.forEach(b=>{
+    const k=kindOrd(b);
+    if(prev!==null && k!==prev) html+=`<span class="sm-tabgap"></span>`;
+    prev=k;
+    html+=`<button type="button" class="sm-tab ${smTab==b.DataID?"on":""}" data-smtab="${b.DataID}"`
+      +` title="${escapeHtml((b.desc||"").slice(0,120))}">${escapeHtml(b.title||String(b.DataID))}`
+      +`<span class="kd">${smKind(b)}</span></button>`;
+  });
+  return html;
+}
+/* 의상·쿠지 상세 — 확률 체계가 영웅과 다르다(분모 1,000,000 · 재고 소진 · 회차별 티켓) */
+function smCostumeDetail(did){
+  const b=smD.banners.find(x=>x.DataID==did); if(!b) return "";
+  const cp=smD.cprob.filter(p=>p.GroupID===b.GachaProbabilityGroupID).sort((x,y)=>x.Rank-y.Rank);
+  const pool={}; smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID).forEach(p=>pool[p.Rank]=p);
+  const sum=cp.reduce((a,p)=>a+p.RankProbability,0);
+  const stock=Object.values(pool).reduce((a,p)=>a+(p.StockCount||0),0);
+  const tk=smD.ticket.filter(t=>t.GroupID===b.StockTicketGroupID).sort((x,y)=>x.RoundCount-y.RoundCount);
+  const vd = cp.length ? (sum===1000000?`<span class="sm-v ok">확률 합 100%</span>`
+                                       :`<span class="sm-v bad">합 ${(sum/10000).toFixed(2)}%</span>`)
+                       : `<span class="sm-v warn">확률표 없음</span>`;
+  const rows=cp.map(p=>{ const it=pool[p.Rank]||{};
+    return `<tr><td class="l">Rank ${p.Rank}</td>
+      <td class="l">${escapeHtml(it.ItemID?smNm(it.ItemID):"—")}</td>
+      <td>${(p.RankProbability/10000).toFixed(2)}%</td>
+      <td>${it.BundleCount>0?it.BundleCount+"개":"—"}</td>
+      <td>${it.StockCount>0?it.StockCount+"개":"—"}</td></tr>`; }).join("");
+  const tkRows=tk.length?`<div style="margin-top:12px;font-size:11.5px;font-weight:700">회차별 티켓 소모</div>
+      <table class="sm-tb" style="margin-top:4px"><thead><tr><th class="l">회차</th>${tk.map(t=>`<th>${t.RoundCount}</th>`).join("")}</tr></thead>
+      <tbody><tr><td class="l">티켓</td>${tk.map(t=>`<td>${t.RoundTicketCount}</td>`).join("")}</tr></tbody></table>
+      <div class="sm-hint">총 ${tk.reduce((a,t)=>a+t.RoundTicketCount,0)}장이면 ${tk.length}회차를 모두 비웁니다.</div>`:"";
+  return `<div class="sm-sec"><div class="sm-sh"><h4>확률 · 재고 점검</h4>
+      <span class="d">${smKind(b)} — 분모 1,000,000 · 재고 소진형이라 영웅 영입과 계산이 다릅니다</span>
+      <span class="sp"></span>${vd}</div>
+    <div class="sm-b">
+      <div class="sm-cards">
+        <div class="sm-card"><div class="k">랭크</div><div class="v">${cp.length}종</div><div class="n">확률 합 ${(sum/10000).toFixed(2)}%</div></div>
+        <div class="sm-card"><div class="k">총 재고</div><div class="v">${stock}개</div><div class="n">다 뽑으면 소진</div></div>
+        <div class="sm-card"><div class="k">필요 재화</div><div class="v" style="font-size:14px">${escapeHtml(smNm(b.NeedCurrencyID))}</div><div class="n">${b.StockTicketGroupID>0?"회차별 티켓 누진":"—"}</div></div>
+      </div>
+      <table class="sm-tb" style="margin-top:11px"><thead><tr><th class="l">랭크</th><th class="l">보상</th><th>확률</th><th>수량</th><th>재고</th></tr></thead><tbody>${rows}</tbody></table>
+      ${tkRows}
+      <div class="sm-hint">⚠ 재고가 줄면 남은 랭크의 실효 확률이 올라갑니다 — <b>재고 소진 시뮬은 아직 미구현</b>이라 이 표는 첫 뽑기 기준입니다.</div>
+    </div></div>`;
+}
 const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있는 가정 5가지</b> — 데이터만으로는 판정이 안 돼서 정한 값입니다. 여기가 틀리면 ②③의 수치가 달라집니다.
   <ol><li>등급 추첨 분모 <b>1000</b>, 등급 결정 후 그 등급 풀에서 <code>EachRate</code> 가중 1회 — ①에서 표기값과 일치 확인됨</li>
   <li>천장은 <code>MaxGradePullCount</code> 도달 시 <b>그 등급 확정</b> (<code>GradeProbability + GradePityRate = 1000</code> 이라서)</li>
@@ -7973,12 +8033,19 @@ function smRender(){
   if(src) src.textContent=`DataTable ${String(smD.at||"").slice(0,10)} · 영입 ${smD.banners.filter(smLive).length}종 (켜진 것만)`;
   if(note) note.textContent=`몬테카를로 ${N.toLocaleString()}회 — 뽑기 수가 적으면 값이 흔들립니다`;
   /* 기본 선택·현재 선택 모두 **켜진 영웅 배너**로 제한한다 — 꺼진 배너를 고른 채로 남으면 표엔 없는데 상세만 떠 있게 된다 */
-  const hero=smD.banners.filter(b=>smLive(b)&&smIsHero(b)).sort((a,b)=>(a.Order||0)-(b.Order||0));
-  if(!hero.some(b=>b.DataID===smSel)) smSel = hero.length?hero[0].DataID:null;
-  el.innerHTML=`<div class="sm-sec"><div class="sm-sh"><h4>적용된 영입 전체</h4>
-      <span class="d">표기 확률 · 실제 확률(천장 포함) · 천장 · 검증 결과를 한눈에</span></div>
-      <div class="sm-b">${smSummary(N)}</div></div>`
-    + (smSel?smDetail(smSel,N):"") + SM_ASSUME;
+  /* 탭이 가리키는 배너가 꺼졌거나 없어졌으면 「전체 비교」로 되돌린다 */
+  if(smTab!=="all" && !smD.banners.some(b=>smLive(b)&&b.DataID==smTab)) smTab="all";
+  const tabs=document.getElementById("smTabs"); if(tabs) tabs.innerHTML=smTabsHtml();
+  if(smTab==="all"){
+    smSel=null;
+    el.innerHTML=`<div class="sm-sec"><div class="sm-sh"><h4>적용된 영입 전체</h4>
+        <span class="d">표기 확률 · 실제 확률(천장 포함) · 천장 · 검증 결과를 한눈에 — 탭을 누르면 그 영입의 상세로 갑니다</span></div>
+        <div class="sm-b">${smSummary(N)}</div></div>` + SM_ASSUME;
+  } else {
+    const b=smD.banners.find(x=>x.DataID==smTab);
+    if(smIsHero(b)){ smSel=+smTab; el.innerHTML=smDetail(smSel,N) + SM_ASSUME; }
+    else { smSel=null; el.innerHTML=smCostumeDetail(smTab); }
+  }
   smResetPlay();
 }
 function smResetPlay(){
@@ -8028,8 +8095,10 @@ function openSm(){ smModal.classList.add("show"); if(!smD && !smLoading) smLoad(
   const n=document.getElementById("smN"); if(n) n.onchange=smRender;
   const run=document.getElementById("smRun"); if(run) run.onclick=smRender;
   m.addEventListener("click", e=>{
+    const tb=e.target.closest("[data-smtab]");
+    if(tb){ const v=tb.dataset.smtab; smTab = (v==="all")?"all":+v; smRender(); return; }
     const p=e.target.closest("[data-smpick]");
-    if(p){ smSel=+p.dataset.smpick; smRender(); return; }
+    if(p){ smTab=+p.dataset.smpick; smRender(); return; }
     const u=e.target.closest("[data-smpull]");
     if(u){ const k=+u.dataset.smpull; if(k===0) smResetPlay(); else smPull(k); return; }
   });
