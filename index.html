@@ -7813,6 +7813,10 @@ function smMc(S,N,usePity){
   return {cnt,heroes,pity,gaps};
 }
 const smIsHero = b => b && b.GachaItemType==="Hero" && b.GachaProbabilityGroupID>0;
+/* [stated] 2026-12-02: "gacha 테이블에서 gacha sheet의 enable에 true인 소환이 노출되어야 합니다."
+   → `Gacha.Enable === true` 인 배너만 보여 준다. 꺼진 배너는 숨기되 **몇 종을 숨겼는지는 적어 둔다**
+     (안 적으면 "왜 안 보이지"가 된다). 테이블에서 Enable 을 켜면 자동으로 다시 나온다. */
+const smLive = b => b && b.DataID && b.Enable === true;
 function smKind(b){
   if(b.GachaType==="Kuji") return "쿠지";
   if(b.GachaItemType==="Costume") return "의상";
@@ -7825,10 +7829,11 @@ function smSummary(N0){
   const N=Math.min(N0,50000);
   /* 영웅 영입을 먼저, 그 다음 의상·쿠지. 같은 종류 안에서는 Order 순. */
   const kindOrd=x=> x.GachaType==="Kuji" ? 2 : (x.GachaItemType==="Costume" ? 1 : 0);
-  const rows=smD.banners.filter(b=>b.DataID)
+  const rows=smD.banners.filter(smLive)
     .sort((a,b)=>(kindOrd(a)-kindOrd(b))||((a.Order||0)-(b.Order||0)));
+  const off=smD.banners.filter(b=>b.DataID && b.Enable!==true);
   let html=`<table class="sm-tb"><thead><tr>
-    <th class="l">영입</th><th class="l">종류</th><th class="l">상태</th><th>표기 S</th><th>실제 S<br><span style="font-weight:500">천장 포함</span></th>
+    <th class="l">영입</th><th class="l">종류</th><th>표기 S</th><th>실제 S<br><span style="font-weight:500">천장 포함</span></th>
     <th>배수</th><th>S 천장</th><th>A 천장</th><th class="l">재화</th><th class="l">특이</th><th class="l">검증</th></tr></thead><tbody>`;
   rows.forEach(b=>{
     const hero=smIsHero(b), sel=(smSel===b.DataID);
@@ -7868,13 +7873,14 @@ function smSummary(N0){
     html+=`<tr class="${hero?'pick':''} ${sel?'on':''}" ${hero?`data-smpick="${b.DataID}"`:''}>
       <td class="l"><b>${escapeHtml(b.title||String(b.DataID))}</b> <span class="dim" style="color:var(--muted)">${b.DataID}</span></td>
       <td class="l">${smKind(b)}</td>
-      <td class="l">${b.Enable?'<span style="color:#10b981">켜짐</span>':'<span style="color:var(--muted)">꺼짐</span>'}</td>
       <td>${base}</td><td>${real}</td><td>${mul}</td><td>${sp}</td><td>${ap}</td>
       <td class="l">${escapeHtml(smNm(b.NeedCurrencyID))}</td>
       <td class="l" style="color:var(--muted)">${tags.join(" · ")||"—"}</td>
       <td class="l">${vd}</td></tr>`;
   });
-  return html+`</tbody></table><div class="sm-hint">영웅 영입 줄을 누르면 아래에 그 배너의 상세 검증이 펼쳐집니다. 이 표의 「실제 S」는 ${N.toLocaleString()}회 기준(요약용)이고, 상세는 고른 횟수로 돌립니다. 의상·쿠지는 확률 체계가 달라(분모 1,000,000 · 재고 소진형) 확률 합만 점검합니다.</div>`;
+  return html+`</tbody></table>`
+    + (off.length?`<div class="sm-hint">· <b>${off.length}종</b>은 <code>Gacha.Enable = false</code> 라 숨겼습니다 — ${off.map(b=>escapeHtml(b.title||String(b.DataID))).join(" · ")}</div>`:"")
+    + `<div class="sm-hint">영웅 영입 줄을 누르면 아래에 그 배너의 상세 검증이 펼쳐집니다. 이 표의 「실제 S」는 ${N.toLocaleString()}회 기준(요약용)이고, 상세는 고른 횟수로 돌립니다. 의상·쿠지는 확률 체계가 달라(분모 1,000,000 · 재고 소진형) 확률 합만 점검합니다.</div>`;
 }
 function smDetail(did,N){
   const S=smSetup(did); if(!S) return "";
@@ -7964,10 +7970,11 @@ function smRender(){
     +`deploy/gacha.json 이 올라가 있는지 확인해 주세요.</div>`; return; }
   if(!smD){ el.innerHTML=""; return; }
   const N=+((document.getElementById("smN")||{}).value||200000);
-  if(src) src.textContent=`DataTable ${String(smD.at||"").slice(0,10)} · 영입 ${smD.banners.filter(b=>b.DataID).length}종`;
+  if(src) src.textContent=`DataTable ${String(smD.at||"").slice(0,10)} · 영입 ${smD.banners.filter(smLive).length}종 (켜진 것만)`;
   if(note) note.textContent=`몬테카를로 ${N.toLocaleString()}회 — 뽑기 수가 적으면 값이 흔들립니다`;
-  const hero=smD.banners.filter(b=>b.DataID&&smIsHero(b));
-  if(smSel===null && hero.length) smSel=hero.sort((a,b)=>(a.Order||0)-(b.Order||0))[0].DataID;
+  /* 기본 선택·현재 선택 모두 **켜진 영웅 배너**로 제한한다 — 꺼진 배너를 고른 채로 남으면 표엔 없는데 상세만 떠 있게 된다 */
+  const hero=smD.banners.filter(b=>smLive(b)&&smIsHero(b)).sort((a,b)=>(a.Order||0)-(b.Order||0));
+  if(!hero.some(b=>b.DataID===smSel)) smSel = hero.length?hero[0].DataID:null;
   el.innerHTML=`<div class="sm-sec"><div class="sm-sh"><h4>적용된 영입 전체</h4>
       <span class="d">표기 확률 · 실제 확률(천장 포함) · 천장 · 검증 결과를 한눈에</span></div>
       <div class="sm-b">${smSummary(N)}</div></div>`
