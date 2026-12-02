@@ -879,6 +879,18 @@
   .smx-kind.ch{ color:var(--gA); border-color:var(--gA); }
   .smx-note{ font-size:11px; color:var(--muted); margin:0 0 7px; line-height:1.6; }
   .smx-note b{ color:var(--gS); }
+  /* ①과 ③을 좌우로 — [stated] "표를 왼쪽으로 몰고 잔여 공간에 넣어 한눈에 보고 싶다" */
+  .smx-split{ display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1fr); gap:16px;
+     align-items:start; margin-top:11px; }
+  .smx-split > div{ min-width:0; }
+  .smx-sub{ font-size:11px; font-weight:800; color:var(--accent); margin:0 0 6px 2px; }
+  #smModal .sm-tb.tight th, #smModal .sm-tb.tight td{ padding:3px 5px; font-size:11px; }
+  .smx-pc.cash{ border-color:#10b981; background:rgba(16,185,129,.09); }
+  .smx-pc.cash .v{ color:#10b981; }
+  body.light .smx-pc.cash{ background:#ecfdf5; border-color:#6ee7b7; }
+  body.light .smx-pc.cash .v{ color:#047857; }
+  .smx-won{ color:#10b981; font-weight:800; }
+  body.light .smx-won{ color:#047857; }
   .smx-head{ display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
   .smx-sp{ flex:1 1 0; }
   .smx-go{ border-color:var(--accent) !important; color:var(--accent) !important; }
@@ -890,11 +902,11 @@
   .smx-chip:hover{ color:var(--text); }
   .smx-chip .smx-dot{ width:7px; height:7px; border-radius:999px; flex:0 0 auto; }
   .smx-chip.on{ background:var(--panel); color:var(--text); border-color:var(--gS); box-shadow:inset 0 0 0 1px var(--gS); }
-  .smx-prob{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-top:11px; }
-  .smx-pc{ border:1px solid var(--line); border-radius:8px; padding:7px 11px; background:var(--panel2); }
-  .smx-pc .k{ font-size:10.5px; color:var(--muted); }
-  .smx-pc .v{ font-size:17px; font-weight:800; letter-spacing:-.4px; margin-top:1px; }
-  .smx-pc .n{ font-size:10.5px; color:var(--muted); }
+  .smx-prob{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:7px; margin-top:11px; }
+  .smx-pc{ border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--panel2); min-width:0; }
+  .smx-pc .k{ font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .smx-pc .v{ font-size:16px; font-weight:800; letter-spacing:-.5px; margin-top:1px; }
+  .smx-pc .n{ font-size:10px; color:var(--muted); line-height:1.4; }
   .smx-pc.real{ border-color:var(--gS); background:var(--gSbg); }
   .smx-pc.real .v{ color:var(--gS); }
   .smx-gauges{ display:flex; gap:9px; align-items:center; flex-wrap:wrap; margin-top:10px; }
@@ -902,10 +914,10 @@
   .smx-legend i{ display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:3px; }
   .smx-ln{ display:flex; align-items:center; gap:11px; height:22px; font-size:11px; }
   .smx-ln.g5{ margin-bottom:5px; }
-  .smx-ln .smx-no{ width:78px; text-align:right; color:var(--muted); font-size:10.5px;
+  .smx-ln .smx-no{ width:70px; text-align:right; color:var(--muted); font-size:10.5px;
      font-variant-numeric:tabular-nums; flex:0 0 auto; }
   .smx-cells{ display:flex; gap:3px; flex:0 0 auto; }
-  .smx-c{ width:16px; height:16px; border-radius:3px; background:var(--gD); display:flex;
+  .smx-c{ width:15px; height:15px; border-radius:3px; background:var(--gD); display:flex;
      align-items:center; justify-content:center; font-size:8.5px; font-weight:800; color:#fff; }
   .smx-c.gC{ background:var(--gC); } .smx-c.gB{ background:var(--gB); }
   .smx-c.gA{ background:var(--gA); } .smx-c.gS{ background:var(--gS); }
@@ -913,14 +925,14 @@
   .smx-hit{ font-size:11px; font-weight:700; white-space:nowrap; }
   .smx-hit.gA{ color:var(--gA); } .smx-hit.gS{ color:var(--gS); }
   .smx-hit .pt{ font-weight:800; font-size:10px; }
-  .smx-mile{ border:1px solid var(--gS); border-radius:8px; padding:6px 11px; margin:6px 0 6px 89px;
+  .smx-mile{ border:1px solid var(--gS); border-radius:8px; padding:5px 10px; margin:5px 0 5px 80px;
      background:var(--gSbg); font-size:11px; color:var(--muted); }
   .smx-mile b{ font-size:11.5px; color:var(--text); }
   .smx-empty{ font-size:11.5px; color:var(--muted); padding:14px 2px; }
   .smx-sum{ position:sticky; bottom:-11px; z-index:3; margin:12px -12px -11px; padding:9px 14px;
      background:var(--panel); border-top:1px solid var(--line); display:flex; gap:13px; align-items:center; flex-wrap:wrap; }
   .smx-sum .smx-big{ font-size:14px; font-weight:800; letter-spacing:-.3px; }
-  .smx-sum .smx-sub{ font-size:11px; color:var(--muted); margin-top:1px; }
+  .smx-sum .smx-sub2{ font-size:11px; color:var(--muted); margin-top:1px; }
   .smx-sum .smx-vd{ width:1px; height:26px; background:var(--line); }
   .smx-sum .smx-st{ font-size:10.5px; color:var(--gS); font-weight:700; }
 
@@ -8011,36 +8023,22 @@ function smDetail(did,N){
       return `<rect x="${i*bw+1}" y="${BH-bh}" width="${bw-2}" height="${bh}" fill="${lastBin?'#f59e0b':'var(--accent)'}" opacity=".8"/>`
         +((i%4===0||lastBin)?`<text x="${i*bw+bw/2}" y="${BH+12}" text-anchor="middle" style="font-size:9px;fill:var(--muted)">${i*step+1}~${Math.min(mx,(i+1)*step)}</text>`:"");
     }).join("")+`</svg>`;
+  const CH = smCash(S); smCashNow = CH;
+  const cashCards = !CH ? "" : `
+        <div class="smx-pc cash"><div class="k">영입 1회 현금가</div><div class="v">${smWon(CH.wonPer)}</div>
+          <div class="n">${escapeHtml(smNm(b.NeedCurrencyID))} ${CH.per}개 = ${escapeHtml(CH.gemName)} ${CH.gemPer*CH.per}</div></div>
+        <div class="smx-pc cash"><div class="k">S 1명 평균</div><div class="v">${real?smWon(CH.wonPer/real):"—"}</div>
+          <div class="n">${real?Math.round(1/real).toLocaleString()+"회 기대":""}</div></div>
+        <div class="smx-pc cash"><div class="k">이번 시뮬 지출</div><div class="v" id="smSpend">—</div>
+          <div class="n" id="smSpendN">아직 안 돌렸습니다</div></div>`;
   return `
-  <div class="sm-sec"><div class="sm-sh"><h4>① 이 영입에 들어있는 것 — 데이터 기준 확률과 검증</h4>
-    <span class="d">캐릭터 ${nCh}종 · 재화 ${nIt}종 · 표기(PickUpData) ↔ 테이블 역산 수식 ↔ 몬테카를로(천장 제외)</span>
-    <span class="sp"></span>${v1}</div>
+  <div class="sm-sec smx-sec"><div class="sm-sh"><h4>① 이 영입에 들어있는 것 — 확률 · 검증 · 실제로 돌려보기</h4>
+    <span class="d">캐릭터 ${nCh}종 · 재화 ${nIt}종</span><span class="sp"></span>${v1}</div>
     <div class="sm-b">
-      <div class="smx-note">왼쪽 네 칸은 <b>천장을 뺀</b> 순수 확률 — 표기·수식·몬테카를로 세 값이 맞아야 테이블 해석이 옳다는 뜻입니다.
-        오른쪽 <b>「내가 돌린 결과」</b>는 ③에서 실제로 돌린 것이고 <b>천장이 포함</b>돼 있어 값이 더 높게 나옵니다.</div>
-      <table class="sm-tb"><thead>
-        <tr><th colspan="5"></th><th class="grp sep" colspan="3" id="smMineHead">내가 돌린 결과 — 아직 안 돌렸습니다</th></tr>
-        <tr><th class="l">캐릭터 · 재화</th><th>표기</th><th>수식</th>
-          <th>몬테카를로<br><span style="font-weight:500">천장 제외</span></th><th>수식−표기</th>
-          <th class="sep">획득</th><th>첫 획득</th><th>체감</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-  <div class="sm-sec"><div class="sm-sh"><h4>② 천장 효과 — 체감 확률은 표기와 다르다</h4>
-    <span class="d">천장이 등급 확률을 얼마나 끌어올리는지</span><span class="sp"></span>${v2}</div>
-    <div class="sm-b"><div class="sm-cards">${cards}</div>
-      <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--text)">S 등급 사이 간격 분포</div>${svg}
-      <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.</div></div></div>
-  <div class="sm-sec smx-sec"><div class="sm-sh"><h4>③ 영입 시뮬레이션</h4>
-    <span class="d">표기 확률과 실제(천장 포함) 확률을 따로 보고, 실제로 돌려 본다</span></div>
-    <div class="sm-b">
-      <div class="smx-head">
-        <button class="meta-btn" data-smpull="1">1회</button>
-        <button class="meta-btn" data-smpull="10">10연</button>
-        <button class="meta-btn" data-smpull="100">100연</button>
-        <button class="meta-btn smx-go" data-smact="until">▶ 목표가 나올 때까지</button>
-        <span class="smx-sp"></span>
-        <button class="meta-btn" data-smact="stop">⏹ 중지</button>
-        <button class="meta-btn" data-smact="reset">↺ 초기화</button>
-      </div>
-      <div class="smx-pick"><span class="smx-lb">목표 브레이커</span>${smTgtChips(S)}</div>
+      <div class="smx-note">왼쪽 표의 네 칸은 <b>천장을 뺀</b> 순수 확률, 「내가 돌린 결과」와 오른쪽 스트림은 <b>천장 포함</b>입니다.
+        ${CH?`현금은 <b>${CH.unit.toFixed(2)}원/${escapeHtml(CH.gemName)}</b>(일반 충전 중 가장 유리한 패키지) × <b>${escapeHtml(smNm(b.NeedCurrencyID))} 1개 = ${escapeHtml(CH.gemName)} ${CH.gemPer}</b>(상시 교환) 기준입니다.`
+             +(CH.disc.length?` 한정 할인(${CH.disc.map(x=>escapeHtml(CH.gemName)+" "+x.per+"/개, "+escapeHtml(x.limit)).join(" · ")})은 뺐습니다.`:"")
+            :`이 영입은 재화를 ${escapeHtml((smD.cash&&smD.cash.gemName)||"보석")}으로 사는 상시 교환이 없어 현금 환산을 하지 않습니다.`}</div>
       <div class="smx-prob">
         <div class="smx-pc"><div class="k">표기 S 확률</div><div class="v">${smPct(base,2)}</div>
           <div class="n">유저에게 공시되는 값</div></div>
@@ -8051,26 +8049,54 @@ function smDetail(did,N){
         <div class="smx-pc real"><div class="k">실제 A 확률</div><div class="v">${smPct(aN/N,1)}</div>
           <div class="n">A 천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}</div></div>
         <div class="smx-pc"><div class="k">이번 시뮬 S</div><div class="v" id="smNowS">—</div>
-          <div class="n" id="smNowN">아직 안 돌렸습니다 — 표본이라 흔들립니다</div></div>
+          <div class="n" id="smNowN">아직 안 돌렸습니다</div></div>${cashCards}
       </div>
-      <div class="smx-gauges">
-        <span style="font-size:11px;color:var(--muted);min-width:96px">S 천장 <b id="smSg">0</b>/${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount:"—"}</span>
-        <span class="sm-gauge" style="max-width:240px"><i id="smSb" style="width:0"></i></span>
-        <span style="font-size:11px;color:var(--muted);min-width:96px">A 천장 <b id="smAg">0</b>/${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount:"—"}</span>
-        <span class="sm-gauge" style="max-width:180px"><i id="smAb" style="width:0;background:var(--muted)"></i></span>
+      <div class="smx-split">
+        <div>
+          <div class="smx-sub">데이터 기준 확률과 검증 — 캐릭터 · 재화 ${nCh+nIt}종</div>
+          <table class="sm-tb tight"><thead>
+            <tr><th colspan="5"></th><th class="grp sep" colspan="3" id="smMineHead">내가 돌린 결과 — 아직 안 돌렸습니다</th></tr>
+            <tr><th class="l">캐릭터 · 재화</th><th>표기</th><th>수식</th>
+              <th>MC<br><span style="font-weight:500">천장 제외</span></th><th>편차</th>
+              <th class="sep">획득</th><th>첫 획득</th><th>체감</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>
+        <div>
+          <div class="smx-sub">실제로 돌려보기 — 한 줄 = 10연</div>
+          <div class="smx-head">
+            <button class="meta-btn" data-smpull="1">1회</button>
+            <button class="meta-btn" data-smpull="10">10연</button>
+            <button class="meta-btn" data-smpull="100">100연</button>
+            <button class="meta-btn smx-go" data-smact="until">▶ 목표가 나올 때까지</button>
+            <span class="smx-sp"></span>
+            <button class="meta-btn" data-smact="stop">⏹ 중지</button>
+            <button class="meta-btn" data-smact="reset">↺ 초기화</button>
+          </div>
+          <div class="smx-pick"><span class="smx-lb">목표 브레이커</span>${smTgtChips(S)}</div>
+          <div class="smx-gauges">
+            <span style="font-size:11px;color:var(--muted);min-width:86px">S 천장 <b id="smSg">0</b>/${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount:"—"}</span>
+            <span class="sm-gauge" style="max-width:150px"><i id="smSb" style="width:0"></i></span>
+            <span style="font-size:11px;color:var(--muted);min-width:86px">A 천장 <b id="smAg">0</b>/${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount:"—"}</span>
+            <span class="sm-gauge" style="max-width:110px"><i id="smAb" style="width:0;background:var(--muted)"></i></span>
+          </div>
+          <div class="smx-legend"><span><i style="background:var(--gS)"></i>S</span><span><i style="background:var(--gA)"></i>A</span>
+            <span><i style="background:var(--gB)"></i>B</span><span><i style="background:var(--gC)"></i>C</span>
+            <span><i style="background:var(--gD)"></i>D</span>
+            <span style="margin-left:4px">★ 픽업 · ⚡ 천장으로 나옴</span></div>
+          <div id="smRows"></div>
+        </div>
       </div>
-      <div class="smx-legend"><span><i style="background:var(--gS)"></i>S</span><span><i style="background:var(--gA)"></i>A</span>
-        <span><i style="background:var(--gB)"></i>B</span><span><i style="background:var(--gC)"></i>C</span>
-        <span><i style="background:var(--gD)"></i>D</span>
-        <span style="margin-left:4px">★ 픽업 · ⚡ 천장으로 나옴 · 한 줄 = 10연</span></div>
-      <div id="smRows"></div>
       <div class="smx-sum">
         <div><div class="smx-big">총 <b id="smPc">0</b>회 영입</div>
-          <div class="smx-sub">소비 <b id="smCost">0</b> · S <b id="smSn">0</b>개 · A <b id="smAn">0</b>개</div></div>
+          <div class="smx-sub2">소비 <b id="smCost">0</b> · S <b id="smSn">0</b>개 · A <b id="smAn">0</b>개<span id="smWonSum"></span></div></div>
         <div class="smx-vd"></div>
         <div><div style="font-size:10.5px;color:var(--muted)">목표 브레이커</div>
           <div style="font-size:11.5px" id="smTgtSt">선택 안 함</div></div>
-      </div></div></div>`;
+      </div></div></div>
+  <div class="sm-sec"><div class="sm-sh"><h4>② 천장 효과 — 체감 확률은 표기와 다르다</h4>
+    <span class="d">천장이 등급 확률을 얼마나 끌어올리는지</span><span class="sp"></span>${v2}</div>
+    <div class="sm-b"><div class="sm-cards">${cards}</div>
+      <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--text)">S 등급 사이 간격 분포</div>${svg}
+      <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.</div></div></div>`;
 }
 /* 탭 — [stated] 2026-12-02 "영입이 탭으로 노출되고, 탭을 선택하면 하위의 확률 검증이 노출되는 형태로".
    첫 탭은 「전체 비교」(옛 요약표), 그 다음이 켜져 있는 배너들. 영웅 → 의상·쿠지 순. */
@@ -8124,12 +8150,13 @@ function smCostumeDetail(did){
       <div class="sm-hint">⚠ 재고가 줄면 남은 랭크의 실효 확률이 올라갑니다 — <b>재고 소진 시뮬은 아직 미구현</b>이라 이 표는 첫 뽑기 기준입니다.</div>
     </div></div>`;
 }
-const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있는 가정 5가지</b> — 데이터만으로는 판정이 안 돼서 정한 값입니다. 여기가 틀리면 ②③의 수치가 달라집니다.
+const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있는 가정 6가지</b> — 데이터만으로는 판정이 안 돼서 정한 값입니다. 여기가 틀리면 ②③의 수치가 달라집니다.
   <ol><li>등급 추첨 분모 <b>1000</b>, 등급 결정 후 그 등급 풀에서 <code>EachRate</code> 가중 1회 — ①에서 표기값과 일치 확인됨</li>
   <li>천장은 <code>MaxGradePullCount</code> 도달 시 <b>그 등급 확정</b> (<code>GradeProbability + GradePityRate = 1000</code> 이라서)</li>
   <li>S 천장과 A 천장은 <b>상위 등급 우선</b>으로 판정하고, 상위가 나오면 하위 카운터도 리셋</li>
   <li>픽업은 <b>풀 가중만으로</b> 결정 (<code>PickUpProbability</code> · <code>PickUpPityRate</code> 미적용)</li>
-  <li><code>MaxEachRate</code> · 재료 풀(<code>GachaPool</code>) · 마일리지 환급 · 의상/쿠지 재고 소진은 아직 미구현</li></ol></div>`;
+  <li><code>MaxEachRate</code> · 재료 풀(<code>GachaPool</code>) · 마일리지 환급 · 의상/쿠지 재고 소진은 아직 미구현</li>
+  <li><b>현금 환산</b>은 <b>일반 충전 중 가장 유리한 패키지</b>의 보석 단가 × <b>상시 교환</b> 비율. 첫 충전 2배·한정 할인·구독은 뺐습니다 (<code>ShopItem</code> · <code>Reward</code> 기준)</li></ol></div>`;
 
 function smRender(){
   const el=document.getElementById("smMain"); if(!el) return;
@@ -8153,7 +8180,7 @@ function smRender(){
   } else {
     const b=smD.banners.find(x=>x.DataID==smTab);
     if(smIsHero(b)){ smSel=+smTab; el.innerHTML=smDetail(smSel,N) + SM_ASSUME; }
-    else { smSel=null; el.innerHTML=smCostumeDetail(smTab); }
+    else { smSel=null; smCashNow=null; el.innerHTML=smCostumeDetail(smTab); }
   }
   smTgt=0; smResetPlay();
 }
@@ -8175,6 +8202,27 @@ function smTgtChips(S){
     +`<span class="smx-dot" style="background:var(--g${smGx(h.g)})"></span>`
     +`${escapeHtml(h.nm)}${h.pu?'★':''}</button>`).join("");
 }
+/* ── 현금 환율 ───────────────────────────────────────────────────────────────
+   [stated] 2026-12-02 "데이터 기반으로 크리스탈 현금가를 확인해서 실제 돈을 얼마나 부어야하는지도 노출"
+   경로: 현금 → 천공의 꽃 → (꽃 1 = 보석 1, 무제한 교환) → 천공의 보석 → (보석 N = 영입 재화 1) → 영입 1회
+   · 보석 단가 = **일반 충전 중 가장 유리한 패키지**. 첫 충전 2배(first)는 1회성이라 뺀다.
+   · 영입 재화 교환은 **상시(cap=false)** 만 쓴다. 월·주 한정 할인은 따로 적어만 둔다.
+   데이터는 cashbuild.py 가 Shop·ShopItem·Item·Reward·TextItem 에서 뽑아 gacha.json 의 cash 에 넣는다. */
+function smWon(v){ v=Math.round(v||0); return v>=10000 ? (v/10000).toFixed(1)+"만원" : v.toLocaleString()+"원"; }
+function smCash(S){
+  const c = smD && smD.cash; if(!c || !c.pay) return null;
+  const pay = c.pay.filter(p=>!p.first && p.tot>0); if(!pay.length) return null;
+  const unit = Math.min.apply(null, pay.map(p=>p.unit));                 /* 원/보석 */
+  const per  = (S.b.NeedTenCurrencyCount>0?S.b.NeedTenCurrencyCount/10:0)
+             ||(S.b.NeedSingleCurrencyCount>0?S.b.NeedSingleCurrencyCount:0);
+  const ex   = (c.exch||{})[String(S.b.NeedCurrencyID)] || [];
+  const std  = ex.filter(x=>!x.cap);
+  if(!per || !std.length) return null;                                    /* 교환 경로가 없으면 환산 안 한다 */
+  const gemPer = Math.min.apply(null, std.map(x=>x.per));
+  return { unit, per, gemPer, wonPer: per*gemPer*unit,
+           disc: ex.filter(x=>x.cap), gemName: c.gemName||"보석" };
+}
+let smCashNow = null;                      /* 지금 보고 있는 배너의 환율 — smSyncPlay 가 쓴다 */
 /* 풀에 섞여 있는 것이 캐릭터인지 재화인지 — 이름 접두로 가른다(테이블에 구분 칼럼이 없다) */
 const smIsChar = i => /^브레이커/.test(smNm(i));
 /* 긴 아이템 이름을 줄인다 — 「중급 원소 능력 진단 결과 : 불」 은 한 줄에 열 칸이 안 들어간다 */
@@ -8245,11 +8293,19 @@ function smSyncPlay(){
   set("smNowS", p.n?((p.sN/p.n*100).toFixed(2)+"%"):"—");
   set("smNowN", p.n?`${p.n.toLocaleString()}회 중 ${p.sN}개 — 표본이라 흔들립니다`
                    :"아직 안 돌렸습니다 — 표본이라 흔들립니다");
+  /* 현금 — 돌린 횟수 × 영입 1회 현금가 */
+  if(smCashNow){
+    set("smSpend", p.n?smWon(p.n*smCashNow.wonPer):"—");
+    set("smSpendN", p.n?`${p.n.toLocaleString()}회 · ${smNm(S.b.NeedCurrencyID)} ${(p.n*smCashNow.per).toLocaleString()}개`
+                       :"아직 안 돌렸습니다");
+    const w=document.getElementById("smWonSum");
+    if(w) w.innerHTML = p.n?` · <span class="smx-won">약 ${Math.round(p.n*smCashNow.wonPer).toLocaleString()}원</span>`:"";
+  }
   const st=document.getElementById("smTgtSt");
   if(st){
     if(!smTgt) st.innerHTML='<span style="color:var(--muted)">선택 안 함</span>';
     else st.innerHTML=`<b>${escapeHtml(smShort(smNm(smTgt)))}</b> `
-      +(p.hit?`<span class="smx-st">· ${p.hit.toLocaleString()}회에서 획득</span>`
+      +(p.hit?`<span class="smx-st">· ${p.hit.toLocaleString()}회에서 획득${smCashNow?` (약 ${Math.round(p.hit*smCashNow.wonPer).toLocaleString()}원)`:""}</span>`
              :(smRunT?'<span class="smx-st">· 뽑는 중…</span>':'<span style="color:var(--muted)">· 아직</span>'));
   }
 }
