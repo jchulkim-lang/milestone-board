@@ -1703,6 +1703,29 @@
   /* 흰 헤더로 바꾸면서 **짙은 레일 전용 색**이 흰 바탕에 올라가 안 읽히게 된 것들 (대비 감사로 적발).
      Dev 1.4~2.1 · QA 1.5 · 회의실 1.4 · 킥오프 「예정」 1.5 → 전부 라이트 짝을 붙였다.
      ⚠ 상단바에 새 칩·버튼을 추가하면 `/tmp/rt/contrast.js` 로 다시 감사할 것. */
+  /* ── 세 구역 색 입히기 (2026-12-02, build 2026120203) — 사용자 지시, 빨간 표시 3곳.
+       ① 일감 행  ② 상태 그룹 머리 줄  ③ 상단바(파란 톤). 세기는 시안 그대로 채택.
+       ⚠ ②를 ①보다 **한 단계 진하게** 둬야 두 띠가 갈린다. 반대로 하면 그룹 줄이 묻힌다. */
+  /* ③ 상단바 — 남색→파랑. 컨텍스트바·하단바는 흰색 그대로 둔다(사용자 선택). */
+  body.light .topbar{
+    --panel:#1e2a6b; --panel2:#2a3a85; --line:#33429a; --text:#f3f6ff; --muted:#c3cdf2;
+    background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%); border-color:#1e3a8a; color:#f3f6ff; }
+  body.light .topbar .btn{ border-color:rgba(255,255,255,.30); }
+  /* 상단바가 파래지면 **흰 바탕용으로 고쳤던 파스텔 색이 다시 안 읽힌다** — 파란 바탕 짝으로 되돌린다 */
+  body.light .topbar .tb.dev { border-color:rgba(255,255,255,.45); color:#dbeafe; background:rgba(255,255,255,.12); }
+  body.light .topbar .tb.qa  { border-color:rgba(255,255,255,.45); color:#d1fae5; background:rgba(255,255,255,.12); }
+  body.light .topbar .tb.mr  { border-color:rgba(255,255,255,.45); color:#fef3c7; background:rgba(255,255,255,.12); }
+  body.light .topbar .tb.mine{ border-color:rgba(255,255,255,.45); color:#ede9fe; background:rgba(255,255,255,.12); }
+  /* ② 상태 그룹 머리 줄 */
+  body.light .group-head{ background:#e6ecff; color:#1e3a8a; border-bottom-color:#cfd9fb;
+    box-shadow:inset 4px 0 0 0 #2563eb; }
+  body.light .group-head:hover{ background:#dbe4ff; }
+  body.light .group-head .group-name, body.light .group-head .group-cnt{ color:#1e3a8a; }
+  /* ① 일감 행 — 펼친 행만 흰색으로 떠올라 '지금 보는 행'이 드러난다 */
+  body.light .task > .task-head{ background:#f4f7fc; }
+  body.light .task > .task-head:hover{ background:#e9f0fa; }
+  body.light .task.open > .task-head{ background:#ffffff; box-shadow:inset 0 0 0 1px #d6e0f2; }
+
   body.light .tb.dev{ border-color:#bfdbfe; color:#1d4ed8; background:#eff6ff; }
   body.light .tb.qa { border-color:#a7f3d0; color:#047857; background:#ecfdf5; }
   body.light .tb.mr { border-color:#fde68a; color:#92400e; background:#fffbeb; }
