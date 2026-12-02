@@ -792,6 +792,64 @@
      display:flex; flex-direction:column; overflow:hidden; }
   #roadmapModal .modal > *, #planModal .modal > *, #msModal .modal > *{ flex:0 0 auto; }
   #roadmapModal .rm-scroll, #planModal .sp-scroll{ flex:1 1 0; max-height:none; min-height:0; }
+  /* === 🎲 영입 시뮬레이터 (2026-12-02, build 2026120212) =================================
+     DataTable(Gacha·GachaProbability·GachaHeroPool·PickUpData …)을 압축한 deploy/gacha.json 을
+     **창을 열 때만** 받는다(획득처와 같은 방식). **읽기 전용 — state 에 아무것도 저장하지 않는다.**
+     그래서 권한 게이트가 없다: [stated] "모든 유저들이 볼 수 있고 사용할 수 있도록".
+     클래스는 전부 `sm-`. */
+  #smModal .modal{ width:96vw; max-width:96vw; height:90vh; max-height:90vh; padding:16px 18px 12px;
+     display:flex; flex-direction:column; overflow:hidden; }
+  #smModal .modal > *{ flex:0 0 auto; }
+  #smModal .sm-main{ flex:1 1 0; min-height:0; overflow:auto; border:1px solid var(--line);
+     border-radius:10px; background:var(--bg); padding:12px; }
+  .sm-sec{ background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:hidden; }
+  .sm-sh{ display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--rowhead); }
+  .sm-sh h4{ margin:0; font-size:13px; font-weight:800; color:var(--accent); }
+  .sm-sh .d{ font-size:11px; color:var(--muted); }
+  .sm-sh .sp{ flex:1; }
+  .sm-b{ padding:11px 12px; }
+  .sm-tb{ border-collapse:collapse; width:100%; font-size:11.5px; }
+  .sm-tb th,.sm-tb td{ padding:3px 7px; text-align:right; white-space:nowrap; }
+  .sm-tb th{ font-weight:700; color:var(--muted); border-bottom:2px solid var(--line); font-size:10.5px; }
+  .sm-tb td.l,.sm-tb th.l{ text-align:left; }
+  .sm-tb tbody tr{ border-bottom:1px solid var(--grid); }
+  .sm-tb tbody tr.pick{ cursor:pointer; }
+  .sm-tb tbody tr.pick:hover{ background:var(--rowhead-h); }
+  .sm-tb tbody tr.on{ background:var(--rowhead-h); box-shadow:inset 3px 0 0 0 var(--accent); }
+  .sm-v{ font-size:11px; font-weight:800; border-radius:6px; padding:2px 8px; white-space:nowrap; }
+  .sm-v.ok{ background:rgba(16,185,129,.14); color:#10b981; }
+  .sm-v.warn{ background:rgba(245,158,11,.16); color:#f59e0b; }
+  .sm-v.bad{ background:rgba(239,68,68,.16); color:#ef4444; }
+  body.light .sm-v.ok{ background:#ecfdf5; color:#047857; }
+  body.light .sm-v.warn{ background:#fff7ed; color:#9a3412; }
+  body.light .sm-v.bad{ background:#fef2f2; color:#b91c1c; }
+  .sm-cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:9px; }
+  .sm-card{ border:1px solid var(--line); border-radius:8px; padding:9px 11px; background:var(--panel2); }
+  .sm-card .k{ font-size:10.5px; color:var(--muted); }
+  .sm-card .v{ font-size:19px; font-weight:800; letter-spacing:-.4px; margin-top:1px; }
+  .sm-card .n{ font-size:10.5px; color:var(--muted); }
+  .sm-card.hl{ border-color:#f59e0b; }
+  .sm-card.hl .v{ color:#f59e0b; }
+  body.light .sm-card.hl{ background:#fff7ed; border-color:#fdba74; }
+  body.light .sm-card.hl .v{ color:#9a3412; }
+  .sm-g{ display:inline-block; min-width:20px; text-align:center; font-size:9px; font-weight:800;
+     border-radius:4px; padding:0 4px; color:#fff; }
+  .sm-gS{ background:#374151; } .sm-gA{ background:#dc2626; } .sm-gB{ background:#9ca3af; }
+  .sm-gC{ background:#b6bcc6; } .sm-gD{ background:#cbd1d9; }
+  .sm-pu{ font-size:9.5px; font-weight:800; color:#9a3412; }
+  .sm-hint{ font-size:11px; color:var(--muted); margin-top:7px; line-height:1.6; }
+  .sm-gauge{ flex:1; min-width:140px; height:8px; background:var(--panel2); border-radius:999px; overflow:hidden; }
+  .sm-gauge i{ display:block; height:100%; background:var(--accent); }
+  .sm-log{ margin-top:9px; max-height:200px; overflow:auto; border:1px solid var(--line); border-radius:7px; }
+  .sm-log .r{ display:flex; gap:7px; align-items:center; padding:2px 8px; font-size:11.5px; border-bottom:1px solid var(--grid); }
+  .sm-log .r .no{ color:var(--muted); font-size:10.5px; min-width:40px; }
+  .sm-log .r .pt{ margin-left:auto; font-size:10px; color:#f59e0b; font-weight:700; }
+  body.light .sm-log .r .pt{ color:#9a3412; }
+  .sm-assume{ background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:10px 13px;
+     font-size:11.5px; color:var(--muted); line-height:1.65; }
+  .sm-assume b{ color:var(--text); }
+  .sm-assume ol{ margin:5px 0 0; padding-left:18px; }
+
   /* === 🎯 획득처 관리 (2026-12-02, build 2026120207) =====================================
      DataTable(Item·DropPlace·DropPlaceGroup …)을 압축한 deploy/dropplace.json 을 **창을 열 때만** 받는다.
      편집은 state.dpEdit(덮어쓰기 차분)에만 쌓이고 원본 테이블은 안 건드린다 → xlsx 로 내보내 사람이 반영.
@@ -2612,6 +2670,7 @@
         <div class="foot-apps" id="footApps">
       <button class="btn ghost sm" id="dashBtn">📊 대시보드</button>
       <button class="btn ghost sm" id="ncxBtn" title="마일스톤의 개발 일감을 엑셀로 — NC 제출용" style="display:none">📤 NC 제출</button>
+      <button class="btn ghost sm" id="smBtn" title="영입(소환) 시뮬레이터 — 표기 확률·실제 확률·천장 효과를 실데이터로 검증">🎲 영입 시뮬</button>
       <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
       <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (각자 PC 폴더에서 실행)">🎮 캐릭터 뷰어</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
@@ -2834,6 +2893,26 @@
         <li><b>최신화</b> — SVN 업데이트 뒤 폴더의 <code>데이터갱신.bat</code> (기획 데이터) → 모델 · 모션이 바뀌었으면 <code>에셋추출.bat</code> 까지. 언리얼이 설치된 PC 에서만 됩니다.</li>
       </ol>
       <div class="modal-actions"><span class="cv-hint" id="cvMsg"></span><div class="right"><button class="btn" data-close>닫기</button></div></div>
+    </div>
+  </div>
+
+  <!-- 🎲 영입 시뮬레이터 — 데이터는 deploy/gacha.json(창을 열 때만 받음). 읽기 전용 -->
+  <div class="modal-bg" id="smModal">
+    <div class="modal">
+      <div class="hub-head"><span class="hub-tabs"><b style="font-size:14px;padding:4px 8px">🎲 영입 시뮬레이터</b></span>
+        <span class="gx-src" id="smSrc"></span>
+        <button type="button" class="hub-x" data-close>✕ 닫기</button></div>
+      <div class="ncx-bar">
+        <span class="lh-label">몬테카를로</span>
+        <select id="smN" class="st-sel" style="width:90px">
+          <option value="10000">1만 회</option><option value="50000">5만 회</option>
+          <option value="200000" selected>20만 회</option><option value="1000000">100만 회</option></select>
+        <button class="meta-btn" id="smRun">↻ 다시 돌리기</button>
+        <span class="gx-src" id="smNote"></span>
+      </div>
+      <div class="sm-main" id="smMain"></div>
+      <div class="modal-actions"><div class="gx-src">읽기 전용 — 보드에 아무것도 저장하지 않습니다.</div>
+        <div class="right"><button class="btn" data-close>닫기</button></div></div>
     </div>
   </div>
 
@@ -5020,7 +5099,7 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
@@ -7669,6 +7748,285 @@ function ncxDownload(){
     if(!window.APP_ROLE) b.style.display=""; }
 })();
 
+
+/* ═══ 🎲 영입 시뮬레이터 (2026-12-02, build 2026120212) ═══════════════════════════════════
+   [stated] "적용되어 있는 모든 영입을 구분해서 보여줘야하며 각 영입별로 소환 표기 및 실제 그리고
+            시뮬레이터를 돌려서 의도된 값이 도출되는 것을 확인할 수 있어야 합니다."
+   [stated] "모든 유저들이 볼 수 있고 사용할 수 있도록" → **권한 게이트 없음**. 읽기 전용이라 서버 가드도 불필요.
+   - 데이터: deploy/gacha.json (약 78KB) — 창을 **처음 열 때만** 받는다. 안 쓰는 사람에겐 요청 0건.
+   - 검증 구조: ① 표기(PickUpData) ↔ 수식 역산 ↔ **천장 뺀** 몬테카를로  ② 천장 효과  ③ 뽑기 체험
+     ⚠ ①의 몬테카를로는 반드시 천장을 빼고 돌릴 것. 천장을 넣으면 값이 올라가는데 그게 불일치처럼 보인다.
+   - 확률 모델(검증 완료): 등급 추첨(분모 1000) → 그 등급 풀에서 EachRate 가중. 등급은 Item.Grade 로 조인.
+   ⚠ 가정 5가지는 화면 하단에 그대로 노출한다 — 데이터만으로 판정이 안 되는 것들이다. [[gacha-tables]] */
+let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null;
+const SM_ORD=["Grade_S","Grade_A","Grade_B","Grade_C","Grade_D"];
+/* 표기 확률표 ↔ 배너 대응. ⚠ PickUpData 는 3개뿐이라 **두 번째 픽업 배너(500102)는 대조표가 없다**
+   — Pool 5002 의 픽업 영웅이 5001 과 달라서 Special 을 갖다 대면 2%p 넘게 어긋난다(확인함). */
+const SM_TRUTH={100101:"normal",500101:"special",600101:"event"};
+const smNm=i=>(smD&&smD.items[i]&&smD.items[i].n)||String(i);
+const smGr=i=>(smD&&smD.items[i]&&smD.items[i].g)||"?";
+const smPct=(x,d)=>(x*100).toFixed(d===undefined?3:d)+"%";
+const smGx=g=>String(g||"").replace("Grade_","");
+
+async function smLoad(){
+  if(smD || smLoading) return; smLoading=true; smErr=""; smRender();
+  try{
+    const r=await fetch("/gacha.json?v="+(window.APP_VERSION||0), { credentials:"same-origin" });
+    if(!r.ok) throw new Error("gacha.json 을 못 읽었습니다 (응답 "+r.status+")");
+    smD=await r.json();
+  }catch(e){ smErr=String(e&&e.message||e); }
+  smLoading=false; smRender();
+}
+function smSetup(did){
+  const b=smD.banners.find(x=>x.DataID==did); if(!b) return null;
+  const P={}; smD.prob.filter(p=>p.GroupID===b.GachaProbabilityGroupID).forEach(p=>P[p.ItemGradeType]=p);
+  const byg={}; smD.heroPool.filter(h=>h.PoolGroupID===b.PoolGroupID)
+    .forEach(h=>{ (byg[smGr(h.ItemID)]=byg[smGr(h.ItemID)]||[]).push(h); });
+  return {b,P,byg};
+}
+/* 수식으로 영웅별 최종 확률 (몬테카를로 없이) */
+function smExact(S){
+  const out={};
+  SM_ORD.forEach(g=>{ const p=S.P[g], rows=S.byg[g]||[]; if(!p||!rows.length) return;
+    const tot=rows.reduce((a,x)=>a+x.EachRate,0); if(!tot) return;
+    rows.forEach(x=>{ out[x.ItemID]=(out[x.ItemID]||0)+(p.GradeProbability/1000)*x.EachRate/tot; }); });
+  return out;
+}
+/* 몬테카를로. usePity=false 면 천장을 빼고 돌린다(①의 순수 검증용) */
+function smMc(S,N,usePity){
+  const since={}, pity={}, cnt={}, heroes={}, gaps=[]; let last=0;
+  SM_ORD.forEach(g=>{ since[g]=0; pity[g]=0; cnt[g]=0; });
+  for(let n=1;n<=N;n++){
+    let g=null;
+    if(usePity) for(const gg of ["Grade_S","Grade_A"]){ const mx=S.P[gg]&&S.P[gg].MaxGradePullCount;
+      if(mx>0 && since[gg]+1>=mx){ g=gg; pity[gg]++; break; } }
+    if(!g){ let r=Math.random()*1000, acc=0;
+      for(const gg of SM_ORD){ acc+=(S.P[gg]?S.P[gg].GradeProbability:0); if(r<acc){ g=gg; break; } }
+      if(!g) g="Grade_D"; }
+    cnt[g]++;
+    const gi=SM_ORD.indexOf(g); SM_ORD.forEach((gg,i)=>{ since[gg]=(i>=gi)?0:since[gg]+1; });
+    const rows=S.byg[g]||[];
+    if(rows.length){ const tot=rows.reduce((a,x)=>a+x.EachRate,0); let r=Math.random()*tot, acc=0;
+      for(const x of rows){ acc+=x.EachRate; if(r<acc){ heroes[x.ItemID]=(heroes[x.ItemID]||0)+1; break; } } }
+    if(g==="Grade_S"){ gaps.push(n-last); last=n; }
+  }
+  return {cnt,heroes,pity,gaps};
+}
+const smIsHero = b => b && b.GachaItemType==="Hero" && b.GachaProbabilityGroupID>0;
+function smKind(b){
+  if(b.GachaType==="Kuji") return "쿠지";
+  if(b.GachaItemType==="Costume") return "의상";
+  return "영웅 영입";
+}
+/* 배너 한 줄 요약 — 모든 영입을 한 표에서 구분해 본다 */
+function smSummary(N0){
+  /* 요약표는 배너 수만큼 몬테카를로를 돌린다 → 5만 회로 제한해 창이 바로 뜨게 한다.
+     정밀한 값은 아래 상세(선택한 배너)에서 고른 횟수로 본다. */
+  const N=Math.min(N0,50000);
+  /* 영웅 영입을 먼저, 그 다음 의상·쿠지. 같은 종류 안에서는 Order 순. */
+  const kindOrd=x=> x.GachaType==="Kuji" ? 2 : (x.GachaItemType==="Costume" ? 1 : 0);
+  const rows=smD.banners.filter(b=>b.DataID)
+    .sort((a,b)=>(kindOrd(a)-kindOrd(b))||((a.Order||0)-(b.Order||0)));
+  let html=`<table class="sm-tb"><thead><tr>
+    <th class="l">영입</th><th class="l">종류</th><th class="l">상태</th><th>표기 S</th><th>실제 S<br><span style="font-weight:500">천장 포함</span></th>
+    <th>배수</th><th>S 천장</th><th>A 천장</th><th class="l">재화</th><th class="l">특이</th><th class="l">검증</th></tr></thead><tbody>`;
+  rows.forEach(b=>{
+    const hero=smIsHero(b), sel=(smSel===b.DataID);
+    let base="—", real="—", mul="—", sp="—", ap="—", vd="";
+    if(hero){
+      const S=smSetup(b.DataID), PS=S.P["Grade_S"], PA=S.P["Grade_A"];
+      const r=smMc(S,N,true);
+      base=smPct(PS?PS.GradeProbability/1000:0,2);
+      const rr=(r.cnt["Grade_S"]||0)/N; real=smPct(rr,3);
+      const m=PS&&PS.GradeProbability?rr/(PS.GradeProbability/1000):0;
+      mul=m?m.toFixed(2)+"배":"—";
+      sp=PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount+"회":"없음";
+      ap=PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음";
+      const t=smD.truth[SM_TRUTH[b.DataID]];
+      if(!t) vd=`<span class="sm-v warn">대조표 없음</span>`;
+      else{
+        const ex=smExact(S); let worst=0;
+        new Set([...Object.keys(ex),...Object.keys(t)]).forEach(i=>{
+          const d=Math.abs((ex[i]||0)-(t[i]||0)); if(d>worst) worst=d; });
+        vd = worst<=0.00006 ? `<span class="sm-v ok">표기와 일치</span>`
+                            : `<span class="sm-v bad">편차 ${(worst*100).toFixed(3)}%p</span>`;
+      }
+    } else {
+      const cp=smD.cprob.filter(p=>p.GroupID===b.GachaProbabilityGroupID);
+      const sum=cp.reduce((a,p)=>a+p.RankProbability,0);
+      const stock=smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID).reduce((a,p)=>a+(p.StockCount||0),0);
+      base=`랭크 ${cp.length}종`; real=`재고 ${stock}개`;
+      vd = cp.length ? (sum===1000000 ? `<span class="sm-v ok">확률 합 100%</span>`
+                                      : `<span class="sm-v bad">합 ${(sum/10000).toFixed(2)}%</span>`)
+                     : `<span class="sm-v warn">확률표 없음</span>`;
+    }
+    const tags=[];
+    if(b.GachaLimitCount>0) tags.push(`${b.GachaLimitCount}회 한정`);
+    if(b.PityShare) tags.push("천장 공유");
+    if(b.GuaranteeReqCount>0) tags.push(`${b.GuaranteeReqCount}회 확정`);
+    if(b.StockTicketGroupID>0) tags.push("티켓 누진");
+    html+=`<tr class="${hero?'pick':''} ${sel?'on':''}" ${hero?`data-smpick="${b.DataID}"`:''}>
+      <td class="l"><b>${escapeHtml(b.title||String(b.DataID))}</b> <span class="dim" style="color:var(--muted)">${b.DataID}</span></td>
+      <td class="l">${smKind(b)}</td>
+      <td class="l">${b.Enable?'<span style="color:#10b981">켜짐</span>':'<span style="color:var(--muted)">꺼짐</span>'}</td>
+      <td>${base}</td><td>${real}</td><td>${mul}</td><td>${sp}</td><td>${ap}</td>
+      <td class="l">${escapeHtml(smNm(b.NeedCurrencyID))}</td>
+      <td class="l" style="color:var(--muted)">${tags.join(" · ")||"—"}</td>
+      <td class="l">${vd}</td></tr>`;
+  });
+  return html+`</tbody></table><div class="sm-hint">영웅 영입 줄을 누르면 아래에 그 배너의 상세 검증이 펼쳐집니다. 이 표의 「실제 S」는 ${N.toLocaleString()}회 기준(요약용)이고, 상세는 고른 횟수로 돌립니다. 의상·쿠지는 확률 체계가 달라(분모 1,000,000 · 재고 소진형) 확률 합만 점검합니다.</div>`;
+}
+function smDetail(did,N){
+  const S=smSetup(did); if(!S) return "";
+  const b=S.b, PS=S.P["Grade_S"], PA=S.P["Grade_A"];
+  const ex=smExact(S), rp=smMc(S,N,true), rn=smMc(S,N,false), truth=smD.truth[SM_TRUTH[did]]||null;
+  const ids=[...new Set([...Object.keys(ex),...(truth?Object.keys(truth):[])])]
+    .sort((x,y)=>(SM_ORD.indexOf(smGr(x))-SM_ORD.indexOf(smGr(y)))||((ex[y]||0)-(ex[x]||0)));
+  let worst=0, rows="";
+  ids.forEach(i=>{
+    const t=truth?(truth[i]||0):null, e=ex[i]||0, m=(rn.heroes[i]||0)/N;
+    const d=t===null?null:Math.abs(e-t); if(d!==null&&d>worst) worst=d;
+    const pu=(S.byg[smGr(i)]||[]).some(x=>String(x.ItemID)===String(i)&&x.IsPickUP);
+    rows+=`<tr><td class="l"><span class="sm-g sm-g${smGx(smGr(i))}">${smGx(smGr(i))}</span> ${escapeHtml(smNm(i))}`
+      +`${pu?' <span class="sm-pu">PICKUP</span>':''} <span style="color:var(--muted)">${i}</span></td>`
+      +`<td>${t===null?'—':smPct(t,2)}</td><td>${smPct(e,3)}</td><td>${smPct(m,3)}</td>`
+      +`<td style="color:${d!==null&&d>0.00006?'#ef4444':'var(--muted)'}">${d===null?'—':(d*100).toFixed(4)+'%p'}</td></tr>`;
+  });
+  const v1 = !truth ? `<span class="sm-v warn">표기 대조표 없음</span>`
+    : (worst<=0.00006 ? `<span class="sm-v ok">일치 — ${ids.length}명 전원 (최대 편차 ${(worst*100).toFixed(4)}%p)</span>`
+                      : `<span class="sm-v bad">불일치 — 최대 편차 ${(worst*100).toFixed(3)}%p</span>`);
+  const sN=rp.cnt["Grade_S"]||0, aN=rp.cnt["Grade_A"]||0;
+  const base=PS?PS.GradeProbability/1000:0, real=sN/N, mul=base?real/base:0;
+  const puS=(S.byg["Grade_S"]||[]).filter(x=>x.IsPickUP), puA=(S.byg["Grade_A"]||[]).filter(x=>x.IsPickUP);
+  const shr=(arr,tot)=>tot?arr.reduce((a,x)=>a+(rp.heroes[x.ItemID]||0),0)/tot*100:0;
+  const avg=rp.gaps.length?rp.gaps.reduce((a,c)=>a+c,0)/rp.gaps.length:0;
+  const per=(b.NeedTenCurrencyCount>0?b.NeedTenCurrencyCount/10:0)||(b.NeedSingleCurrencyCount>0?b.NeedSingleCurrencyCount:0);
+  const cards=[
+    ["표기 S 확률", smPct(base,2), "유저에게 공시되는 값"],
+    ["실제 S 확률", smPct(real,3), `천장 포함 · 표기의 <b>${mul.toFixed(2)}배</b>`, mul>1.3],
+    ["천장으로 받은 S", (sN?(rp.pity["Grade_S"]/sN*100).toFixed(1):0)+"%", `S ${sN.toLocaleString()}개 중`],
+    ["S 평균 간격", avg.toFixed(1)+"회", `천장 ${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount+"회":"없음"}`],
+    ["실제 A 확률", smPct(aN/N,3), `표기 ${smPct(PA?PA.GradeProbability/1000:0,1)} · A천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}`],
+    per?["S 1명당 평균 비용", sN?Math.round(N/sN*per).toLocaleString():"—", escapeHtml(smNm(b.NeedCurrencyID))]:null,
+    puS.length?["픽업 S 지분", shr(puS,sN).toFixed(1)+"%", puS.map(x=>escapeHtml(smNm(x.ItemID))).join(", ")]:null,
+    puA.length?["픽업 A 지분", shr(puA,aN).toFixed(1)+"%", puA.map(x=>escapeHtml(smNm(x.ItemID))).join(", ")]:null,
+  ].filter(Boolean).map(c=>`<div class="sm-card${c[3]?' hl':''}"><div class="k">${c[0]}</div><div class="v">${c[1]}</div><div class="n">${c[2]||""}</div></div>`).join("");
+  const v2 = mul>1.3 ? `<span class="sm-v warn">체감이 표기의 ${mul.toFixed(2)}배 — 의도인지 확인 필요</span>`
+                     : `<span class="sm-v ok">표기와 체감이 거의 같음</span>`;
+  /* S 간격 히스토그램 */
+  const mx=(PS&&PS.MaxGradePullCount>0)?PS.MaxGradePullCount:Math.max(1,...rp.gaps);
+  const bins=20, step=Math.max(1,Math.ceil(mx/bins)), h=new Array(bins).fill(0);
+  rp.gaps.forEach(g=>{ h[Math.min(bins-1,Math.floor((g-1)/step))]++; });
+  const top=Math.max(...h,1), W=1000, BH=84, bw=W/bins;
+  const svg=`<svg viewBox="0 0 ${W} ${BH+20}" style="width:100%;height:auto">`+h.map((v,i)=>{
+      const bh=v/top*BH, lastBin=(i===bins-1);
+      return `<rect x="${i*bw+1}" y="${BH-bh}" width="${bw-2}" height="${bh}" fill="${lastBin?'#f59e0b':'var(--accent)'}" opacity=".8"/>`
+        +((i%4===0||lastBin)?`<text x="${i*bw+bw/2}" y="${BH+12}" text-anchor="middle" style="font-size:9px;fill:var(--muted)">${i*step+1}~${Math.min(mx,(i+1)*step)}</text>`:"");
+    }).join("")+`</svg>`;
+  return `
+  <div class="sm-sec"><div class="sm-sh"><h4>① 확률 검증 — 표기값과 맞는가</h4>
+    <span class="d">표기(PickUpData) ↔ 테이블 역산 수식 ↔ 몬테카를로(천장 제외)</span><span class="sp"></span>${v1}</div>
+    <div class="sm-b"><table class="sm-tb"><thead><tr><th class="l">영웅</th><th>표기</th><th>수식</th>
+      <th>몬테카를로<br><span style="font-weight:500">천장 제외</span></th><th>수식−표기</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="sm-hint"><b>이 표는 천장을 빼고</b> 순수 확률만 봅니다 — 세 값이 맞아야 테이블 해석이 옳다는 뜻입니다. 천장을 넣으면 값이 올라가는데 그건 ②에서 봅니다.</div></div></div>
+  <div class="sm-sec"><div class="sm-sh"><h4>② 천장 효과 — 체감 확률은 표기와 다르다</h4>
+    <span class="d">천장이 등급 확률을 얼마나 끌어올리는지</span><span class="sp"></span>${v2}</div>
+    <div class="sm-b"><div class="sm-cards">${cards}</div>
+      <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--text)">S 등급 사이 간격 분포</div>${svg}
+      <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.</div></div></div>
+  <div class="sm-sec"><div class="sm-sh"><h4>③ 뽑기 체험</h4><span class="d">천장 카운터가 실제로 어떻게 도는지</span></div>
+    <div class="sm-b">
+      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+        <button class="meta-btn" data-smpull="1">1회</button>
+        <button class="meta-btn" data-smpull="10">10연</button>
+        <button class="meta-btn" data-smpull="120">120연</button>
+        <button class="meta-btn" data-smpull="0">초기화</button>
+        <span style="font-size:11.5px;color:var(--muted)">누적 <b id="smPc">0</b>회 · 비용 <b id="smCost">0</b></span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px">
+        <span style="font-size:11px;color:var(--muted);min-width:84px">S 천장 <b id="smSg">0</b>/${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount:0}</span>
+        <span class="sm-gauge"><i id="smSb" style="width:0"></i></span>
+        <span style="font-size:11px;color:var(--muted);min-width:84px">A 천장 <b id="smAg">0</b>/${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount:0}</span>
+        <span class="sm-gauge"><i id="smAb" style="width:0;background:var(--muted)"></i></span></div>
+      <div class="sm-log" id="smLog"></div></div></div>`;
+}
+const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있는 가정 5가지</b> — 데이터만으로는 판정이 안 돼서 정한 값입니다. 여기가 틀리면 ②③의 수치가 달라집니다.
+  <ol><li>등급 추첨 분모 <b>1000</b>, 등급 결정 후 그 등급 풀에서 <code>EachRate</code> 가중 1회 — ①에서 표기값과 일치 확인됨</li>
+  <li>천장은 <code>MaxGradePullCount</code> 도달 시 <b>그 등급 확정</b> (<code>GradeProbability + GradePityRate = 1000</code> 이라서)</li>
+  <li>S 천장과 A 천장은 <b>상위 등급 우선</b>으로 판정하고, 상위가 나오면 하위 카운터도 리셋</li>
+  <li>픽업은 <b>풀 가중만으로</b> 결정 (<code>PickUpProbability</code> · <code>PickUpPityRate</code> 미적용)</li>
+  <li><code>MaxEachRate</code> · 재료 풀(<code>GachaPool</code>) · 마일리지 환급 · 의상/쿠지 재고 소진은 아직 미구현</li></ol></div>`;
+
+function smRender(){
+  const el=document.getElementById("smMain"); if(!el) return;
+  const src=document.getElementById("smSrc"), note=document.getElementById("smNote");
+  if(smLoading){ el.innerHTML=`<div class="pk-msg">가챠 테이블을 불러오는 중…</div>`; return; }
+  if(smErr){ el.innerHTML=`<div class="pk-msg"><b>데이터를 읽지 못했습니다.</b><br>${escapeHtml(smErr)}<br>`
+    +`deploy/gacha.json 이 올라가 있는지 확인해 주세요.</div>`; return; }
+  if(!smD){ el.innerHTML=""; return; }
+  const N=+((document.getElementById("smN")||{}).value||200000);
+  if(src) src.textContent=`DataTable ${String(smD.at||"").slice(0,10)} · 영입 ${smD.banners.filter(b=>b.DataID).length}종`;
+  if(note) note.textContent=`몬테카를로 ${N.toLocaleString()}회 — 뽑기 수가 적으면 값이 흔들립니다`;
+  const hero=smD.banners.filter(b=>b.DataID&&smIsHero(b));
+  if(smSel===null && hero.length) smSel=hero.sort((a,b)=>(a.Order||0)-(b.Order||0))[0].DataID;
+  el.innerHTML=`<div class="sm-sec"><div class="sm-sh"><h4>적용된 영입 전체</h4>
+      <span class="d">표기 확률 · 실제 확률(천장 포함) · 천장 · 검증 결과를 한눈에</span></div>
+      <div class="sm-b">${smSummary(N)}</div></div>`
+    + (smSel?smDetail(smSel,N):"") + SM_ASSUME;
+  smResetPlay();
+}
+function smResetPlay(){
+  if(!smSel) return; const S=smSetup(smSel); if(!S) return;
+  smPlay={n:0,cost:0,since:{}}; SM_ORD.forEach(g=>smPlay.since[g]=0);
+  const lg=document.getElementById("smLog"); if(lg) lg.innerHTML=""; smSyncPlay();
+}
+function smSyncPlay(){
+  if(!smPlay||!smSel) return; const S=smSetup(smSel);
+  const PS=S.P["Grade_S"], PA=S.P["Grade_A"];
+  const sm=(PS&&PS.MaxGradePullCount>0)?PS.MaxGradePullCount:0, am=(PA&&PA.MaxGradePullCount>0)?PA.MaxGradePullCount:0;
+  const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
+  set("smPc",smPlay.n.toLocaleString()); set("smCost",smPlay.cost.toLocaleString()+" "+smNm(S.b.NeedCurrencyID));
+  set("smSg",smPlay.since["Grade_S"]); set("smAg",smPlay.since["Grade_A"]);
+  const sb=document.getElementById("smSb"), ab=document.getElementById("smAb");
+  if(sb) sb.style.width=sm?(smPlay.since["Grade_S"]/sm*100)+"%":"0";
+  if(ab) ab.style.width=am?(smPlay.since["Grade_A"]/am*100)+"%":"0";
+}
+function smPull(k){
+  if(!smSel) return; const S=smSetup(smSel); if(!smPlay) smResetPlay();
+  const per=(S.b.NeedTenCurrencyCount>0?S.b.NeedTenCurrencyCount/10:0)||(S.b.NeedSingleCurrencyCount>0?S.b.NeedSingleCurrencyCount:0);
+  let html="";
+  for(let c=0;c<k;c++){
+    let g=null, byPity=false;
+    for(const gg of ["Grade_S","Grade_A"]){ const mx=S.P[gg]&&S.P[gg].MaxGradePullCount;
+      if(mx>0 && smPlay.since[gg]+1>=mx){ g=gg; byPity=true; break; } }
+    if(!g){ let r=Math.random()*1000, acc=0;
+      for(const gg of SM_ORD){ acc+=(S.P[gg]?S.P[gg].GradeProbability:0); if(r<acc){ g=gg; break; } } if(!g) g="Grade_D"; }
+    const gi=SM_ORD.indexOf(g); SM_ORD.forEach((gg,i)=>{ smPlay.since[gg]=(i>=gi)?0:smPlay.since[gg]+1; });
+    smPlay.n++; smPlay.cost+=per;
+    const rows=S.byg[g]||[]; let id=null;
+    if(rows.length){ const tot=rows.reduce((a,x)=>a+x.EachRate,0); let r=Math.random()*tot, acc=0;
+      for(const x of rows){ acc+=x.EachRate; if(r<acc){ id=x.ItemID; break; } } }
+    const pu=id && rows.some(x=>x.ItemID===id&&x.IsPickUP);
+    if(g==="Grade_S"||g==="Grade_A"||byPity)
+      html=`<div class="r"><span class="no">#${smPlay.n}</span><span class="sm-g sm-g${smGx(g)}">${smGx(g)}</span>`
+        +`<span>${escapeHtml(id?smNm(id):"-")}</span>${pu?'<span class="sm-pu">PICKUP</span>':''}`
+        +`${byPity?'<span class="pt">천장</span>':''}</div>`+html;
+  }
+  const lg=document.getElementById("smLog"); if(lg) lg.innerHTML=html+lg.innerHTML;
+  smSyncPlay();
+}
+function openSm(){ smModal.classList.add("show"); if(!smD && !smLoading) smLoad(); else smRender(); }
+(function smWire(){
+  const btn=document.getElementById("smBtn"); if(btn) btn.onclick=openSm;
+  const m=document.getElementById("smModal"); if(!m) return;
+  const n=document.getElementById("smN"); if(n) n.onchange=smRender;
+  const run=document.getElementById("smRun"); if(run) run.onclick=smRender;
+  m.addEventListener("click", e=>{
+    const p=e.target.closest("[data-smpick]");
+    if(p){ smSel=+p.dataset.smpick; smRender(); return; }
+    const u=e.target.closest("[data-smpull]");
+    if(u){ const k=+u.dataset.smpull; if(k===0) smResetPlay(); else smPull(k); return; }
+  });
+})();
 
 /* ═══ 🎯 획득처 관리 (2026-12-02, build 2026120207) ═════════════════════════════════════
    [stated] "인게임에서 아이템별 획득처 관리 페이지 / 데이터 기반" · 기준 테이블 = **Item**(Item_App 아님)
