@@ -869,6 +869,16 @@
   /* ⚠ .sm-sec 의 overflow:hidden 은 안쪽 sticky 를 죽인다 → ③ 섹션만 풀어 준다.
        (다른 섹션은 그대로 — 표가 모서리를 넘지 않게 하는 데 쓰고 있다) */
   .sm-sec.smx-sec{ overflow:visible; }
+  /* ① 표 오른쪽 「내가 돌린 결과」 — ③에서 돌리는 대로 실시간으로 채운다 */
+  #smModal .sm-tb th.grp{ text-align:center; font-size:10px; color:var(--gS); border-bottom:1px solid var(--line); padding-bottom:1px; }
+  #smModal .sm-tb td.sep, #smModal .sm-tb th.sep{ border-left:2px solid var(--line); }
+  #smModal .sm-tb td.mine{ background:var(--gSbg); }
+  #smModal .sm-tb td.zero{ color:var(--muted); }
+  .smx-kind{ display:inline-block; font-size:9px; font-weight:700; border-radius:3px; padding:0 4px;
+     border:1px solid var(--line); color:var(--muted); margin-right:4px; min-width:30px; text-align:center; }
+  .smx-kind.ch{ color:var(--gA); border-color:var(--gA); }
+  .smx-note{ font-size:11px; color:var(--muted); margin:0 0 7px; line-height:1.6; }
+  .smx-note b{ color:var(--gS); }
   .smx-head{ display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
   .smx-sp{ flex:1 1 0; }
   .smx-go{ border-color:var(--accent) !important; color:var(--accent) !important; }
@@ -2968,7 +2978,9 @@
         <button type="button" class="hub-x" data-close>✕ 닫기</button></div>
       <div class="ncx-bar">
         <span class="lh-label">몬테카를로</span>
-        <select id="smN" class="st-sel" style="width:90px">
+        <select id="smN" class="st-sel" style="width:96px">
+          <option value="100">100회</option><option value="500">500회</option>
+          <option value="1000">1천 회</option><option value="5000">5천 회</option>
           <option value="10000">1만 회</option><option value="50000">5만 회</option>
           <option value="200000" selected>20만 회</option><option value="1000000">100만 회</option></select>
         <button class="meta-btn" id="smRun">↻ 다시 돌리기</button>
@@ -7953,15 +7965,20 @@ function smDetail(did,N){
   const ex=smExact(S), rp=smMc(S,N,true), rn=smMc(S,N,false), truth=smD.truth[SM_TRUTH[did]]||null;
   const ids=[...new Set([...Object.keys(ex),...(truth?Object.keys(truth):[])])]
     .sort((x,y)=>(SM_ORD.indexOf(smGr(x))-SM_ORD.indexOf(smGr(y)))||((ex[y]||0)-(ex[x]||0)));
-  let worst=0, rows="";
+  let worst=0, rows="", nCh=0, nIt=0;
   ids.forEach(i=>{
     const t=truth?(truth[i]||0):null, e=ex[i]||0, m=(rn.heroes[i]||0)/N;
     const d=t===null?null:Math.abs(e-t); if(d!==null&&d>worst) worst=d;
     const pu=(S.byg[smGr(i)]||[]).some(x=>String(x.ItemID)===String(i)&&x.IsPickUP);
-    rows+=`<tr><td class="l"><span class="sm-g sm-g${smGx(smGr(i))}">${smGx(smGr(i))}</span> ${escapeHtml(smNm(i))}`
+    const isCh=smIsChar(i);
+    rows+=`<tr><td class="l"><span class="smx-kind${isCh?' ch':''}">${isCh?'캐릭터':'재화'}</span>`
+      +`<span class="sm-g sm-g${smGx(smGr(i))}">${smGx(smGr(i))}</span> ${escapeHtml(String(smNm(i)).replace("브레이커 - ",""))}`
       +`${pu?' <span class="sm-pu">PICKUP</span>':''} <span style="color:var(--muted)">${i}</span></td>`
       +`<td>${t===null?'—':smPct(t,2)}</td><td>${smPct(e,3)}</td><td>${smPct(m,3)}</td>`
-      +`<td style="color:${d!==null&&d>0.00006?'#ef4444':'var(--muted)'}">${d===null?'—':(d*100).toFixed(4)+'%p'}</td></tr>`;
+      +`<td style="color:${d!==null&&d>0.00006?'#ef4444':'var(--muted)'}">${d===null?'—':(d*100).toFixed(4)+'%p'}</td>`
+      +`<td class="sep zero" data-mine-c="${i}">—</td><td class="zero" data-mine-f="${i}">—</td>`
+      +`<td class="zero" data-mine-p="${i}">—</td></tr>`;
+    if(isCh) nCh++; else nIt++;
   });
   const v1 = !truth ? `<span class="sm-v warn">표기 대조표 없음</span>`
     : (worst<=0.00006 ? `<span class="sm-v ok">일치 — ${ids.length}명 전원 (최대 편차 ${(worst*100).toFixed(4)}%p)</span>`
@@ -7995,11 +8012,17 @@ function smDetail(did,N){
         +((i%4===0||lastBin)?`<text x="${i*bw+bw/2}" y="${BH+12}" text-anchor="middle" style="font-size:9px;fill:var(--muted)">${i*step+1}~${Math.min(mx,(i+1)*step)}</text>`:"");
     }).join("")+`</svg>`;
   return `
-  <div class="sm-sec"><div class="sm-sh"><h4>① 확률 검증 — 표기값과 맞는가</h4>
-    <span class="d">표기(PickUpData) ↔ 테이블 역산 수식 ↔ 몬테카를로(천장 제외)</span><span class="sp"></span>${v1}</div>
-    <div class="sm-b"><table class="sm-tb"><thead><tr><th class="l">영웅</th><th>표기</th><th>수식</th>
-      <th>몬테카를로<br><span style="font-weight:500">천장 제외</span></th><th>수식−표기</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="sm-hint"><b>이 표는 천장을 빼고</b> 순수 확률만 봅니다 — 세 값이 맞아야 테이블 해석이 옳다는 뜻입니다. 천장을 넣으면 값이 올라가는데 그건 ②에서 봅니다.</div></div></div>
+  <div class="sm-sec"><div class="sm-sh"><h4>① 이 영입에 들어있는 것 — 데이터 기준 확률과 검증</h4>
+    <span class="d">캐릭터 ${nCh}종 · 재화 ${nIt}종 · 표기(PickUpData) ↔ 테이블 역산 수식 ↔ 몬테카를로(천장 제외)</span>
+    <span class="sp"></span>${v1}</div>
+    <div class="sm-b">
+      <div class="smx-note">왼쪽 네 칸은 <b>천장을 뺀</b> 순수 확률 — 표기·수식·몬테카를로 세 값이 맞아야 테이블 해석이 옳다는 뜻입니다.
+        오른쪽 <b>「내가 돌린 결과」</b>는 ③에서 실제로 돌린 것이고 <b>천장이 포함</b>돼 있어 값이 더 높게 나옵니다.</div>
+      <table class="sm-tb"><thead>
+        <tr><th colspan="5"></th><th class="grp sep" colspan="3" id="smMineHead">내가 돌린 결과 — 아직 안 돌렸습니다</th></tr>
+        <tr><th class="l">캐릭터 · 재화</th><th>표기</th><th>수식</th>
+          <th>몬테카를로<br><span style="font-weight:500">천장 제외</span></th><th>수식−표기</th>
+          <th class="sep">획득</th><th>첫 획득</th><th>체감</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   <div class="sm-sec"><div class="sm-sh"><h4>② 천장 효과 — 체감 확률은 표기와 다르다</h4>
     <span class="d">천장이 등급 확률을 얼마나 끌어올리는지</span><span class="sp"></span>${v2}</div>
     <div class="sm-b"><div class="sm-cards">${cards}</div>
@@ -8152,6 +8175,8 @@ function smTgtChips(S){
     +`<span class="smx-dot" style="background:var(--g${smGx(h.g)})"></span>`
     +`${escapeHtml(h.nm)}${h.pu?'★':''}</button>`).join("");
 }
+/* 풀에 섞여 있는 것이 캐릭터인지 재화인지 — 이름 접두로 가른다(테이블에 구분 칼럼이 없다) */
+const smIsChar = i => /^브레이커/.test(smNm(i));
 /* 긴 아이템 이름을 줄인다 — 「중급 원소 능력 진단 결과 : 불」 은 한 줄에 열 칸이 안 들어간다 */
 function smShort(n){
   n=String(n||"-");
@@ -8163,7 +8188,8 @@ function smResetPlay(){
   smStopRun();
   if(!smSel){ smPlay=null; return; }
   const S=smSetup(smSel); if(!S) return;
-  smPlay={n:0,cost:0,sN:0,aN:0,hit:0,log:[],since:{}}; SM_ORD.forEach(g=>smPlay.since[g]=0);
+  smPlay={n:0,cost:0,sN:0,aN:0,hit:0,log:[],got:{},first:{},since:{}};
+  SM_ORD.forEach(g=>smPlay.since[g]=0);
   smDrawRows(); smSyncPlay();
 }
 /* 결과 스트림 — 10연 한 줄. 확정 교환(GuaranteeReqCount)이 있으면 그 경계에 카드를 끼운다 */
@@ -8186,8 +8212,24 @@ function smDrawRows(){
   }
   el.innerHTML=h;
 }
+/* ① 표의 「내가 돌린 결과」 3칸을 다시 쓴다 — 행을 통째로 그리지 않고 칸만 건드린다(42행 × 잦은 호출) */
+function smSyncMine(){
+  const p=smPlay, n=p?p.n:0;
+  const hd=document.getElementById("smMineHead");
+  if(hd) hd.textContent = n ? `내가 돌린 결과 — ${n.toLocaleString()}회 (천장 포함)` : "내가 돌린 결과 — 아직 안 돌렸습니다";
+  document.querySelectorAll("#smMain [data-mine-c]").forEach(td=>{
+    const id=td.dataset.mineC, c=(p&&p.got[id])||0, f=(p&&p.first[id])||0;
+    const tf=document.querySelector(`#smMain [data-mine-f="${id}"]`);
+    const tp=document.querySelector(`#smMain [data-mine-p="${id}"]`);
+    td.innerHTML = c?("<b>"+c+"개</b>"):"—";
+    if(tf) tf.textContent = f?(f.toLocaleString()+"회"):"—";
+    if(tp) tp.textContent = (c&&n)?((c/n*100).toFixed(2)+"%"):"—";
+    [td,tf,tp].forEach(e=>{ if(!e) return; e.classList.toggle("mine",!!c); e.classList.toggle("zero",!c); });
+  });
+}
 function smSyncPlay(){
   if(!smSel) return; const S=smSetup(smSel); if(!S) return;
+  smSyncMine();
   const PS=S.P["Grade_S"], PA=S.P["Grade_A"];
   const sm=(PS&&PS.MaxGradePullCount>0)?PS.MaxGradePullCount:0, am=(PA&&PA.MaxGradePullCount>0)?PA.MaxGradePullCount:0;
   const p=smPlay||{n:0,cost:0,sN:0,aN:0,hit:0,since:{}};
@@ -8247,6 +8289,8 @@ function smPull(k,quiet){
     const pu=!!(id && rows.some(x=>x.ItemID===id&&x.IsPickUP));
     if(g==="Grade_S") smPlay.sN++; else if(g==="Grade_A") smPlay.aN++;
     if(id && smTgt && String(id)===String(smTgt) && !smPlay.hit) smPlay.hit=smPlay.n;
+    if(id){ smPlay.got[id]=(smPlay.got[id]||0)+1;
+            if(!smPlay.first[id]) smPlay.first[id]=smPlay.n; }
     smPlay.log.push({n:smPlay.n, gx:smGx(g), id:id, pu:pu, byPity:byPity,
                      hero:/^브레이커/.test(id?smNm(id):"")});
   }
