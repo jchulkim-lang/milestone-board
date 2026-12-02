@@ -15,6 +15,14 @@
 <meta property="og:site_name" content="LIMIT ZERO BREAKERS">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0e1014">
+<!-- 본문 글꼴 Pretendard (2026-12-02, build 2026120202) — 사용자 지시 "가독성 있는 공용 폰트".
+     그전까지는 font-family 목록에 이름만 있고 **받아오는 코드가 없어서** PC 에 설치된 사람만 보였고
+     나머지는 맑은 고딕으로 떨어졌다. dynamic-subset 은 쓰는 글자 범위만 내려받아 가볍다.
+     ⚠ 사내망에서 jsdelivr 가 막히면 이 링크는 그냥 실패하고 맑은 고딕으로 돌아간다 — 화면은 안 깨진다.
+        확실하게 하려면 PretendardVariable.woff2 를 deploy/ 에 넣고 @font-face 로 바꾸면 된다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" as="style" crossorigin
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <!-- 파비콘·홈 화면 아이콘 모두 SD 캐릭터 (2026-11-13, build 2026111303).
      favicon.png 은 **머리 전체**를 담은 크롭 — 16px 에서 뿔+분홍 머리 실루엣으로 알아본다.
      얼굴을 더 바짝 당기면 16px 에서 분홍 덩어리가 된다(실측). -->
@@ -1648,23 +1656,33 @@
      보드엔 레일이 없으므로 **상단바·컨텍스트바·하단바**가 그 자리를 맡는다(아래 스코프 규칙).
      카드 면은 원안(#FFFFFF, 밝기 100%)에서 **#EFF1F5(88%)로 더 내렸다** — 사용자 요청.
      ⚠ 더 올리려면 panel #F4F6F8(92%), 더 내리려면 #E9ECF1(84%). bg 도 같은 폭으로 같이 움직일 것. */
+  /* === VicDataWorks 톤 (2026-12-02, build 2026120202) ======================================
+     사용자 지시: 사내 데이터 사이트(VicDataWorks) 화면을 보여주며 **"이런 톤으로"**.
+     바뀐 값: 보더를 한 단계 연하게(#dde1e8 → #e5e7eb) · 글자를 더 진하게(#1b1f27 → #111827)
+     · 포인트 #2b59e8 → #2563eb · 바탕을 차갑게. 구조·여백은 안 건드렸다(보드는 정보 밀도가 생명).
+     ⚠ 사용자 추가 지시 **"구분은 확실하게 되도록"** — 색을 더 빼지 말 것. 보더를 연하게 한 만큼
+       행 구분선·칩 테두리는 또렷하게 유지한다(아래 '구분 강화' 블록). 흐리게 만들면 되돌림 요청이 온다. */
   body.light{
-    --bg:#f7f8f9; --panel:#ffffff; --panel2:#f4f5f7; --line:#dde1e8; --grid:#eef0f4;
-    --text:#1b1f27; --muted:#6b7280; --accent:#2b59e8; --accent2:#2b59e8;
-    --rowhead:#fafbfc; --rowhead-h:#f1f3f6; --mon:#ccd2dc; --scroll:#c3c9d3;
-    --grad:linear-gradient(135deg,#2b59e8 0%,#2b59e8 100%);
-    --grad-soft:linear-gradient(135deg,rgba(43,89,232,.12),rgba(43,89,232,.09));
-    --glow:0 2px 8px rgba(27,31,39,.14);
+    --bg:#f6f7f9; --panel:#ffffff; --panel2:#f3f4f6; --line:#e5e7eb; --grid:#f1f2f5;
+    --text:#111827; --muted:#6b7280; --accent:#2563eb; --accent2:#2563eb;
+    --rowhead:#fafbfc; --rowhead-h:#f3f4f6; --mon:#dfe3ea; --scroll:#cbd1da;
+    --grad:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);
+    --grad-soft:linear-gradient(135deg,rgba(37,99,235,.11),rgba(37,99,235,.07));
+    --glow:0 1px 3px rgba(17,24,39,.10);
     --qa-c:#0e7490; --qa-c-dim:rgba(14,116,144,.26);
     --qa-c-bg:rgba(14,116,144,.11); --qa-c-bd:rgba(14,116,144,.42);
   }
   /* 틀(= 카카오워크의 레일). ⚠ 글자색을 덮어씌우지 말고 **바 안에서 변수를 다시 정의**한다 —
      그래야 그 안의 부서 칩·버튼·드롭다운이 전부 알아서 따라온다.
      (덮어씌우기로 했다가 부서 칩이 묻히는 것을 시안에서 확인하고 이 방식으로 바꿨다.) */
+  /* 틀(= 카카오워크의 레일)을 **흰 헤더**로 되돌렸다 (2026-12-02) — VicDataWorks 는 흰 헤더 + 파란
+     글씨다. 2026-11-16 에는 짙은 레일이 흰 면을 눌러 준다는 이유로 검정이었는데, 이번 톤 교체에서
+     사용자가 VDW 화면을 기준으로 제시해 바꿨다. 되돌리려면 아래 값을 #121418 계열로 다시 쓰면 된다. */
   body.light .topbar, body.light .ctxbar, body.light .footbar{
-    --panel:#121418; --panel2:#22262f; --line:#2c313b; --text:#eef1f6; --muted:#9aa3b2;
-    background:#121418; border-color:#2c313b; color:#eef1f6; }
-  body.light .topbar .btn, body.light .ctxbar .btn, body.light .footbar .btn{ border-color:#2c313b; }
+    --panel:#ffffff; --panel2:#f3f4f6; --line:#e5e7eb; --text:#111827; --muted:#6b7280;
+    background:#ffffff; border-color:#e5e7eb; color:#111827; }
+  body.light .topbar .btn, body.light .ctxbar .btn, body.light .footbar .btn{ border-color:#e5e7eb; }
+  body.light .topbar{ box-shadow:0 1px 0 #e5e7eb; }
 
   /* ===== 라이트에서 글자가 안 보이던 것들 (2026-11-16, build 2026111603) ==================
      사용자 제보: **"화이트톤일때 글자가 하나도 안보여"**.
@@ -1673,7 +1691,29 @@
      바탕이 #eff1f5 일 때도 이미 안 보였는데 순백이 되면서 드러났다.
      ⚠ 새 칩을 만들 때 **흰 글자·흰 알파를 하드코딩하면 라이트에서 반드시 사라진다.**
         색을 고정해야 하면 여기에 라이트 짝을 같이 적을 것. 검증: `/tmp/rt/contrast.js` 대비 감사. */
-  body.light .mx.has{ background:rgba(17,24,39,.035); border-color:var(--line); color:#374151; }
+  /* ── 구분 강화 (2026-12-02) — 사용자 지시 "구분은 확실하게 되도록".
+       보더 기본값을 연하게 내린 만큼, **정보를 가르는 선·칩은 오히려 또렷하게** 둔다. */
+  body.light .task-head{ border-bottom-color:#e5e7eb; }
+  body.light .grp{ background:#f9fafb; color:#374151; border-color:#e5e7eb; }
+  body.light .task-head:hover{ background:#f8fafc; }
+  body.light .mx-head{ background:#f9fafb; border-radius:8px; }
+  body.light .mx-head .h{ color:#374151; }
+  body.light .left-head, body.light .lh-row{ border-color:#e5e7eb; }
+
+  /* 흰 헤더로 바꾸면서 **짙은 레일 전용 색**이 흰 바탕에 올라가 안 읽히게 된 것들 (대비 감사로 적발).
+     Dev 1.4~2.1 · QA 1.5 · 회의실 1.4 · 킥오프 「예정」 1.5 → 전부 라이트 짝을 붙였다.
+     ⚠ 상단바에 새 칩·버튼을 추가하면 `/tmp/rt/contrast.js` 로 다시 감사할 것. */
+  body.light .tb.dev{ border-color:#bfdbfe; color:#1d4ed8; background:#eff6ff; }
+  body.light .tb.qa { border-color:#a7f3d0; color:#047857; background:#ecfdf5; }
+  body.light .tb.mr { border-color:#fde68a; color:#92400e; background:#fffbeb; }
+  body.light .tb.mine{ border-color:#ddd6fe; color:#5b21b6; background:#f5f3ff; }
+  body.light .kf-col.k-wait{ border-color:#9ca3af; color:#4b5563; }
+  body.light .kf-col.k-ok{ background:#f3f4f6; border-color:#d1d5db; color:#374151; }
+  body.light .kf-col.k-skip{ border-color:#d1d5db; color:#6b7280; }
+  body.light .kf-col:hover{ box-shadow:inset 0 0 0 1px rgba(17,24,39,.22); }
+  body.light .drag-handle{ color:#9aa2b1; }
+
+  body.light .mx.has{ background:#ffffff; border-color:#d1d5db; color:#1f2937; }
   body.light .mx.has:hover{ background:rgba(17,24,39,.075); }
   body.light .mx.has:hover .dnb{ background:rgba(17,24,39,.12); color:rgba(17,24,39,.75); }
   body.light .mx .dt.nod{ color:rgba(17,24,39,.34); }
