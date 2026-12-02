@@ -1024,8 +1024,6 @@ async function handleApi(request, env, url, ctx){
            prev.ufolders 가 undefined 면 그대로 undefined 로 되돌아간다(JSON.stringify 가 키를 버린다). */
         if(!isManager(role) && prev) incoming = { ...incoming, ufolders: prev.ufolders,
           ufKinds: prev.ufKinds, ufActual: prev.ufActual };
-        /* 「🎯 획득처」 편집 차분(state.dpEdit) = **매니저 이상만** (2026-12-02, build 2026120207). 보기는 전원 */
-        if(!isManager(role) && prev) incoming = { ...incoming, dpEdit: prev.dpEdit };
         if(!isManager(role) && prev && Array.isArray(prev.tasks) && Array.isArray(incoming.tasks)){
           const pm = new Map(prev.tasks.filter(t=>t&&t.id).map(t=>[t.id,t]));
           incoming = { ...incoming, tasks: incoming.tasks.map(t=>{
