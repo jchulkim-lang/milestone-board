@@ -250,6 +250,9 @@
   /* 일감 이름 — 기본 13px. 칸에 안 들어가면 fitTaskNames() 가 **그 줄만** 10px 까지 줄인다(2026-12-02).
      ⚠ 여기에 font-size 를 또 선언하면 인라인 style 과 싸우지 않게 반드시 이 줄을 고칠 것. */
   .task-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;}
+  /* 제목 = 「#분류 [영역] 본문」. 접두는 분류 표지라 굵을 이유가 없다 — **본문만 굵게** (2026-12-02) */
+  .task-name .tn-pre{ font-weight:500; color:var(--muted); }
+  .task-name .tn-main{ font-weight:700; }
   /* ⚠ 이름 칸을 min-width 로 밀어내고 좌측 패널을 가로 스크롤시키는 방법은 **쓸 수 없다.**
      뒤쪽 `.wrap > .left{ overflow:visible }`(필터 팝업이 패널 밖으로 펼쳐지려면 필요)와 정면으로
      부딪힌다 — overflow 를 auto 로 바꾸면 팝업이 패널 안에 갇히고, visible 로 두면 행이 간트 위로
@@ -1729,21 +1732,21 @@
   /* ① 제목 칸 — 바탕 대신 **오른쪽 세로선 하나**로 담당자 영역과 가른다.
      ⚠ padding/margin 을 같은 값으로 맞춰 이름 칸의 실제 폭은 그대로 둔다(fitTaskNames 영향 없음).
      ⚠ `.task-head{align-items:center}` 라서 align-self:stretch 가 없으면 세로선이 글자 높이로 쪼그라든다. */
-  body.light .task > .task-head{ background:#ffffff; border-bottom-color:#f1f3f5; }
+  body.light .task > .task-head{ background:#fafbfc; border-bottom-color:#f4f6f8; }
   body.light .task > .task-head > .task-info{
-    background:transparent; padding:0 8px 0 6px; margin:0 -8px 0 -6px;
-    align-self:stretch; border-right:1px solid #e5e7eb; }
-  body.light .task > .task-head:hover{ background:#fafbfc; }
-  body.light .task > .task-head:hover > .task-info{ background:transparent; }
-  body.light .task.open > .task-head{ background:#ffffff; box-shadow:inset 0 0 0 1px #dde3ec; }
-  body.light .task.open > .task-head > .task-info{ background:transparent; }
+    background:#ffffff; padding:0 8px 0 6px; margin:0 -8px 0 -6px;
+    align-self:stretch; border-right:1px solid #eaedf1; }
+  body.light .task > .task-head:hover{ background:#f5f7fa; }
+  body.light .task > .task-head:hover > .task-info{ background:#f8fafc; }
+  body.light .task.open > .task-head{ box-shadow:inset 0 0 0 1px #dde3ec; }
+  body.light .task.open > .task-head > .task-info{ background:#ffffff; }
 
   /* ② 머리 3줄 — 전부 흰색. 아래 선의 농도만 다르게 해서 "띠" 없이 층을 만든다.
      부서 머리글 줄은 표의 머리라서 아래 선을 가장 진하게 둔다(= 본문과의 경계). */
   body.light .ctxbar{ background:#ffffff; border-bottom-color:#e5e7eb; }           /* 마일스톤 필터 줄 */
   body.light .left-head > .lh-row:first-child{ background:#ffffff;
     border-bottom:1px solid #f1f3f5; }                                            /* 대기줄(＋Task·상태 칩) */
-  body.light .left-head > .lh-row.dept-head-row{ background:#ffffff; }             /* 부서 머리글 */
+  body.light .left-head > .lh-row.dept-head-row{ background:#fafbfc; }             /* 부서 머리글 = 매트릭스 면과 같은 톤 */
   body.light .left-head{ padding-left:0; padding-right:0; border-bottom-color:#cbd5e1; }
   body.light .left-head > .lh-row{ padding-left:8px; padding-right:8px; }
   body.light .right-head{ border-bottom-color:#cbd5e1; }
@@ -1759,8 +1762,8 @@
        (화면의 과반이 미정이라, 주황으로 두면 정작 봐야 할 지연·미완료가 묻힌다) */
   /* 글자는 --muted(#6b7280, 4.8:1)까지만 내린다 — 「없음」(더 흐림 + 테두리 없음)과 갈려야 한다.
      미정은 "언젠가 담당자를 넣어야 하는 칸"이라 읽히기는 해야 한다. */
-  body.light .mx.und{ border-color:#e5e7eb; color:#6b7280; }
-  body.light .mx.und:hover{ background:#f3f4f6; border-color:#cbd5e1; color:#4b5563; }
+  body.light .mx.und{ border-color:transparent; background:#fafbfc; color:#6b7280; }
+  body.light .mx.und:hover{ background:#eef0f3; color:#4b5563; }
 
   /* ⑤ 우선순위 — S(먹색)·1(빨강)만 색. 2~4 는 회색 단계로 내린다(순서는 숫자가 이미 말해 준다) */
   body.light .prio-sel.pS{ background:#374151; color:#fff; box-shadow:none; }
@@ -1782,12 +1785,33 @@
   body.light .trello-badge:hover{ background:#e5e7eb; color:#374151; }
 
   /* ⑧ 킥오프 — 미완료만 색을 남기되 **채우지 않고** 연주황 바탕으로 */
-  body.light .kf-col.k-warn{ background:#fff7ed; border-color:#fdba74; color:#9a3412; }
+  body.light .kf-col.k-warn{ background:#fff3e6; border-color:transparent; color:#9a3412; }
+
+  /* ===== ③안 「테두리 걷어내기 + 쉬는 면 + 어두운 앵커」 (2026-12-02, build 2026120208) =====
+     [stated] "아직도 쩅하다는 느낌을 받는 것은 왜그럴까 카카오워크는 덜 그렇거든.. 뭔 차이지."
+     → 사용자 스크린샷 2장을 픽셀로 재 보니 **밝기·색은 차이가 없었다**
+        (순백 비율 보드 83.9% / 카카오워크 84.9%, 채도는 오히려 카카오워크가 10.9% 로 더 높음).
+        갈린 건 **에지 밀도**뿐 — 보드 목록부 14.3% vs 카카오워크 스레드 7.8%. 원인 3가지:
+        ① 칸마다 두른 1px 테두리(화면에 300~400개)  ② 화면 전체가 고밀도 패널 하나라 **쉬는 면이 없다**
+           (카카오워크 채널 목록은 에지 17.2% 로 더 빽빽한데, 그게 270px 폭에만 몰려 있고 넓은 스레드 패널이 쉰다)
+        ③ 어두운 앵커 면적 — 카카오워크 좌측 레일 평균 밝기 67.6 이 세로 전체 55px, 보드는 상단바 87.5 가 가로 28px 한 줄.
+     → 적용: 테두리를 면으로(위 ④·⑪ 및 뒤쪽 `.mx.has`/`.kf-col`) · 제목 칸 흰색 / 매트릭스 연회색(①②) · 하단바 먹색.
+     측정값(실제 보드 렌더): 에지 16.0% → **11.1%**, 평균 밝기 238.7 → 232.2.
+     ⚠ **"색을 더 뺀다"는 방향은 이미 한계다.** 다음에 또 쩅하다고 하면 밝기·채도가 아니라
+        **에지 밀도부터 재고**, 테두리·행 간격·쉬는 면을 건드릴 것. 측정 스크립트: `/tmp/rt/dense.py`. */
+  /* 상태 드롭다운 — 모든 행 오른쪽 끝에 하나씩 있어서 테두리 기여도가 크다 */
+  body.light .st-sel{ border-color:transparent; background:#f3f4f6; }
+  /* 어두운 앵커 — 하단바만 먹색. 위 `body.light .topbar, .ctxbar, .footbar` 공통 규칙보다 **뒤에** 있어야 먹는다. */
+  body.light .footbar{
+    --panel:#1f2937; --panel2:#374151; --line:#374151; --text:#f3f4f6; --muted:#9ca3af;
+    background:#1f2937; border-color:#1f2937; color:#f3f4f6; }
+  body.light .footbar .btn{ border-color:#4b5563; }
 
   /* ⑪ 마일스톤 칩 — **시안엔 연한 테두리 칩이었는데 실제 `.ms-tag` 는 점 + 글자뿐이었다**
        (사용자 지적 2026-12-02: "시안이랑 실제 적용한 것이랑 좀 다른데 … 마일스톤에 외곽 처리라던지").
        시안 쪽을 채택 — 색 점은 5px 로 줄이고 테두리로 칩 꼴을 만든다. 이름 칸을 약 7px 먹는다. */
-  body.light .ms-tag{ border:1px solid #e5e7eb; border-radius:4px; padding:0 3px; gap:3px; color:#4b5563; }
+  body.light .ms-tag{ border:1px solid transparent; border-radius:4px; padding:0 3px; gap:3px;
+    background:#f3f4f6; color:#4b5563; }
   body.light .ms-tag .bd{ width:5px; height:5px; }
 
   /* ⑩ 분류 탭(개발·아트·전투·네러티브) — 다크용 파스텔 글자가 흰 바탕에서 1.5~2.0 까지 떨어져 있었다
@@ -1810,14 +1834,17 @@
   body.light .tb.qa { border-color:#a7f3d0; color:#047857; background:#ecfdf5; }
   body.light .tb.mr { border-color:#fde68a; color:#92400e; background:#fffbeb; }
   body.light .tb.mine{ border-color:#ddd6fe; color:#5b21b6; background:#f5f3ff; }
-  body.light .kf-col.k-wait{ border-color:#9ca3af; color:#4b5563; }
-  body.light .kf-col.k-ok{ background:#f3f4f6; border-color:#d1d5db; color:#374151; }
-  body.light .kf-col.k-skip{ border-color:#d1d5db; color:#6b7280; }
-  body.light .kf-col:hover{ box-shadow:inset 0 0 0 1px rgba(17,24,39,.22); }
+  /* 킥오프 — 테두리(점선·실선)를 걷고 면으로 (2026-12-02, build 2026120208 · ③안)
+     ⚠ 이 네 줄은 D안 블록보다 **뒤에 있다** — 여기서 고쳐야 먹는다. */
+  body.light .kf-col.k-wait{ border-color:transparent; background:#f3f4f6; color:#4b5563; }
+  body.light .kf-col.k-ok{ background:#eef1f5; border-color:transparent; color:#374151; }
+  body.light .kf-col.k-skip{ border-color:transparent; background:#f6f7f9; color:#6b7280; }
+  body.light .kf-col:hover{ box-shadow:inset 0 0 0 1px rgba(17,24,39,.16); }
   body.light .drag-handle{ color:#9aa2b1; }
 
-  body.light .mx.has{ background:#ffffff; border-color:#d1d5db; color:#1f2937; }
-  body.light .mx.has:hover{ background:rgba(17,24,39,.075); }
+  /* 담당자 칸 — 테두리를 걷고 면으로. 부서색은 왼쪽 3px 바(::before)가 이미 말해 준다. */
+  body.light .mx.has{ background:#f5f7fa; border-color:transparent; color:#1f2937; }
+  body.light .mx.has:hover{ background:#eaeef4; }
   body.light .mx.has:hover .dnb{ background:rgba(17,24,39,.12); color:rgba(17,24,39,.75); }
   body.light .mx .dt.nod{ color:rgba(17,24,39,.34); }
   body.light .mx.none{ color:rgba(17,24,39,.26); }
@@ -3330,6 +3357,21 @@ const volStars = k => { const i=VOLS.findIndex(x=>x.k===k); return 4-(i<0?3:i); 
 const volStarText = k => "★".repeat(volStars(k))+"☆".repeat(4-volStars(k));
 const volStarHtml = k => { const n=volStars(k);
   return `<span class="vol-star"><b>${"★".repeat(n)}</b><i>${"☆".repeat(4-n)}</i></span>`; };
+/* 제목을 「#분류 [영역] 본문」으로 갈라 **본문만 굵게** 쓴다 (2026-12-02, build 2026120209).
+   [stated] "Task 타이틀명이 볼드가 들어가있는데 볼드가 적재적소에 잘 들어가있었으면 좋겠습니다."
+   ⚠ 트렐로가 이름의 기준이다 — **문자열은 건드리지 않는다. 표시만 쪼갠다.**
+   ⚠ fitTaskNames() 는 `.task-name` 의 scrollWidth 를 재므로 자식 span 이 생겨도 계산은 그대로다.
+   ⚠ 접두만 있고 본문이 없는 이름(「#아트」 같은)은 쪼개지 않고 통째로 굵게 둔다. */
+const TNAME_RE = /^\s*(#\S+)?\s*((?:\[[^\]]*\]\s*)*)(.*)$/;
+function taskNameHtml(nm){
+  const v = String(nm||"");
+  const m = TNAME_RE.exec(v);
+  if(!m) return escapeHtml(v);
+  const tag=(m[1]||"").trim(), area=(m[2]||"").trim(), body=(m[3]||"").trim();
+  if(!body || (!tag && !area)) return escapeHtml(v);
+  const pre=[tag,area].filter(Boolean).join(" ");
+  return `<span class="tn-pre">${escapeHtml(pre)}</span> <span class="tn-main">${escapeHtml(body)}</span>`;
+}
 /* 보드에서 지운 Task 의 트렐로 카드 id 를 기억해 둔다.
  * 카드는 트렐로에 그대로 남으므로, 안 그러면 다음 '가져오기' 때 다시 살아난다(2026-09-12). */
 function ignoreTrelloCard(t){
@@ -3954,7 +3996,7 @@ function taskHeadHtml(t){
   return `<div class="task-head" data-toggleopen="${t.id}">
       <span class="drag-handle ${canReorder()?'':'off'}" data-drag="${t.id}" title="${canReorder()?'드래그하여 이동':'정렬이 「'+sortLabel()+'」라서 순서를 바꿀 수 없습니다 — 「↕ 정렬」(수동)으로 바꿔 주세요'}">⠿</span>
       <span class="caret">▶</span>
-      <span class="task-info"><select class="prio-sel p${t.priority||0}" data-prio="${t.id}" title="우선순위 선택 (없음 · S · 1~4)">${['','S','1','2','3','4'].map(v=>`<option value="${v}" ${String(t.priority||'')===v?'selected':''}>${v||'–'}</option>`).join('')}</select><span class="vol-wrap" title="볼륨 스케일 — ${volName(volKey(t))} (${volStarText(volKey(t))}) · 기본은 소">${volStarHtml(volKey(t))}<select class="vol-sel" data-vol="${t.id}">${VOLS.map(v=>`<option value="${v.k}" ${volKey(t)===v.k?'selected':''}>${volStarText(v.k)} ${v.n}</option>`).join('')}</select></span><span class="ms-tag"><i class="bd" style="background:${ms.color}"></i>${escapeHtml(ms.name)}</span>${labelChipsHtml(t)}<span class="task-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</span>${t.mirrorOf?'<span class="mirror-badge" title="아트에서 미러된 Task (아트 수정 시 갱신)">🔗 아트</span>':''}${lateChip}${archChip}${auBadgeHtml(t)}${t.trelloCardId?`<a class="trello-badge" href="${escapeHtml(trelloUrlOf(t))}" target="_blank" rel="noopener" title="트렐로 카드 열기${t.trelloList?' · 리스트 '+escapeHtml(t.trelloList):''}\n이름은 트렐로가 기준입니다. 보드에서 지워도 트렐로 카드는 남습니다.">${TRELLO_ICON} 동기화</a>`:''}${links}${(t.track||"개발")==="개발"?"":asg}</span>
+      <span class="task-info"><select class="prio-sel p${t.priority||0}" data-prio="${t.id}" title="우선순위 선택 (없음 · S · 1~4)">${['','S','1','2','3','4'].map(v=>`<option value="${v}" ${String(t.priority||'')===v?'selected':''}>${v||'–'}</option>`).join('')}</select><span class="vol-wrap" title="볼륨 스케일 — ${volName(volKey(t))} (${volStarText(volKey(t))}) · 기본은 소">${volStarHtml(volKey(t))}<select class="vol-sel" data-vol="${t.id}">${VOLS.map(v=>`<option value="${v.k}" ${volKey(t)===v.k?'selected':''}>${volStarText(v.k)} ${v.n}</option>`).join('')}</select></span><span class="ms-tag"><i class="bd" style="background:${ms.color}"></i>${escapeHtml(ms.name)}</span>${labelChipsHtml(t)}<span class="task-name" title="${escapeHtml(t.name)}">${taskNameHtml(t.name)}</span>${t.mirrorOf?'<span class="mirror-badge" title="아트에서 미러된 Task (아트 수정 시 갱신)">🔗 아트</span>':''}${lateChip}${archChip}${auBadgeHtml(t)}${t.trelloCardId?`<a class="trello-badge" href="${escapeHtml(trelloUrlOf(t))}" target="_blank" rel="noopener" title="트렐로 카드 열기${t.trelloList?' · 리스트 '+escapeHtml(t.trelloList):''}\n이름은 트렐로가 기준입니다. 보드에서 지워도 트렐로 카드는 남습니다.">${TRELLO_ICON} 동기화</a>`:''}${links}${(t.track||"개발")==="개발"?"":asg}</span>
       ${(_slot||!_dev)?"":`<span class="kf-col ${kf.cls}" data-kf="${t.id}" title="킥오프: ${escapeHtml(t.kickoff)} — ${escapeHtml(kf.desc||"")} (클릭하여 변경)">${escapeHtml(t.kickoff)}</span>`}
       ${_slot?"":(_dev?deptChipsInline(t):`<span class="dept-grid">${deptGridHtml(t)}</span>`)}
       <span class="th-right">${_dev?"":`<span class="kf-chip" data-kf="${t.id}" style="border-color:${kf.color};box-shadow:0 0 0 2px ${kf.color}30" title="킥오프: ${t.kickoff} — 클릭하여 선택">${kf.icon}</span>`}
