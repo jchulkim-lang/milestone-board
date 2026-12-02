@@ -715,6 +715,12 @@
   .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:380px;max-width:92vw;max-height:90vh;overflow:auto;}
   .modal h3{margin:0 0 4px;font-size:15px;}
   .modal .msub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  /* 🎮 캐릭터 뷰어 안내 */
+  .cv-steps{margin:0 0 6px;padding-left:20px;font-size:13px;line-height:1.6}
+  .cv-steps li{margin-bottom:12px}
+  .cv-row{display:flex;gap:6px;margin:6px 0 4px}
+  .cv-row input{flex:1;min-width:0;font:12px var(--mono, monospace);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel, transparent);color:inherit}
+  .cv-hint{font-size:11px;color:var(--muted);line-height:1.5}
   .notice-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.65;color:var(--text);max-height:55vh;overflow:auto;margin:4px 0 18px;}
   .modal label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:700;margin:12px 0 5px;}
   .modal label i{width:9px;height:9px;border-radius:50%;display:inline-block;}
@@ -2607,6 +2613,7 @@
       <button class="btn ghost sm" id="dashBtn">📊 대시보드</button>
       <button class="btn ghost sm" id="ncxBtn" title="마일스톤의 개발 일감을 엑셀로 — NC 제출용" style="display:none">📤 NC 제출</button>
       <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
+      <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (각자 PC 폴더에서 실행)">🎮 캐릭터 뷰어</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
@@ -2812,6 +2819,24 @@
     </div>
   </div>
   <!-- 🎯 획득처 관리 (2026-12-02, build 2026120207) — 데이터는 deploy/dropplace.json(창을 열 때만 받음) -->
+  <!-- 🎮 캐릭터 뷰어 — 원본 게임 리소스(약 470MB)가 들어 있어 웹에 올리지 않는다. 메뉴는 안내 + 내 PC 경로 복사만 (2026-12-02 결정) -->
+  <div class="modal-bg" id="cvModal">
+    <div class="modal" style="max-width:620px">
+      <h3>🎮 캐릭터 뷰어</h3>
+      <div class="msub">실제 게임 모델 · 모션으로 캐릭터 스킬을 보고, 훈련장에서 PC 판 조작 그대로 써 볼 수 있는 뷰어입니다.<br>
+        원본 게임 리소스가 들어 있어 <b>웹에는 올리지 않고 각자 PC 폴더에서 엽니다.</b></div>
+      <ol class="cv-steps">
+        <li><b>뷰어 폴더 받기</b> — 「캐릭터 뷰어」 폴더(약 470MB)를 PC 에 둡니다. 없으면 관리자에게 요청하세요. 언리얼 · SVN 은 없어도 됩니다.</li>
+        <li><b>내 PC 의 index.html 경로</b>
+          <div class="cv-row"><input id="cvPath" spellcheck="false" placeholder="예) C:\Users\이름\캐릭터 뷰어\index.html">
+            <button class="btn" id="cvCopy">📋 주소 복사</button></div>
+          <div class="cv-hint">복사한 주소를 <b>크롬 주소창에 붙여넣고 Enter</b>. (웹 페이지에서 PC 파일을 바로 여는 것은 브라우저가 막아서, 주소 복사로 엽니다. 경로는 이 브라우저에만 저장됩니다.)</div></li>
+        <li><b>최신화</b> — SVN 업데이트 뒤 폴더의 <code>데이터갱신.bat</code> (기획 데이터) → 모델 · 모션이 바뀌었으면 <code>에셋추출.bat</code> 까지. 언리얼이 설치된 PC 에서만 됩니다.</li>
+      </ol>
+      <div class="modal-actions"><span class="cv-hint" id="cvMsg"></span><div class="right"><button class="btn" data-close>닫기</button></div></div>
+    </div>
+  </div>
+
   <div class="modal-bg" id="gxModal">
     <div class="modal">
       <div class="hub-head"><span class="hub-tabs"><b style="font-size:14px;padding:4px 8px">🎯 획득처 관리</b></span>
@@ -4995,7 +5020,7 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
@@ -8040,6 +8065,25 @@ function gxGo(go){
   gxRender();
 }
 function openGx(){ gxModal.classList.add("show"); if(!gxData && !gxLoading) gxLoad(); else { if(gxData) gxIndex(); gxRender(); } }
+/* 🎮 캐릭터 뷰어 — 안내 + 내 PC 경로를 file:/// 주소로 복사 (localStorage ms_cvpath) */
+(function cvWire(){
+  const b=document.getElementById("cvBtn"), m=document.getElementById("cvModal"); if(!b||!m) return;
+  const inp=document.getElementById("cvPath"), msg=document.getElementById("cvMsg");
+  const KEY="ms_cvpath";
+  const url=p=>{ p=String(p||"").trim().replace(/^"|"$/g,""); if(!p) return ""; if(/^file:/i.test(p)) return p;
+    if(!/\.html?$/i.test(p)) p=p.replace(/[\\/]+$/,"")+"\\index.html";
+    return "file:///"+encodeURI(p.replace(/\\/g,"/")); };
+  b.onclick=()=>{ closeModals(); try{ inp.value=localStorage.getItem(KEY)||""; }catch(e){} msg.textContent=""; m.classList.add("show"); setTimeout(()=>inp.focus(),30); };
+  inp.addEventListener("change",()=>{ try{ localStorage.setItem(KEY, inp.value.trim()); }catch(e){} });
+  document.getElementById("cvCopy").onclick=async()=>{
+    const u=url(inp.value); if(!u){ msg.textContent="경로를 먼저 넣어 주세요."; inp.focus(); return; }
+    try{ localStorage.setItem(KEY, inp.value.trim()); }catch(e){}
+    let ok=false; try{ await navigator.clipboard.writeText(u); ok=true; }catch(e){}
+    if(!ok){ const t=document.createElement("textarea"); t.value=u; document.body.appendChild(t); t.select(); try{ ok=document.execCommand("copy"); }catch(e){} t.remove(); }
+    msg.textContent= ok ? "복사했어요 — 크롬 주소창에 붙여넣고 Enter" : "복사가 막혔어요. 이 주소를 직접 복사하세요: "+u;
+  };
+  m.addEventListener("click", e=>{ if(e.target===m) m.classList.remove("show"); });
+})();
 (function gxWire(){
   const m=document.getElementById("gxModal"), b=document.getElementById("gxBtn");
   if(b) b.onclick=openGx;
