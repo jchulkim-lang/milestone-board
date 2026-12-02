@@ -786,6 +786,133 @@
      display:flex; flex-direction:column; overflow:hidden; }
   #roadmapModal .modal > *, #planModal .modal > *, #msModal .modal > *{ flex:0 0 auto; }
   #roadmapModal .rm-scroll, #planModal .sp-scroll{ flex:1 1 0; max-height:none; min-height:0; }
+  /* === 🎯 획득처 관리 (2026-12-02, build 2026120207) =====================================
+     DataTable(Item·DropPlace·DropPlaceGroup …)을 압축한 deploy/dropplace.json 을 **창을 열 때만** 받는다.
+     편집은 state.dpEdit(덮어쓰기 차분)에만 쌓이고 원본 테이블은 안 건드린다 → xlsx 로 내보내 사람이 반영.
+     클래스는 전부 `gx-` — `.dp-*` 는 날짜 선택기가 이미 쓴다(충돌 주의). */
+  #gxModal .modal{ width:96vw; max-width:96vw; height:90vh; max-height:90vh; padding:16px 18px 12px;
+     display:flex; flex-direction:column; overflow:hidden; }
+  #gxModal .modal > *{ flex:0 0 auto; }
+  #gxModal .gx-main{ flex:1 1 0; min-height:0; display:flex; border:1px solid var(--line); border-radius:10px;
+     overflow:hidden; background:var(--bg); }
+  .gx-tabs{ display:flex; gap:2px; background:var(--bg); padding:2px; border-radius:8px; border:1px solid var(--line); }
+  .gx-tabs button{ border:0; background:transparent; color:var(--muted); font:inherit; font-size:12px; font-weight:600;
+     padding:5px 12px; border-radius:6px; cursor:pointer; }
+  .gx-tabs button.on{ background:var(--accent); color:#fff; }
+  .gx-tabs .n{ display:inline-block; margin-left:5px; background:#f59e0b; color:#1f2535; border-radius:9px; padding:0 6px; font-size:10.5px; }
+  .gx-src{ font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .gx-src b{ color:var(--text); font-weight:600; }
+  .gx-src .loc{ color:#fbbf24; }
+  .gx-dirty{ font-size:11.5px; color:#86efac; white-space:nowrap; }
+  .gx-col{ display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  .gx-col:last-child{ border-right:0; }
+  .gx-ch{ padding:7px 12px; font-size:11px; color:var(--muted); font-weight:700; border-bottom:1px solid var(--line);
+     display:flex; align-items:center; gap:6px; background:var(--panel); }
+  .gx-sc{ overflow:auto; flex:1 1 0; min-height:0; }
+  .gx-in{ width:100%; background:var(--panel); border:1px solid var(--line); border-radius:7px; color:var(--text);
+     padding:6px 9px; font:inherit; font-size:12px; }
+  .gx-chips{ display:flex; gap:4px; flex-wrap:wrap; }
+  .gx-chip{ border:1px solid var(--line); background:transparent; border-radius:12px; padding:2px 9px; font:inherit;
+     font-size:11px; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .gx-chip.on{ background:rgba(99,102,241,.22); border-color:#6366f1; color:#c7d2fe; }
+  .gx-chip:disabled{ opacity:.45; cursor:default; }
+  .gx-it{ display:grid; grid-template-columns:22px 1fr auto; gap:8px; align-items:center; padding:6px 12px;
+     border-bottom:1px solid var(--line); cursor:pointer; }
+  .gx-it:hover{ background:var(--panel); }
+  .gx-it.sel{ background:rgba(99,102,241,.16); box-shadow:inset 3px 0 0 #6366f1; }
+  .gx-g{ width:22px; height:22px; border-radius:5px; display:grid; place-items:center; font-weight:800; font-size:11px; color:#0b0f18; flex:0 0 auto; }
+  .gx-gS{background:#fbbf24}.gx-gA{background:#c084fc}.gx-gB{background:#60a5fa}.gx-gC{background:#4ade80}.gx-gD{background:#94a3b8}.gx-g_{background:#64748b;color:#e2e8f0}
+  .gx-nm{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gx-sub{ color:var(--muted); font-size:10.5px; }
+  .gx-cnt{ font-size:11px; color:var(--muted); text-align:right; white-space:nowrap; }
+  .gx-cnt b{ color:var(--text); }
+  .gx-cnt.zero{ color:#f87171; }
+  .gx-ed-mark{ color:#86efac; font-weight:700; }
+  .gx-pv{ padding:14px 16px; }
+  .gx-ihead{ display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+  .gx-ihead .gx-g{ width:42px; height:42px; font-size:17px; border-radius:9px; }
+  .gx-ihead .t{ font-size:16px; font-weight:700; }
+  .gx-dp{ display:grid; grid-template-columns:22px 1fr auto; gap:10px; align-items:center; background:var(--panel);
+     border:1px solid var(--line); border-radius:9px; padding:8px 12px; margin-bottom:6px; }
+  .gx-dp .o{ color:var(--muted); font-size:11px; text-align:center; }
+  .gx-dp .tt{ font-weight:600; }
+  .gx-ty{ font-size:10px; border-radius:4px; padding:1px 6px; margin-left:6px; background:var(--panel2); color:var(--muted); font-weight:600; white-space:nowrap; }
+  .gx-dp .lk{ font-size:11px; color:#fcd34d; margin-top:3px; }
+  .gx-dp .ac{ font-size:10.5px; color:var(--muted); margin-top:2px; font-family:"IBM Plex Mono",ui-monospace,monospace; word-break:break-all; }
+  .gx-dp.bad{ border-color:#ef4444; }
+  .gx-go{ font-size:11px; border-radius:6px; padding:3px 9px; background:#6366f1; color:#fff; font-weight:600; white-space:nowrap; }
+  .gx-go.no{ background:transparent; border:1px dashed var(--line); color:var(--muted); }
+  .gx-empty{ color:var(--muted); padding:26px 10px; text-align:center; line-height:1.7; }
+  .gx-note{ font-size:11px; color:var(--muted); margin:12px 0 6px; }
+  .gx-ed{ padding:12px; }
+  .gx-box{ border:1px solid var(--line); border-radius:9px; padding:10px; margin-bottom:10px; background:var(--panel); }
+  .gx-box h4{ margin:0 0 8px; font-size:12px; display:flex; align-items:center; gap:6px; }
+  .gx-wn{ background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.45); color:#fde68a; border-radius:8px;
+     padding:8px 10px; font-size:11.5px; margin-bottom:10px; line-height:1.55; }
+  .gx-lockmsg{ font-size:11.5px; color:var(--muted); border:1px dashed var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; }
+  .gx-arr{ display:flex; flex-direction:column; gap:4px; }
+  .gx-a{ display:grid; grid-template-columns:20px 42px 1fr auto; gap:6px; align-items:center; background:var(--bg);
+     border:1px solid var(--line); border-radius:6px; padding:4px 6px; font-size:11.5px; }
+  .gx-a.new{ border-color:#22c55e; background:rgba(34,197,94,.10); }
+  .gx-a .o{ color:var(--muted); font-size:10.5px; text-align:center; }
+  .gx-a .bt{ display:flex; gap:2px; }
+  .gx-a .bt button, .gx-mini{ border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:5px;
+     font:inherit; font-size:11px; padding:1px 6px; cursor:pointer; }
+  .gx-a .bt button:disabled{ opacity:.3; cursor:default; }
+  .gx-a .bt button.x{ color:#f87171; }
+  .gx-gone{ font-size:11px; color:#f87171; text-decoration:line-through; margin-top:4px; }
+  .gx-sel{ width:100%; background:var(--bg); border:1px solid var(--line); border-radius:7px; color:var(--text); padding:5px 7px; font:inherit; font-size:12px; }
+  .gx-kv{ display:grid; grid-template-columns:64px 1fr; gap:6px 8px; font-size:11.5px; align-items:center; }
+  .gx-kv > span{ color:var(--muted); }
+  .gx-log{ font-size:11px; color:var(--muted); line-height:1.7; max-height:180px; overflow:auto; }
+  .gx-log b{ color:var(--text); font-weight:600; }
+  /* 그룹 매트릭스 */
+  .gx-mxbar{ display:flex; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  .gx-lg{ display:flex; gap:12px; align-items:center; font-size:11px; color:var(--muted); flex-wrap:wrap; }
+  .gx-lg i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-2px; }
+  table.gx-mx{ border-collapse:separate; border-spacing:0; font-size:11px; }
+  .gx-mx th, .gx-mx td{ border-bottom:1px solid var(--line); border-right:1px solid rgba(127,140,170,.18); height:25px; text-align:center; padding:0; }
+  .gx-mx thead th{ position:sticky; background:var(--panel); z-index:2; }
+  .gx-mx thead tr:first-child th{ top:0; height:20px; font-size:10px; color:#c7d2fe; background:var(--panel2); }
+  .gx-mx thead tr:nth-child(2) th{ top:20px; }
+  .gx-vt{ writing-mode:vertical-rl; text-orientation:upright; letter-spacing:-1px; height:122px; margin:0 auto; padding:4px 0;
+     font-weight:500; color:var(--muted); font-size:10.5px; white-space:nowrap; overflow:hidden; }
+  .gx-mx .rh{ position:sticky; left:0; background:var(--panel); text-align:left; padding:0 10px; z-index:1;
+     min-width:270px; max-width:270px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+  .gx-mx thead .rh{ z-index:3; }
+  .gx-mx .rn{ position:sticky; left:270px; background:var(--panel); z-index:1; color:var(--muted); min-width:42px; }
+  .gx-mx thead .rn{ z-index:3; }
+  .gx-mx td.c{ width:24px; min-width:24px; cursor:pointer; }
+  .gx-mx td.c:hover{ background:rgba(99,102,241,.14); }
+  .gx-mx td.c b{ display:inline-grid; place-items:center; width:18px; height:18px; border-radius:4px; background:#6366f1; color:#fff; font-size:10px; }
+  .gx-mx td.c b.lock{ background:#a16207; }
+  .gx-mx td.c b.add{ box-shadow:0 0 0 2px #22c55e; }
+  .gx-mx td.c i.rm{ color:#f87171; font-style:normal; font-weight:700; }
+  .gx-mx tr.chg .rh{ box-shadow:inset 3px 0 0 #22c55e; }
+  .gx-mx tr.sel td{ background:rgba(99,102,241,.10); }
+  .gx-mx tr.sel .rh, .gx-mx tr.sel .rn{ background:#2b3150; }
+  .gx-mx.ro td.c{ cursor:default; }
+  /* 목록 · 검증 표 */
+  table.gx-tb{ width:100%; border-collapse:collapse; font-size:12px; }
+  .gx-tb th{ position:sticky; top:0; background:var(--panel); text-align:left; font-size:11px; color:var(--muted); padding:7px 10px; border-bottom:1px solid var(--line); z-index:1; }
+  .gx-tb td{ padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .gx-tb td.m{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; color:var(--muted); word-break:break-all; }
+  .gx-tb tr.dim td{ opacity:.5; }
+  .gx-iss{ padding:12px 16px; }
+  .gx-iss h4{ margin:14px 0 6px; font-size:13px; display:flex; gap:8px; align-items:center; }
+  .gx-sev{ font-size:10px; font-weight:800; border-radius:4px; padding:1px 6px; }
+  .gx-sev.e{ background:#ef4444; color:#fff; } .gx-sev.w{ background:#f59e0b; color:#1f2535; } .gx-sev.i{ background:var(--panel2); color:var(--muted); }
+  .gx-iss .d{ font-size:11.5px; color:var(--muted); margin:0 0 6px; }
+  .gx-iss .l{ display:flex; flex-wrap:wrap; gap:4px; }
+  .gx-link{ border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:6px; padding:2px 8px; font:inherit; font-size:11px; cursor:pointer; }
+  .gx-link:hover{ border-color:var(--accent); }
+  body.light .gx-chip.on{ color:#1e3a8a; background:#e6ecff; }
+  body.light .gx-wn{ color:#92400e; background:#fffbeb; }
+  body.light .gx-dp .lk{ color:#a16207; }
+  body.light .gx-dirty, body.light .gx-ed-mark{ color:#047857; }
+  body.light .gx-src .loc{ color:#b45309; }
+  body.light .gx-mx thead tr:first-child th{ color:#1e3a8a; }
+  body.light .gx-mx tr.sel .rh, body.light .gx-mx tr.sel .rn{ background:#e6ecff; }
   /* === NC 제출 엑셀 (2026-11-13) — 보드에 아무것도 안 띄운다. 이 모달 안에서만 산다 === */
   #ncxModal .modal{ width:min(1180px,96vw); max-width:96vw; height:86vh; max-height:86vh;
      display:flex; flex-direction:column; overflow:hidden; }
@@ -2479,6 +2606,7 @@
         <div class="foot-apps" id="footApps">
       <button class="btn ghost sm" id="dashBtn">📊 대시보드</button>
       <button class="btn ghost sm" id="ncxBtn" title="마일스톤의 개발 일감을 엑셀로 — NC 제출용" style="display:none">📤 NC 제출</button>
+      <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
@@ -2680,6 +2808,19 @@
       <div class="sp-scroll scrollbar"><div class="sp-grid" id="spGrid"></div></div>
       <div class="modal-actions">
         <div class="sp-foot" id="spFoot"></div>
+        <div class="right"><button class="btn" data-close>닫기</button></div></div>
+    </div>
+  </div>
+  <!-- 🎯 획득처 관리 (2026-12-02, build 2026120207) — 데이터는 deploy/dropplace.json(창을 열 때만 받음) -->
+  <div class="modal-bg" id="gxModal">
+    <div class="modal">
+      <div class="hub-head"><span class="hub-tabs"><b style="font-size:14px;padding:4px 8px">🎯 획득처 관리</b></span>
+        <span class="gx-tabs" id="gxTabs"></span>
+        <span class="gx-src" id="gxSrc"></span>
+        <button type="button" class="hub-x" data-close>✕ 닫기</button></div>
+      <div class="ncx-bar" id="gxBar"></div>
+      <div class="gx-main" id="gxMain"></div>
+      <div class="modal-actions"><div class="gx-src" id="gxFoot"></div>
         <div class="right"><button class="btn" data-close>닫기</button></div></div>
     </div>
   </div>
@@ -4839,6 +4980,7 @@ const roadmapModal=document.getElementById("roadmapModal"), trelloModal=document
 const planModal=document.getElementById("planModal");
 const ufModal=document.getElementById("ufModal");
 const ncxModal=document.getElementById("ncxModal");
+const gxModal=document.getElementById("gxModal");
 const menuModal=document.getElementById("menuModal");
 const holModal=document.getElementById("holModal");
 const auditModal=document.getElementById("auditModal");
@@ -4853,7 +4995,7 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
@@ -7502,6 +7644,449 @@ function ncxDownload(){
     if(!window.APP_ROLE) b.style.display=""; }
 })();
 
+
+/* ═══ 🎯 획득처 관리 (2026-12-02, build 2026120207) ═════════════════════════════════════
+   [stated] "인게임에서 아이템별 획득처 관리 페이지 / 데이터 기반" · 기준 테이블 = **Item**(Item_App 아님)
+   [stated] 마일스톤 보드 **메뉴 안에** · 범위 = 조회 + 검증 + 편집 + xlsx 내보내기 · 레이아웃 **A안 + B안 둘 다**(탭)
+   [stated] 편집 = **매니저 이상**(보기는 전원)
+
+   데이터 흐름
+   - 원본: D:\Project_R\DataTable\ExportedJson\Client 의 Item · DropPlace · DropPlaceGroup · Action · ContentLock
+           · TextUI · TextItem · TextSystem (8개). gxBuild() 가 57KB 로 압축 → **deploy/dropplace.json**(정적 파일)
+   - 보드는 이 창을 **열 때만** 1회 받는다(org.json 과 같은 지연 로딩). 안 여는 사람에겐 요청 0건
+   - 갱신: 「📂 DataTable 불러오기」로 폴더를 고르면 그 브라우저에서 바로 최신으로 보이고(저장 안 함),
+           「⬇ dropplace.json」으로 파일을 받아 deploy/ 에 덮어쓰고 배포하면 모두에게 반영된다
+   - 편집: state.dpEdit = { groups:{gid:[…]|null}, items:{itemId:gid}, log:[…], base } — **원본과 다른 것만** 남긴다.
+           원본 값으로 되돌리면 키가 지워진다. xlsx 로 내보내 사람이 DropPlace.xlsx · Item.xlsx 에 반영한다
+   ⚠ 서버 가드(_worker.js): 매니저 미만이면 dpEdit 를 저장본으로 덮어쓴다(거부 아님)
+   ⚠ 실데이터는 기획서와 구조가 다르다 — 문구는 DropPlace.TitleText(TextUI) 직접 지정, DropParam 은 거의 빈 칸 */
+const GX_TYPE = { DungeonSection:"던전", Shop:"상점", Request:"파견", Potential:"잠재력", BattlePass:"배틀패스",
+  Gacha:"영입", ItemSynthesis:"합성", MaterialDiscomposition:"분해", ItemSubstitution:"교환", ItemCraft:"제작",
+  EquipmentDiscomposition:"회수", AccountLevel:"계정 레벨", Storybook:"도서관", Fishing:"낚시", Cooking:"요리",
+  Collect:"채집", OpenChest:"상자", Quest:"퀘스트", Commission:"서브 퀘스트", NPCShop:"NPC 상점", None:"없음" };
+const GX_TYPE_ORDER = ["AccountLevel","Storybook","DungeonSection","Request","Shop","NPCShop","BattlePass","Gacha","Potential",
+  "ItemCraft","ItemSynthesis","MaterialDiscomposition","ItemSubstitution","EquipmentDiscomposition","Fishing","Cooking",
+  "Collect","OpenChest","Quest","Commission"];
+const GX_SUB = { MaterialHero:"캐릭터 성장 재료", MaterialWeapon:"무기 성장 재료", MaterialArmor:"방어구 성장 재료",
+  MaterialAccessory:"장신구 성장 재료", MaterialPrimalGear:"프라이멀기어 재료", MaterialFood:"요리 재료", MaterialCostume:"코스튬 재료",
+  EssenceWeapon:"무기 단조 재료", Weapon:"무기", Armor:"방어구", Accessory:"장신구", PrimalGear:"프라이멀기어", Food:"음식",
+  CostumeHero:"코스튬", ItemBox:"상자", Dia:"다이아", Gold:"골드", ProfileIcon:"프로필 아이콘", ProfileFrame:"프로필 테두리",
+  ProfileBadge:"프로필 뱃지", ProfileImage:"프로필 이미지", TicketDungeon:"던전 티켓", TicketEvent:"이벤트 티켓" };
+const GX_CATS = [ ["all","전체"], ["eq","장비"], ["mat","재료"], ["food","음식"], ["cos","코스튬"], ["cur","재화"], ["etc","기타"] ];
+const gxCatOf = r => r[3]==="Equipment" ? "eq" : (r[3]==="Material"||r[3]==="Essence") ? "mat"
+  : r[4]==="Food" ? "food" : r[3]==="Costume" ? "cos" : r[3]==="Currency" ? "cur" : "etc";
+const gxH = s => escapeHtml(String(s==null?"":s));
+const gxCanEdit = () => !window.APP_ROLE || ASG_ROLES.includes(window.APP_ROLE);
+let gxData=null, gxLocal=false, gxErr="", gxLoading=false, gxTab="item", gxSel=null, gxGid=null,
+    gxQ="", gxHas="yes", gxCat="all", gxMxF="used", gxMxQ="", gxIdx=null;
+
+/* ---- 빌더 — 브라우저·node 공용 (원본: 이 세션 /tmp/dp/dpbuild.js) ---- */
+function gxBuild(T, meta){
+  const rows = a => (a || []).filter(r => r && r.DataID !== undefined);
+  const tid = s => { const m = /iDataID=(-?\d+)/.exec(s || ""); return m ? +m[1] : -1; };
+  const txt = a => { const o = {}; rows(a).forEach(r => o[r.DataID] = r.Text_KOR || ""); return o; };
+  const strip = s => String(s || "").replace(/\[Color=[^\]]*\]|\[\/\]/g, "").trim();
+  const TUI = txt(T.TextUI), TIT = txt(T.TextItem), TSY = txt(T.TextSystem);
+  const ACT = {}; rows(T.Action).forEach(r => ACT[r.DataID] = r);
+  const CL = {}; rows(T.ContentLock).forEach(r => CL[r.DataID] = r);
+  const ver = ((T.DropPlace || []).find(r => r && r.Meta_Version) || {}).Meta_Version || "";
+  const actInfo = id => { const a = ACT[id]; if(!a) return null; const st = [];
+    for(let i=1;i<=3;i++){ const t=a["ActionType_"+i]; if(!t || t==="None") continue;
+      const pg=/"Name"\s*:\s*"([^"]+)"/.exec(a["ActionParam_Path_"+i+"_1"]||""); st.push(t+(pg?" · "+pg[1]:"")); }
+    return st.join(" → "); };
+  const places = rows(T.DropPlace).map(r => { const t=tid(r.TitleText), a=r.ActionID, u=r.UnLockID, lk=CL[u], lt=lk?tid(lk.LockText):-1;
+    return { id:r.DataID, type:r.DropPlaceType||"None", param:r.DropParam||"",
+      title: t!==-1 ? (TUI[t]!==undefined ? TUI[t] : null) : "", titleId:t,
+      act:a, actInfo: a!==-1 ? actInfo(a) : "", lock:u, lockOk: u===-1 || !!lk,
+      lockText: lt!==-1 ? strip(TSY[lt]) : "", lockKind: lk ? (lk.ContentUnLockType||"") : "" }; });
+  const groups = {}; rows(T.DropPlaceGroup).forEach(r => groups[r.DataID] = (r.DropArray||[]).slice());
+  const items = rows(T.Item).map(r => [ r.DataID, TIT[tid(r.Name)] || "(이름 없음 "+tid(r.Name)+")",
+    (r.Grade||"").replace("Grade_",""), r.Type||"", r.SubType||"", r.DropPlaceGroupID ]);
+  return { v:1, at:(meta&&meta.at)||new Date().toISOString(), tableVer:ver, src:"ExportedJson/Client · Item", items, groups, places };
+}
+/* ExportedJson 은 문자열 안에 생 제어문자(줄바꿈 등)가 섞여 있어 JSON.parse 가 거부한다 → 공백으로 */
+const gxParse = s => JSON.parse(String(s).replace(/^\uFEFF/,"").replace(/[\u0000-\u001f]/g," "));
+const GX_FILES = ["Item","DropPlace","DropPlaceGroup","Action","ContentLock","TextUI","TextItem","TextSystem"];
+
+/* ---- 편집 차분 ---- */
+function gxEd(){ let e=state.dpEdit;
+  if(!e || typeof e!=="object" || Array.isArray(e)) e = state.dpEdit = {};
+  if(!e.groups || typeof e.groups!=="object") e.groups={};
+  if(!e.items || typeof e.items!=="object") e.items={};
+  if(!Array.isArray(e.log)) e.log=[];
+  return e; }
+const gxSnapId = () => gxData ? (gxData.tableVer+"|"+String(gxData.at).slice(0,10)) : "";
+const gxSame = (a,b) => JSON.stringify(a)===JSON.stringify(b);
+function gxIndex(){
+  const P={}; gxData.places.forEach(p=>P[p.id]=p);
+  const e=state.dpEdit||{}, eg=e.groups||{}, ei=e.items||{};
+  const G={}; Object.keys(gxData.groups).forEach(k=>G[k]=gxData.groups[k].slice());
+  Object.keys(eg).forEach(k=>{ if(eg[k]===null) delete G[k]; else if(Array.isArray(eg[k])) G[k]=eg[k].slice(); });
+  const gidOf = r => Object.prototype.hasOwnProperty.call(ei, r[0]) ? Number(ei[r[0]]) : r[5];
+  const use={}; gxData.items.forEach(r=>{ const g=gidOf(r); if(g!==-1)(use[g]=use[g]||[]).push(r); });
+  const byId={}; gxData.items.forEach(r=>byId[r[0]]=r);
+  gxIdx={P,G,use,gidOf,byId};
+  return gxIdx;
+}
+function gxDirtyCount(){ const e=state.dpEdit; if(!e) return 0;
+  return Object.keys(e.groups||{}).length + Object.keys(e.items||{}).length; }
+function gxLog(msg){ const e=gxEd(); const by=(window.APP_USER&&window.APP_USER.name)||"";
+  e.log.unshift({ t:Date.now(), by, m:msg }); if(e.log.length>300) e.log.length=300; e.base=gxSnapId(); }
+function gxSetArr(gid, arr, msg){
+  if(!gxCanEdit()) return flashNote("획득처 편집은 「매니저」 이상만 할 수 있습니다.");
+  const e=gxEd(), base=gxData.groups[gid];
+  if(arr===null) e.groups[gid]=null;
+  else if(base && gxSame(base,arr)) delete e.groups[gid];
+  else e.groups[gid]=arr.map(Number);
+  gxLog(msg); save(); gxIndex(); gxRender();
+}
+function gxSetItem(id, gid, msg){
+  if(!gxCanEdit()) return flashNote("획득처 편집은 「매니저」 이상만 할 수 있습니다.");
+  const e=gxEd(), r=gxIdx.byId[id]; if(!r) return;
+  if(Number(gid)===r[5]) delete e.items[id]; else e.items[id]=Number(gid);
+  gxLog(msg); save(); gxIndex(); gxRender();
+}
+function gxNewGid(){ let m=0; Object.keys(gxData.groups).concat(Object.keys(gxEd().groups)).forEach(k=>{ if(+k>m) m=+k; }); return m+1; }
+/* 스냅샷이 바뀌어 원본이 편집값을 따라잡았으면(= 테이블에 반영 완료) 그 차분은 지운다 — 매니저 화면에서만 */
+function gxPrune(){
+  if(!gxCanEdit() || gxLocal || !state.dpEdit) return 0;
+  const e=state.dpEdit; let n=0;
+  Object.keys(e.groups||{}).forEach(k=>{ const b=gxData.groups[k], v=e.groups[k];
+    if((v===null && !b) || (b && v && gxSame(b,v))){ delete e.groups[k]; n++; } });
+  const byId={}; gxData.items.forEach(r=>byId[r[0]]=r);
+  Object.keys(e.items||{}).forEach(k=>{ const r=byId[k]; if(!r || r[5]===Number(e.items[k])){ delete e.items[k]; n++; } });
+  if(n){ gxLog("반영 완료된 변경 "+n+"건 자동 정리"); save(); }
+  return n;
+}
+
+/* ---- 로딩 ---- */
+async function gxLoad(){
+  gxLoading=true; gxErr=""; gxRender();
+  try{
+    const r = await fetch("/dropplace.json?v="+(window.APP_VERSION||0), { credentials:"same-origin", cache:"no-cache" });
+    if(!r.ok) throw new Error("dropplace.json 을 못 읽었습니다 (응답 "+r.status+")");
+    gxData = await r.json(); gxLocal=false; gxIndex(); gxPrune(); gxIndex();
+  }catch(err){ gxErr = String(err && err.message || err); }
+  finally{ gxLoading=false; gxRender(); }
+}
+async function gxPickFolder(){
+  if(!window.showDirectoryPicker) return flashNote("이 브라우저는 폴더 읽기를 지원하지 않습니다 — 크롬 또는 엣지에서 열어 주세요.");
+  let dir; try{ dir = await window.showDirectoryPicker({ id:"gx-datatable", mode:"read" }); }catch(_){ return; }
+  const tryDir = async (h, path) => { let d=h; for(const p of path){ try{ d = await d.getDirectoryHandle(p); }catch(_){ return null; } } return d; };
+  const cl = (await tryDir(dir,["ExportedJson","Client"])) || (await tryDir(dir,["Client"])) || dir;
+  gxLoading=true; gxErr=""; gxRender();
+  try{
+    const T={}, miss=[];
+    for(const n of GX_FILES){
+      try{ const f = await (await cl.getFileHandle(n+".json")).getFile(); T[n]=gxParse(await f.text()); }
+      catch(_){ miss.push(n+".json"); }
+    }
+    if(miss.length) throw new Error("필요한 파일이 없습니다: "+miss.join(", ")+" — DataTable 폴더(또는 ExportedJson\\Client)를 골라 주세요.");
+    const im = await (await cl.getFileHandle("DropPlace.json")).getFile();
+    gxData = gxBuild(T, { at:new Date(im.lastModified).toISOString() }); gxLocal=true; gxIndex();
+    flashNote("DataTable 을 읽었습니다 — 이 화면에서만 최신입니다. 모두에게 반영하려면 「⬇ dropplace.json」을 deploy 에 덮어쓰고 배포하세요.");
+  }catch(err){ gxErr = String(err && err.message || err); }
+  finally{ gxLoading=false; gxRender(); }
+}
+function gxDownload(blob, name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+/* ---- 검증 ---- */
+function gxIssues(){
+  const {P,G,use}=gxIdx, out=[], inG=new Set();
+  Object.values(G).forEach(a=>a.forEach(x=>inG.add(x)));
+  const gl = g => ({ label:"#"+g, go:"g:"+g }), pl = p => ({ label:p+" "+((P[p]&&P[p].title)||""), go:"p:"+p });
+  const add = (sev,title,desc,links) => { if(links.length) out.push({sev,title,desc,links}); };
+  add("e","없는 그룹을 가리키는 아이템","Item.DropPlaceGroupID 가 DropPlaceGroup 에 없습니다 — 인게임에서 획득처가 안 뜹니다.",
+    gxData.items.filter(r=>{ const g=gxIdx.gidOf(r); return g!==-1 && !G[g]; }).map(r=>({label:r[1]+" → #"+gxIdx.gidOf(r), go:"i:"+r[0]})));
+  const missP=[]; Object.keys(G).forEach(g=>G[g].forEach(x=>{ if(!P[x]) missP.push({label:"#"+g+" → "+x, go:"g:"+g}); }));
+  add("e","없는 획득처를 가리키는 그룹","DropArray 에 DropPlace 에 없는 ID 가 있습니다.", missP);
+  add("e","문구가 없는 획득처","TitleText 가 TextUI 에 없습니다.", gxData.places.filter(p=>p.title===null).map(p=>pl(p.id)));
+  add("e","끊긴 Action / 잠금 참조","ActionID 가 Action 에 없거나 UnLockID 가 ContentLock 에 없습니다.",
+    gxData.places.filter(p=>(p.act!==-1 && p.actInfo===null) || !p.lockOk).map(p=>pl(p.id)));
+  const dupIn=[]; Object.keys(G).forEach(g=>{ if(new Set(G[g]).size!==G[g].length) dupIn.push(gl(g)); });
+  add("w","같은 획득처가 두 번 들어간 그룹","DropArray 안에 같은 ID 가 중복돼 있습니다.", dupIn);
+  add("w","어느 그룹에도 없는 획득처","만들어 놓고 연결하지 않았습니다 — 쓰지 않을 거면 정리 대상입니다.",
+    gxData.places.filter(p=>p.type!=="None" && !inG.has(p.id)).map(p=>pl(p.id)));
+  add("w","잠금 문구가 없는 잠금","잠겨 있을 때 누르면 토스트 문구가 비어 보입니다(ContentLock.LockText 없음).",
+    gxData.places.filter(p=>p.lock!==-1 && p.lockOk && !p.lockText).map(p=>pl(p.id)));
+  add("w","「없음」 획득처만 든 그룹","DropPlaceType=None 만 들어 있어 인게임 목록이 빈 채로 열립니다.",
+    Object.keys(G).filter(g=>G[g].length && G[g].every(x=>P[x] && P[x].type==="None")).map(gl));
+  add("i","아이템이 안 쓰는 그룹","어떤 아이템도 이 그룹을 가리키지 않습니다.", Object.keys(G).filter(g=>!use[g]).map(gl));
+  const sig={}; Object.keys(G).forEach(g=>{ const k=G[g].join(","); (sig[k]=sig[k]||[]).push(g); });
+  add("i","내용이 똑같은 그룹","DropArray 가 같습니다 — 일부러 나눈 게 아니면 합칠 수 있습니다.",
+    Object.values(sig).filter(a=>a.length>1).map(a=>({label:a.map(g=>"#"+g).join(" = "), go:"g:"+a[0]})));
+  return out;
+}
+
+/* ---- 그리기 ---- */
+function gxGrade(g){ return `<span class="gx-g gx-g${/^[SABCD]$/.test(g)?g:"_"}">${gxH(g||"-")}</span>`; }
+function gxRender(){
+  const m=document.getElementById("gxModal"); if(!m || !m.classList.contains("show")) return;
+  const tabs=document.getElementById("gxTabs"), src=document.getElementById("gxSrc"), bar=document.getElementById("gxBar"),
+        main=document.getElementById("gxMain"), foot=document.getElementById("gxFoot");
+  if(gxData) gxIndex();   // 다른 사람이 저장한 state 가 들어왔을 수 있다 — 매번 새로 색인(840행, 1ms 안팎)
+  const can=gxCanEdit(), dirty=state.dpEdit?gxDirtyCount():0;
+  if(!gxData){
+    tabs.innerHTML=""; src.innerHTML=""; bar.innerHTML=`<span class="ncx-sp"></span><button class="btn ghost sm" data-gx="pick">📂 DataTable 불러오기</button>`;
+    main.innerHTML = `<div class="gx-empty" style="flex:1">${gxLoading?"불러오는 중…":gxErr?`<b>데이터를 읽지 못했습니다.</b><br>${gxH(gxErr)}<br>deploy/dropplace.json 이 올라가 있는지, 또는 「📂 DataTable 불러오기」로 폴더를 골라 주세요.`:""}</div>`;
+    foot.textContent=""; return;
+  }
+  const iss=gxIssues(), nIss=iss.filter(x=>x.sev!=="i").reduce((s,x)=>s+x.links.length,0);
+  tabs.innerHTML = [["item","아이템별"],["mx","그룹 매트릭스"],["pl","획득처 목록"],["iss","검증"]].map(([k,l])=>
+    `<button type="button" data-gx="tab:${k}" class="${gxTab===k?"on":""}">${l}${k==="iss"&&nIss?`<span class="n">${nIss}</span>`:""}</button>`).join("");
+  const withG=gxData.items.filter(r=>gxIdx.gidOf(r)!==-1).length;
+  src.innerHTML = `${gxLocal?`<span class="loc">● 이 브라우저에서 읽은 최신</span> · `:""}DataTable <b>${gxH(String(gxData.at).slice(0,10))}</b> · v${gxH(gxData.tableVer)} · Item ${gxData.items.length} (획득처 ${withG}) · 그룹 ${Object.keys(gxIdx.G).length} · 획득처 ${gxData.places.length}`;
+  bar.innerHTML = `${dirty?`<span class="gx-dirty">● 변경: 그룹 ${Object.keys(state.dpEdit.groups||{}).length} · 아이템 ${Object.keys(state.dpEdit.items||{}).length}</span>`:`<span class="gx-sub">편집 없음 — 원본 그대로</span>`}
+    ${can?"":`<span class="gx-sub">· 보기 전용(편집은 매니저 이상)</span>`}
+    <span class="ncx-sp"></span>
+    ${can&&dirty?`<button class="btn ghost sm" data-gx="clear">🧹 변경 비우기</button>`:""}
+    <button class="btn ghost sm" data-gx="pick" title="D:\\Project_R\\DataTable 폴더를 고르면 ExportedJson\\Client 를 읽습니다">📂 DataTable 불러오기</button>
+    ${gxLocal?`<button class="btn ghost sm" data-gx="dljson" title="deploy/ 에 덮어쓰고 배포하면 모두에게 반영됩니다">⬇ dropplace.json</button>`:""}
+    <button class="btn sm" data-gx="xlsx">⬇ xlsx 내보내기</button>`;
+  const e=state.dpEdit, stale = e && dirty && e.base && e.base!==gxSnapId();
+  foot.innerHTML = stale ? `<span class="loc">⚠ 편집은 이전 데이터(${gxH(e.base)}) 기준입니다 — 테이블에 반영된 것은 매니저가 열 때 자동으로 정리됩니다.</span>`
+    : `편집은 보드에만 저장되고 원본 테이블은 바뀌지 않습니다 — 「⬇ xlsx 내보내기」로 받아 DropPlace.xlsx · Item.xlsx 에 반영하세요.`;
+  if(gxTab==="mx") main.innerHTML=gxMatrixHtml();
+  else if(gxTab==="pl") main.innerHTML=gxPlacesHtml();
+  else if(gxTab==="iss") main.innerHTML=gxIssuesHtml(iss);
+  else { main.innerHTML=gxItemHtml(); gxRenderList(); }
+}
+function gxListRows(){
+  const q=gxQ.trim().toLowerCase();
+  return gxData.items.filter(r=>{ const g=gxIdx.gidOf(r);
+    if(gxHas==="yes" && g===-1) return false; if(gxHas==="no" && g!==-1) return false;
+    if(gxCat!=="all" && gxCatOf(r)!==gxCat) return false;
+    if(q && !(r[1].toLowerCase().includes(q) || String(r[0]).includes(q) || ("#"+g)===q || String(g)===q.replace("#",""))) return false;
+    return true; });
+}
+function gxRenderList(){
+  const el=document.getElementById("gxList"); if(!el) return;
+  const rows=gxListRows(), ei=(state.dpEdit&&state.dpEdit.items)||{}, eg=(state.dpEdit&&state.dpEdit.groups)||{};
+  document.getElementById("gxListN").textContent = rows.length+"개";
+  el.innerHTML = rows.slice(0,600).map(r=>{ const g=gxIdx.gidOf(r), arr=g!==-1?gxIdx.G[g]:null;
+    const ch = (r[0] in ei) || (g!==-1 && (g in eg));
+    return `<div class="gx-it ${r[0]===gxSel?"sel":""}" data-gx="sel:${r[0]}">${gxGrade(r[2])}
+      <div style="min-width:0"><div class="gx-nm">${ch?`<span class="gx-ed-mark">● </span>`:""}${gxH(r[1])}</div><div class="gx-sub">${r[0]} · ${gxH(GX_SUB[r[4]]||r[4]||r[3])}</div></div>
+      <div class="gx-cnt ${g===-1||!arr?"zero":""}">${g===-1?"없음":!arr?"#"+g+" 없음":`<b>${arr.length}</b>곳<br><span class="gx-sub">#${g}</span>`}</div></div>`; }).join("")
+    + (rows.length>600?`<div class="gx-empty">앞 600개만 보입니다 — 검색으로 좁혀 주세요.</div>`:"")
+    + (!rows.length?`<div class="gx-empty">조건에 맞는 아이템이 없습니다.</div>`:"");
+}
+function gxPlaceCard(p, i){
+  if(!p) return `<div class="gx-dp bad"><div class="o">${i+1}</div><div><div class="tt" style="color:#f87171">없는 획득처 ID</div></div><span></span></div>`;
+  return `<div class="gx-dp ${p.title===null||!p.lockOk?"bad":""}"><div class="o">${i+1}</div><div>
+    <div class="tt">${p.title===null?`<span style="color:#f87171">(문구 없음 TextUI ${p.titleId})</span>`:gxH(p.title||"(문구 미지정)")}<span class="gx-ty">${gxH(GX_TYPE[p.type]||p.type)}</span>${p.param?`<span class="gx-ty">Param ${gxH(p.param)}</span>`:""}</div>
+    ${p.lock!==-1?`<div class="lk">🔒 ${p.lockOk?gxH(p.lockText||"(잠금 문구 없음)"):"ContentLock "+p.lock+" 없음"}</div>`:""}
+    <div class="ac">#${p.id} · ${p.act===-1?"Action 없음":"Action "+p.act+(p.actInfo===null?" (없는 Action)":" · "+gxH(p.actInfo))}</div></div>
+    <span class="gx-go ${p.act===-1?"no":""}">${p.act===-1?"문구만":"이동 ▸"}</span></div>`;
+}
+function gxItemHtml(){
+  const {G,P,use}=gxIdx;
+  let r = gxSel!=null && gxIdx.byId[gxSel];
+  if(!r){ const l=gxListRows(); r=l[0]||null; gxSel=r?r[0]:null; }
+  const left = `<div class="gx-col" style="width:330px;flex:0 0 330px"><div style="padding:10px 12px;display:flex;flex-direction:column;gap:7px;border-bottom:1px solid var(--line);background:var(--panel)">
+    <input class="gx-in" id="gxQ" placeholder="🔍 아이템 이름 · ID · 그룹(#19)" value="${gxH(gxQ)}">
+    <div class="gx-chips">${[["all","전체"],["yes","획득처 있음"],["no","없음"]].map(([k,l])=>`<button class="gx-chip ${gxHas===k?"on":""}" data-gx="has:${k}">${l}</button>`).join("")}<span class="gx-sub" id="gxListN" style="margin-left:auto;align-self:center"></span></div>
+    <div class="gx-chips">${GX_CATS.map(([k,l])=>`<button class="gx-chip ${gxCat===k?"on":""}" data-gx="cat:${k}">${l}</button>`).join("")}</div></div>
+    <div class="gx-sc" id="gxList"></div></div>`;
+  if(!r) return left+`<div class="gx-col" style="flex:1"><div class="gx-empty">아이템을 골라 주세요.</div></div>`;
+  const g=gxIdx.gidOf(r), arr=g!==-1?G[g]:null, base=g!==-1?gxData.groups[g]:null, mates=g!==-1?(use[g]||[]):[];
+  const mid = `<div class="gx-col" style="flex:1;min-width:0"><div class="gx-ch">인게임 미리보기 <span style="font-weight:400">— DropArray 순서 · TextUI 문구 그대로</span></div><div class="gx-sc gx-pv">
+    <div class="gx-ihead">${gxGrade(r[2])}<div><div class="t">${gxH(r[1])}</div><div class="gx-sub">${r[0]} · ${gxH(GX_SUB[r[4]]||r[4]||r[3])} · ${g===-1?"획득처 없음":"그룹 #"+g}${r[5]!==g?` <span class="gx-ed-mark">(원본 ${r[5]===-1?"없음":"#"+r[5]})</span>`:""}</div></div></div>
+    ${g===-1?`<div class="gx-empty">이 아이템에는 획득처가 연결돼 있지 않습니다.<br>인게임에서 획득처 버튼·목록이 숨겨집니다.</div>`
+     :!arr?`<div class="gx-empty" style="color:#f87171">그룹 #${g} 이 DropPlaceGroup 에 없습니다 — 끊긴 참조입니다.</div>`
+     :arr.map((id,i)=>gxPlaceCard(P[id],i)).join("")}
+    ${mates.length>1?`<div class="gx-note">같은 그룹 #${g} 을 쓰는 아이템 ${mates.length}개</div><div class="gx-chips">${mates.slice(0,60).map(x=>`<button class="gx-chip ${x[0]===r[0]?"on":""}" data-gx="sel:${x[0]}">${gxH(x[1])}</button>`).join("")}${mates.length>60?`<span class="gx-sub">외 ${mates.length-60}</span>`:""}</div>`:""}
+  </div></div>`;
+  const can=gxCanEdit(), gids=Object.keys(G).map(Number).sort((a,b)=>a-b);
+  const glabel = id => { const u=use[id]||[]; return "#"+id+" · "+(u.length?u[0][1]+(u.length>1?" 외 "+(u.length-1):""):"(안 쓰임)")+" · "+G[id].length+"곳"; };
+  const removed = base && arr ? base.filter(x=>!arr.includes(x)) : [];
+  const optPlaces = GX_TYPE_ORDER.concat(["None"]).map(t=>{ const ps=gxData.places.filter(p=>p.type===t && !(arr||[]).includes(p.id));
+    return ps.length?`<optgroup label="${gxH(GX_TYPE[t]||t)}">${ps.map(p=>`<option value="${p.id}">${p.id} ${gxH(p.title||"")}</option>`).join("")}</optgroup>`:""; }).join("");
+  const logs=((state.dpEdit&&state.dpEdit.log)||[]).filter(l=>g!==-1 && (l.m.includes("#"+g+" ")||l.m.includes(r[1]))).slice(0,30);
+  const right = `<div class="gx-col" style="width:390px;flex:0 0 390px"><div class="gx-ch">편집 ${can?"":"<span style='font-weight:400'>— 보기 전용</span>"}</div><div class="gx-sc gx-ed">
+    ${can?"":`<div class="gx-lockmsg">🔒 획득처 편집은 <b>「매니저」 이상</b>만 할 수 있습니다.</div>`}
+    <div class="gx-box"><h4>그룹 연결</h4><div class="gx-kv"><span>현재</span><div>${g===-1?"없음":"<b>#"+g+"</b>"} <span class="gx-sub">${g!==-1?"· 아이템 "+mates.length+"개 공유":""}</span></div>
+      <span>바꾸기</span><select class="gx-sel" id="gxGsel" ${can?"":"disabled"}><option value="">다른 그룹 고르기…</option>${gids.map(id=>`<option value="${id}" ${id===g?"disabled":""}>${gxH(glabel(id))}</option>`).join("")}</select>
+      <span></span><div class="gx-chips"><button class="gx-chip" data-gx="split" ${can?"":"disabled"}>${g===-1?"＋ 새 그룹 만들기":"새 그룹으로 분리"}</button>${g!==-1?`<button class="gx-chip" data-gx="unlink" ${can?"":"disabled"}>연결 해제</button>`:""}${r[5]!==g?`<button class="gx-chip" data-gx="revitem" ${can?"":"disabled"}>↶ 원본(${r[5]===-1?"없음":"#"+r[5]})으로</button>`:""}</div></div></div>
+    ${arr&&mates.length>1?`<div class="gx-wn">⚠ 아래 목록을 바꾸면 <b>그룹 #${g}</b> 를 쓰는 아이템 <b>${mates.length}개</b>가 모두 바뀝니다. 이 아이템만 바꾸려면 「새 그룹으로 분리」.</div>`:""}
+    ${arr?`<div class="gx-box"><h4>DropArray <span class="gx-sub" style="font-weight:400">— 위에서부터 표시 순서</span>${base&&!gxSame(base,arr)?`<span class="ncx-sp"></span><button class="gx-mini" data-gx="revgrp" ${can?"":"disabled"}>↶ 원본으로</button>`:""}</h4><div class="gx-arr">
+      ${arr.map((id,i)=>`<div class="gx-a ${base&&!base.includes(id)?"new":""}"><span class="o">${i+1}</span><span class="gx-sub">${id}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${gxH((P[id]&&P[id].title)||"(없는 ID)")}</span>
+        <span class="bt"><button data-gx="up:${i}" ${can&&i?"":"disabled"} title="위로">↑</button><button data-gx="dn:${i}" ${can&&i<arr.length-1?"":"disabled"} title="아래로">↓</button><button class="x" data-gx="rm:${i}" ${can?"":"disabled"} title="빼기">×</button></span></div>`).join("")}
+      ${removed.map(id=>`<div class="gx-gone">− ${id} ${gxH((P[id]&&P[id].title)||"")} (원본에서 뺌)</div>`).join("")}
+      </div>${can?`<select class="gx-sel" id="gxAdd" style="margin-top:8px"><option value="">＋ 획득처 추가…</option>${optPlaces}</select>`:""}</div>`:""}
+    <div class="gx-box"><h4>변경 내역 <span class="gx-sub" style="font-weight:400">— 이 아이템·그룹</span></h4><div class="gx-log">${logs.length?logs.map(l=>`${gxH(l.m)} <span>— ${gxH(l.by||"?")} ${new Date(l.t).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>`).join("<br>"):"없음"}</div></div>
+  </div></div>`;
+  return left+mid+right;
+}
+function gxMatrixHtml(){
+  const {G,P,use}=gxIdx, eg=(state.dpEdit&&state.dpEdit.groups)||{}, can=gxCanEdit();
+  const cols=gxData.places.filter(p=>p.type!=="None").sort((a,b)=>{ const ia=GX_TYPE_ORDER.indexOf(a.type), ib=GX_TYPE_ORDER.indexOf(b.type);
+    return (ia<0?99:ia)-(ib<0?99:ib) || a.id-b.id; });
+  const tg=[]; cols.forEach(p=>{ const l=tg[tg.length-1]; if(l&&l.t===p.type) l.n++; else tg.push({t:p.type,n:1}); });
+  const sig={}; Object.keys(G).forEach(g=>{ const k=G[g].join(","); sig[k]=(sig[k]||0)+1; });
+  const q=gxMxQ.trim().toLowerCase();
+  const gids=Object.keys(G).map(Number).sort((a,b)=>a-b).filter(g=>{ const u=use[g]||[];
+    if(gxMxF==="used" && !u.length) return false; if(gxMxF==="unused" && u.length) return false;
+    if(gxMxF==="dup" && sig[G[g].join(",")]<2) return false; if(gxMxF==="chg" && !(g in eg)) return false;
+    if(q && !(("#"+g)===q || String(g)===q || u.some(r=>r[1].toLowerCase().includes(q)||String(r[0])===q))) return false;
+    return true; });
+  const head=`<div class="gx-mxbar"><input class="gx-in" id="gxMxQ" style="width:280px" placeholder="🔍 아이템 이름 · 그룹(#19)으로 찾기" value="${gxH(gxMxQ)}">
+    <div class="gx-chips">${[["used","쓰이는 그룹"],["all","전체"],["unused","안 쓰이는 그룹"],["dup","내용이 같은 그룹"],["chg","편집한 그룹"]].map(([k,l])=>`<button class="gx-chip ${gxMxF===k?"on":""}" data-gx="mxf:${k}">${l}</button>`).join("")}</div>
+    <span class="gx-sub">${gids.length}개 그룹</span><span class="ncx-sp"></span>
+    <div class="gx-lg"><span><i style="background:#6366f1"></i>표시 순서</span><span><i style="background:#a16207"></i>잠금 있음</span><span><i style="box-shadow:inset 0 0 0 2px #22c55e"></i>새로 넣음</span><span style="color:#f87171">× 원본에서 뺌</span>${can?"<span>칸 클릭 = 넣기(맨 뒤)/빼기 · 그룹 이름 클릭 = 아이템별로</span>":"<span>보기 전용</span>"}${can?`<button class="gx-mini" data-gx="newgrp">＋ 빈 그룹</button>`:""}</div></div>`;
+  const tbl=`<table class="gx-mx ${can?"":"ro"}"><thead><tr><th class="rh">그룹 / 쓰는 아이템</th><th class="rn">아이템</th>${tg.map(t=>`<th colspan="${t.n}">${gxH(GX_TYPE[t.t]||t.t)}</th>`).join("")}</tr>
+    <tr><th class="rh"></th><th class="rn"></th>${cols.map(p=>`<th title="#${p.id} ${gxH(p.title||"")}"><div class="gx-vt">${gxH(String(p.title||p.id).replace(/^\[|\]$/g,""))}</div></th>`).join("")}</tr></thead><tbody>
+    ${gids.map(g=>{ const arr=G[g], u=use[g]||[], base=gxData.groups[g]||[];
+      return `<tr class="${g in eg?"chg":""} ${g===gxGid?"sel":""}"><td class="rh" data-gx="grow:${g}" title="${gxH(u.map(r=>r[1]).join(", "))}"><b>#${g}</b> <span class="gx-sub">${u.length?gxH(u.slice(0,2).map(r=>r[1]).join(", "))+(u.length>2?" 외 "+(u.length-2):""):'<span style="color:#f87171">— 안 쓰임</span>'}</span></td><td class="rn">${u.length}</td>
+      ${cols.map(p=>{ const i=arr.indexOf(p.id); return `<td class="c" data-gx="cell:${g}:${p.id}">${i<0?(base.includes(p.id)?`<i class="rm">×</i>`:""):`<b class="${p.lock!==-1?"lock":""} ${!base.includes(p.id)?"add":""}">${i+1}</b>`}</td>`; }).join("")}</tr>`; }).join("")}
+    </tbody></table>`;
+  return `<div class="gx-col" style="flex:1;min-width:0">${head}<div class="gx-sc" id="gxMxSc">${gids.length?tbl:`<div class="gx-empty">조건에 맞는 그룹이 없습니다.</div>`}</div></div>`;
+}
+function gxPlacesHtml(){
+  const {G,use}=gxIdx, gc={}, ic={};
+  Object.keys(G).forEach(g=>G[g].forEach(x=>{ gc[x]=(gc[x]||0)+1; ic[x]=(ic[x]||0)+((use[g]||[]).length); }));
+  const ps=gxData.places.slice().sort((a,b)=>{ const ia=GX_TYPE_ORDER.indexOf(a.type), ib=GX_TYPE_ORDER.indexOf(b.type); return (ia<0?99:ia)-(ib<0?99:ib)||a.id-b.id; });
+  return `<div class="gx-col" style="flex:1;min-width:0"><div class="gx-ch">DropPlace ${ps.length}개 <span style="font-weight:400">— 이 표는 읽기 전용입니다. 획득처 자체(문구·Action·잠금)는 DropPlace.xlsx 에서 고칩니다.</span></div><div class="gx-sc"><table class="gx-tb">
+    <thead><tr><th>ID</th><th>타입</th><th>문구 (TextUI)</th><th>잠금 조건</th><th>Action</th><th>그룹</th><th>아이템</th></tr></thead><tbody>
+    ${ps.map(p=>`<tr id="gxP${p.id}" class="${p.type==="None"?"dim":""}"><td><b>${p.id}</b></td><td>${gxH(GX_TYPE[p.type]||p.type)}${p.param?`<div class="gx-sub">Param ${gxH(p.param)}</div>`:""}</td>
+      <td>${p.title===null?`<span style="color:#f87171">없음 (${p.titleId})</span>`:gxH(p.title||"—")}</td>
+      <td>${p.lock===-1?"—":p.lockOk?(p.lockText?gxH(p.lockText):`<span style="color:#fbbf24">문구 없음</span>`)+`<div class="gx-sub">${p.lock} · ${gxH(p.lockKind)}</div>`:`<span style="color:#f87171">${p.lock} 없음</span>`}</td>
+      <td class="m">${p.act===-1?"—":p.act+" · "+(p.actInfo===null?"(없는 Action)":gxH(p.actInfo))}</td>
+      <td>${gc[p.id]||`<span style="color:#fbbf24">0</span>`}</td><td>${ic[p.id]||0}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function gxIssuesHtml(iss){
+  const S={e:"오류",w:"주의",i:"참고"};
+  if(!iss.length) return `<div class="gx-empty" style="flex:1">걸리는 것이 없습니다.</div>`;
+  const cov={}; gxData.items.forEach(r=>{ const k=GX_CATS.find(c=>c[0]===gxCatOf(r))[1]; cov[k]=cov[k]||[0,0]; cov[k][1]++; if(gxIdx.gidOf(r)!==-1) cov[k][0]++; });
+  return `<div class="gx-col" style="flex:1;min-width:0"><div class="gx-sc gx-iss">
+    <h4><span class="gx-sev i">현황</span>종류별 획득처 연결 비율 <span class="gx-sub" style="font-weight:400">(편집 반영)</span></h4>
+    <div class="l">${Object.entries(cov).map(([k,v])=>`<span class="gx-link" style="cursor:default">${k} <b>${v[0]}</b>/${v[1]}</span>`).join("")}</div>
+    ${iss.map(x=>`<h4><span class="gx-sev ${x.sev}">${S[x.sev]}</span>${gxH(x.title)} <span class="gx-sub" style="font-weight:400">${x.links.length}건</span></h4>
+      <div class="d">${gxH(x.desc)}</div><div class="l">${x.links.slice(0,80).map(l=>`<button class="gx-link" data-gx="go:${l.go}">${gxH(l.label)}</button>`).join("")}${x.links.length>80?`<span class="gx-sub">외 ${x.links.length-80}</span>`:""}</div>`).join("")}
+  </div></div>`;
+}
+
+/* ---- xlsx 내보내기 — NC 제출의 ncxZip · ncxSheetXml 재사용, 시트 여러 장 ---- */
+function gxXlsx(sheets){
+  const enc=new TextEncoder(), F=(name,str)=>({name, data:enc.encode(str)});
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+   '<fonts count="3"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="12"/><name val="맑은 고딕"/></font></fonts>'+
+   '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+
+   '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF1F5"/><bgColor indexed="64"/></patternFill></fill>'+
+   '<fill><patternFill patternType="solid"><fgColor rgb="FFE7F8EE"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+   '<borders count="2"><border/><border><left style="thin"><color rgb="FFD6D9E0"/></left><right style="thin"><color rgb="FFD6D9E0"/></right><top style="thin"><color rgb="FFD6D9E0"/></top><bottom style="thin"><color rgb="FFD6D9E0"/></bottom></border></borders>'+
+   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">'+
+   '<xf xfId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>'+
+   '<xf xfId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+   '<xf xfId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>'+
+   '<xf xfId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>'+
+   '<xf xfId="0" fontId="2" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+   '<xf xfId="0" fontId="1" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>'+
+   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const ws=sheets.map((s,i)=>F(`xl/worksheets/sheet${i+1}.xml`, ncxSheetXml(s.rows, s.widths)));
+  return ncxZip([
+    F("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")+
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+    F("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    F("xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
+      sheets.map((s,i)=>`<sheet name="${ncxX(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")+'</sheets></workbook>'),
+    F("xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")+
+      `<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+    F("xl/styles.xml", styles), ...ws ]);
+}
+function gxExport(){
+  const {G,P,use}=gxIdx, eg=(state.dpEdit&&state.dpEdit.groups)||{}, ei=(state.dpEdit&&state.dpEdit.items)||{};
+  const H = a => a.map(v=>({v, s:1}));
+  const ymd=new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const stat = g => !(g in eg) ? "" : eg[g]===null ? "삭제" : gxData.groups[g] ? "변경" : "신규";
+  const allG = Array.from(new Set(Object.keys(gxData.groups).concat(Object.keys(eg)))).map(Number).sort((a,b)=>a-b);
+  const s1=[[{v:"DropPlaceGroup — 편집 반영본 (DataID · DropArray 두 열을 DropPlace.xlsx 의 DropPlaceGroup 시트에 붙여 넣으세요)",s:4}],
+    H(["DataID","DropArray","상태","원본 DropArray","쓰는 아이템 수","#desc (첫 아이템)","획득처 문구"])];
+  allG.forEach(g=>{ const st=stat(g), a=G[g], b=gxData.groups[g], u=use[g]||[], sx=st?5:0;
+    s1.push([{v:g,s:st?5:3}, {v:a?a.join(", "):"",s:sx}, {v:st,s:sx}, {v:b?b.join(", "):"",s:0}, {v:u.length,s:3},
+      {v:u[0]?u[0][1]:"",s:0}, {v:(a||[]).map(x=>(P[x]&&P[x].title)||x).join(" / "),s:2}]); });
+  const s2=[[{v:"Item — DropPlaceGroupID 가 바뀐 아이템 (Item.xlsx 에 반영)",s:4}], H(["DataID","이름","원본 DropPlaceGroupID","새 DropPlaceGroupID"])];
+  Object.keys(ei).map(Number).sort((a,b)=>a-b).forEach(id=>{ const r=gxIdx.byId[id]; if(!r) return; s2.push([{v:id,s:3},{v:r[1]},{v:r[5],s:3},{v:Number(ei[id]),s:5}]); });
+  const s3=[[{v:"변경 내역",s:4}], H(["시각","누가","내용"])];
+  ((state.dpEdit&&state.dpEdit.log)||[]).forEach(l=>s3.push([{v:new Date(l.t).toLocaleString("ko-KR")},{v:l.by||""},{v:l.m,s:2}]));
+  const s4=[[{v:"검증 결과 (편집 반영 기준)",s:4}], H(["등급","항목","대상","설명"])];
+  gxIssues().forEach(x=>x.links.forEach(l=>s4.push([{v:{e:"오류",w:"주의",i:"참고"}[x.sev],s:3},{v:x.title},{v:l.label},{v:x.desc,s:2}])));
+  const s5=[[{v:"아이템별 획득처 (편집 반영 · 인게임 순서)",s:4}], H(["DataID","이름","등급","Type","SubType","그룹","순서","획득처 ID","타입","문구","잠금 조건","이동"])];
+  gxData.items.forEach(r=>{ const g=gxIdx.gidOf(r); if(g===-1||!G[g]) return; G[g].forEach((x,i)=>{ const p=P[x]||{};
+    s5.push([{v:r[0],s:3},{v:r[1]},{v:r[2],s:3},{v:r[3]},{v:r[4]},{v:g,s:3},{v:i+1,s:3},{v:x,s:3},{v:GX_TYPE[p.type]||p.type||""},{v:p.title||""},{v:p.lock===-1?"":(p.lockText||"(문구 없음)")},{v:p.act===-1?"문구만":"이동",s:3}]); }); });
+  const blob=gxXlsx([
+    {name:"DropPlaceGroup", rows:s1, widths:[9,34,7,34,9,22,70]},
+    {name:"Item 변경", rows:s2, widths:[11,30,14,14]},
+    {name:"변경 내역", rows:s3, widths:[20,12,80]},
+    {name:"검증", rows:s4, widths:[7,28,36,70]},
+    {name:"아이템별 획득처", rows:s5, widths:[11,28,6,12,18,7,6,9,10,30,40,7]} ]);
+  gxDownload(blob, `브레이커스_획득처_${ymd}.xlsx`);
+}
+
+/* ---- 이벤트 ---- */
+function gxGo(go){
+  const [k,v]=go.split(":"); const n=Number(v);
+  if(k==="i"){ gxTab="item"; gxSel=n; gxQ=""; gxHas="all"; gxCat="all"; }
+  else if(k==="g"){ const u=gxIdx.use[n]||[]; if(u.length){ gxTab="item"; gxSel=u[0][0]; gxQ=""; gxHas="all"; gxCat="all"; }
+    else { gxTab="mx"; gxMxF="all"; gxMxQ="#"+n; gxGid=n; } }
+  else if(k==="p"){ gxTab="pl"; gxRender(); const el=document.getElementById("gxP"+n); if(el){ el.scrollIntoView({block:"center"}); el.style.outline="2px solid #f59e0b"; } return; }
+  gxRender();
+}
+function openGx(){ gxModal.classList.add("show"); if(!gxData && !gxLoading) gxLoad(); else { if(gxData) gxIndex(); gxRender(); } }
+(function gxWire(){
+  const m=document.getElementById("gxModal"), b=document.getElementById("gxBtn");
+  if(b) b.onclick=openGx;
+  if(!m) return;
+  m.addEventListener("click", e=>{
+    const t=e.target.closest("[data-gx]"); if(!t || t.disabled) return;
+    const a=t.getAttribute("data-gx"), [k,v,w]=a.split(":");
+    if(k==="tab"){ gxTab=v; return gxRender(); }
+    if(k==="pick") return gxPickFolder();
+    if(k==="dljson"){ return gxDownload(new Blob([JSON.stringify(gxData)],{type:"application/json"}), "dropplace.json"); }
+    if(k==="xlsx") return gxExport();
+    if(k==="clear"){ if(!gxCanEdit()) return; if(!confirm("획득처 편집 "+gxDirtyCount()+"건을 모두 지우고 원본으로 되돌릴까요?\n(내보낸 xlsx 를 테이블에 반영한 뒤에 쓰세요)")) return;
+      state.dpEdit={ groups:{}, items:{}, log:[], base:gxSnapId() }; gxLog("편집 전체 비우기"); save(); gxIndex(); return gxRender(); }
+    if(!gxData) return;
+    if(k==="sel"){ gxSel=Number(v); return gxRender(); }
+    if(k==="has"){ gxHas=v; return gxRender(); }
+    if(k==="cat"){ gxCat=v; return gxRender(); }
+    if(k==="mxf"){ gxMxF=v; return gxRender(); }
+    if(k==="go") return gxGo(v+":"+w);
+    if(k==="grow"){ gxGid=Number(v); return gxGo("g:"+v); }
+    if(k==="newgrp"){ const g=gxNewGid(); gxGid=g; gxMxF="all"; gxMxQ="#"+g; return gxSetArr(g, [], "#"+g+" 빈 그룹 만듦"); }
+    if(k==="cell"){ if(!gxCanEdit()) return; const g=Number(v), p=Number(w), arr=(gxIdx.G[g]||[]).slice(), i=arr.indexOf(p), pt=(gxIdx.P[p]&&gxIdx.P[p].title)||p;
+      gxGid=g; if(i<0){ arr.push(p); gxSetArr(g, arr, "#"+g+" · "+p+" "+pt+" 추가"); } else { arr.splice(i,1); gxSetArr(g, arr, "#"+g+" · "+p+" "+pt+" 제거"); } return; }
+    const r=gxIdx.byId[gxSel]; if(!r) return;
+    const g=gxIdx.gidOf(r), arr=(gxIdx.G[g]||[]).slice();
+    if(k==="up"||k==="dn"){ const i=Number(v), j=k==="up"?i-1:i+1; if(j<0||j>=arr.length) return; const x=arr[i]; arr[i]=arr[j]; arr[j]=x;
+      return gxSetArr(g, arr, "#"+g+" · "+x+" "+((gxIdx.P[x]&&gxIdx.P[x].title)||"")+(k==="up"?" 위로":" 아래로")); }
+    if(k==="rm"){ const x=arr.splice(Number(v),1)[0]; return gxSetArr(g, arr, "#"+g+" · "+x+" "+((gxIdx.P[x]&&gxIdx.P[x].title)||"")+" 제거"); }
+    if(k==="revgrp") return gxSetArr(g, gxData.groups[g].slice(), "#"+g+" 원본으로 되돌림");
+    if(k==="revitem") return gxSetItem(r[0], r[5], r[1]+" 그룹 원본(#"+r[5]+")으로 되돌림");
+    if(k==="unlink") return gxSetItem(r[0], -1, r[1]+" 획득처 연결 해제 (#"+g+" → 없음)");
+    if(k==="split"){ const ng=gxNewGid(); const e=gxEd(); e.groups[ng]=g!==-1&&gxIdx.G[g]?gxIdx.G[g].slice():[];
+      return gxSetItem(r[0], ng, r[1]+(g===-1?" 새 그룹 #"+ng+" 만들어 연결":" 그룹 분리 #"+g+" → #"+ng)); }
+  });
+  m.addEventListener("change", e=>{
+    if(!gxData) return; const r=gxIdx.byId[gxSel];
+    if(e.target.id==="gxGsel" && r && e.target.value){ const ng=Number(e.target.value), g=gxIdx.gidOf(r);
+      return gxSetItem(r[0], ng, r[1]+" 그룹 변경 "+(g===-1?"없음":"#"+g)+" → #"+ng); }
+    if(e.target.id==="gxAdd" && r && e.target.value){ const g=gxIdx.gidOf(r), arr=(gxIdx.G[g]||[]).slice(), p=Number(e.target.value);
+      arr.push(p); return gxSetArr(g, arr, "#"+g+" · "+p+" "+((gxIdx.P[p]&&gxIdx.P[p].title)||"")+" 추가"); }
+  });
+  m.addEventListener("input", e=>{
+    if(e.target.id==="gxQ"){ gxQ=e.target.value; gxRenderList(); }
+    if(e.target.id==="gxMxQ"){ gxMxQ=e.target.value; clearTimeout(gxWire.t); gxWire.t=setTimeout(()=>{ const pos=e.target.selectionStart; gxRender();
+      const el=document.getElementById("gxMxQ"); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(_){} } }, 250); }
+  });
+})();
 
 /* ═══ 「업데이트 폴더」 탭 — 전체 (2026-11-12, build 2026111205) ════════════════
    레이아웃 B안: **매트릭스는 그대로 두고, 폴더를 누르면 오른쪽에 패널**이 열린다.
