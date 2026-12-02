@@ -8026,7 +8026,7 @@ function smDetail(did,N){
   const CH = smCash(S); smCashNow = CH;
   const cashCards = !CH ? "" : `
         <div class="smx-pc cash"><div class="k">영입 1회 현금가</div><div class="v">${smWon(CH.wonPer)}</div>
-          <div class="n">${escapeHtml(smNm(b.NeedCurrencyID))} ${CH.per}개 = ${escapeHtml(CH.gemName)} ${CH.gemPer*CH.per}</div></div>
+          <div class="n">${escapeHtml(smNm(b.NeedCurrencyID))} ${CH.per}개 = ${escapeHtml(CH.gemName)} ${CH.gemPer*CH.per} · 보너스 포함 ${smWon(CH.wonEff)}</div></div>
         <div class="smx-pc cash"><div class="k">S 1명 평균</div><div class="v">${real?smWon(CH.wonPer/real):"—"}</div>
           <div class="n">${real?Math.round(1/real).toLocaleString()+"회 기대":""}</div></div>
         <div class="smx-pc cash"><div class="k">이번 시뮬 지출</div><div class="v" id="smSpend">—</div>
@@ -8036,7 +8036,7 @@ function smDetail(did,N){
     <span class="d">캐릭터 ${nCh}종 · 재화 ${nIt}종</span><span class="sp"></span>${v1}</div>
     <div class="sm-b">
       <div class="smx-note">왼쪽 표의 네 칸은 <b>천장을 뺀</b> 순수 확률, 「내가 돌린 결과」와 오른쪽 스트림은 <b>천장 포함</b>입니다.
-        ${CH?`현금은 <b>${CH.unit.toFixed(2)}원/${escapeHtml(CH.gemName)}</b>(일반 충전 중 가장 유리한 패키지) × <b>${escapeHtml(smNm(b.NeedCurrencyID))} 1개 = ${escapeHtml(CH.gemName)} ${CH.gemPer}</b>(상시 교환) 기준입니다.`
+        ${CH?`현금은 <b>${CH.unit.toFixed(2)}원/${escapeHtml(CH.flowerName)}</b>(정가 — 전 패키지 공통) × <b>${escapeHtml(smNm(b.NeedCurrencyID))} 1개 = ${escapeHtml(CH.gemName)} ${CH.gemPer}</b>(상시 교환) 기준입니다. 보너스 ${escapeHtml(CH.gemName)}까지 세면 실효 ${CH.eff.toFixed(2)}원 → 영입 1회 ${smWon(CH.wonEff)}.`
              +(CH.disc.length?` 한정 할인(${CH.disc.map(x=>escapeHtml(CH.gemName)+" "+x.per+"/개, "+escapeHtml(x.limit)).join(" · ")})은 뺐습니다.`:"")
             :`이 영입은 재화를 ${escapeHtml((smD.cash&&smD.cash.gemName)||"보석")}으로 사는 상시 교환이 없어 현금 환산을 하지 않습니다.`}</div>
       <div class="smx-prob">
@@ -8156,7 +8156,7 @@ const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있
   <li>S 천장과 A 천장은 <b>상위 등급 우선</b>으로 판정하고, 상위가 나오면 하위 카운터도 리셋</li>
   <li>픽업은 <b>풀 가중만으로</b> 결정 (<code>PickUpProbability</code> · <code>PickUpPityRate</code> 미적용)</li>
   <li><code>MaxEachRate</code> · 재료 풀(<code>GachaPool</code>) · 마일리지 환급 · 의상/쿠지 재고 소진은 아직 미구현</li>
-  <li><b>현금 환산</b>은 <b>일반 충전 중 가장 유리한 패키지</b>의 보석 단가 × <b>상시 교환</b> 비율. 첫 충전 2배·한정 할인·구독은 뺐습니다 (<code>ShopItem</code> · <code>Reward</code> 기준)</li></ol></div>`;
+  <li><b>현금 환산</b>은 <b>천공의 꽃 정가</b>(보너스 보석 제외, 전 패키지 공통 단가) × <b>상시 교환</b> 비율. 첫 충전 2배·한정 할인은 뺐습니다 (<code>ShopItem</code> · <code>Reward</code> 기준). 보너스까지 센 실효 단가는 괄호로 병기</li></ol></div>`;
 
 function smRender(){
   const el=document.getElementById("smMain"); if(!el) return;
@@ -8205,22 +8205,31 @@ function smTgtChips(S){
 /* ── 현금 환율 ───────────────────────────────────────────────────────────────
    [stated] 2026-12-02 "데이터 기반으로 크리스탈 현금가를 확인해서 실제 돈을 얼마나 부어야하는지도 노출"
    경로: 현금 → 천공의 꽃 → (꽃 1 = 보석 1, 무제한 교환) → 천공의 보석 → (보석 N = 영입 재화 1) → 영입 1회
-   · 보석 단가 = **일반 충전 중 가장 유리한 패키지**. 첫 충전 2배(first)는 1회성이라 뺀다.
+   · 단가는 **천공의 꽃 정가**를 쓴다 — [stated] 밸런스 담당자 기준 **17.6원**(= 1,500원 ÷ 85꽃).
+     전 패키지가 꽃만 기준으로 17.35~17.65원이고 **할인은 보너스 보석으로** 들어간다. 그래서 정가 = 꽃 단가의 **최빈값**.
+     보너스 보석까지 합쳐 나눈 **실효 단가**(최유리 패키지 13.58원/보석)는 부제에 병기만 한다.
+   · 첫 충전 2배(first)는 1회성이라 둘 다에서 뺀다.
    · 영입 재화 교환은 **상시(cap=false)** 만 쓴다. 월·주 한정 할인은 따로 적어만 둔다.
    데이터는 cashbuild.py 가 Shop·ShopItem·Item·Reward·TextItem 에서 뽑아 gacha.json 의 cash 에 넣는다. */
 function smWon(v){ v=Math.round(v||0); return v>=10000 ? (v/10000).toFixed(1)+"만원" : v.toLocaleString()+"원"; }
 function smCash(S){
   const c = smD && smD.cash; if(!c || !c.pay) return null;
   const pay = c.pay.filter(p=>!p.first && p.tot>0); if(!pay.length) return null;
-  const unit = Math.min.apply(null, pay.map(p=>p.unit));                 /* 원/보석 */
+  /* 정가 — 꽃만 기준 단가의 최빈값. 값이 같은 패키지가 여럿이라 최빈값이 설계 기준값이 된다 */
+  const cnt = {};
+  pay.filter(p=>p.flower>0).forEach(p=>{ const u=Math.round(p.won/p.flower*1000)/1000; cnt[u]=(cnt[u]||0)+1; });
+  const keys = Object.keys(cnt);
+  const unit = keys.length ? +keys.sort((a,b)=>(cnt[b]-cnt[a])||(b-a))[0]
+                           : Math.min.apply(null, pay.map(p=>p.unit));
+  const eff  = Math.min.apply(null, pay.map(p=>p.unit));                 /* 보너스 포함 실효 단가 */
   const per  = (S.b.NeedTenCurrencyCount>0?S.b.NeedTenCurrencyCount/10:0)
              ||(S.b.NeedSingleCurrencyCount>0?S.b.NeedSingleCurrencyCount:0);
   const ex   = (c.exch||{})[String(S.b.NeedCurrencyID)] || [];
   const std  = ex.filter(x=>!x.cap);
   if(!per || !std.length) return null;                                    /* 교환 경로가 없으면 환산 안 한다 */
   const gemPer = Math.min.apply(null, std.map(x=>x.per));
-  return { unit, per, gemPer, wonPer: per*gemPer*unit,
-           disc: ex.filter(x=>x.cap), gemName: c.gemName||"보석" };
+  return { unit, eff, per, gemPer, wonPer: per*gemPer*unit, wonEff: per*gemPer*eff,
+           disc: ex.filter(x=>x.cap), gemName: c.gemName||"보석", flowerName: c.flowerName||"꽃" };
 }
 let smCashNow = null;                      /* 지금 보고 있는 배너의 환율 — smSyncPlay 가 쓴다 */
 /* 풀에 섞여 있는 것이 캐릭터인지 재화인지 — 이름 접두로 가른다(테이블에 구분 칼럼이 없다) */
