@@ -857,6 +857,63 @@
   .sm-assume b{ color:var(--text); }
   .sm-assume ol{ margin:5px 0 0; padding-left:18px; }
 
+  /* ③ 영입 시뮬레이션 — 결과 스트림 (2026-12-02, build 2026120216)
+     [stated] mollulog 모집 시뮬레이터 참고 · "초상은 없어도 됩니다 / 박스 형태로 그리지 마십시요 / 간략하게"
+     → 타일 카드를 걷어내고 **한 줄 = 10연**. 재료(B·C·D)는 색만, 브레이커(S·A)만 글자와 이름.
+     [stated] "실제 확률은 별도로 표시되어야 합니다" → 표기/실제를 .smx-prob 에서 칸을 나눠 보여 준다.
+     등급색 변수는 #smModal 안으로 한정한다 — 보드 전역에 새 변수를 늘리지 않는다. */
+  #smModal{ --gS:#f59e0b; --gA:#8b5cf6; --gB:#6b7280; --gC:#4b5563; --gD:#374151; --gD2:#6b7280;
+     --gSbg:rgba(245,158,11,.10); }
+  body.light #smModal{ --gS:#b45309; --gA:#7c3aed; --gB:#9ca3af; --gC:#c3c8d0; --gD:#e5e7eb; --gD2:#9ca3af;
+     --gSbg:#fffbeb; }
+  /* ⚠ .sm-sec 의 overflow:hidden 은 안쪽 sticky 를 죽인다 → ③ 섹션만 풀어 준다.
+       (다른 섹션은 그대로 — 표가 모서리를 넘지 않게 하는 데 쓰고 있다) */
+  .sm-sec.smx-sec{ overflow:visible; }
+  .smx-head{ display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+  .smx-sp{ flex:1 1 0; }
+  .smx-go{ border-color:var(--accent) !important; color:var(--accent) !important; }
+  .smx-pick{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:9px; }
+  .smx-lb{ font-size:11px; color:var(--muted); font-weight:700; }
+  .smx-chip{ display:inline-flex; align-items:center; gap:5px; font:inherit; font-size:11.5px; font-weight:700;
+     border:1px solid var(--line); background:var(--panel2); color:var(--muted); border-radius:999px;
+     padding:3px 11px 3px 7px; cursor:pointer; }
+  .smx-chip:hover{ color:var(--text); }
+  .smx-chip .smx-dot{ width:7px; height:7px; border-radius:999px; flex:0 0 auto; }
+  .smx-chip.on{ background:var(--panel); color:var(--text); border-color:var(--gS); box-shadow:inset 0 0 0 1px var(--gS); }
+  .smx-prob{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-top:11px; }
+  .smx-pc{ border:1px solid var(--line); border-radius:8px; padding:7px 11px; background:var(--panel2); }
+  .smx-pc .k{ font-size:10.5px; color:var(--muted); }
+  .smx-pc .v{ font-size:17px; font-weight:800; letter-spacing:-.4px; margin-top:1px; }
+  .smx-pc .n{ font-size:10.5px; color:var(--muted); }
+  .smx-pc.real{ border-color:var(--gS); background:var(--gSbg); }
+  .smx-pc.real .v{ color:var(--gS); }
+  .smx-gauges{ display:flex; gap:9px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .smx-legend{ display:flex; gap:11px; align-items:center; font-size:10.5px; color:var(--muted); margin:13px 0 5px 2px; }
+  .smx-legend i{ display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:3px; }
+  .smx-ln{ display:flex; align-items:center; gap:11px; height:22px; font-size:11px; }
+  .smx-ln.g5{ margin-bottom:5px; }
+  .smx-ln .smx-no{ width:78px; text-align:right; color:var(--muted); font-size:10.5px;
+     font-variant-numeric:tabular-nums; flex:0 0 auto; }
+  .smx-cells{ display:flex; gap:3px; flex:0 0 auto; }
+  .smx-c{ width:16px; height:16px; border-radius:3px; background:var(--gD); display:flex;
+     align-items:center; justify-content:center; font-size:8.5px; font-weight:800; color:#fff; }
+  .smx-c.gC{ background:var(--gC); } .smx-c.gB{ background:var(--gB); }
+  .smx-c.gA{ background:var(--gA); } .smx-c.gS{ background:var(--gS); }
+  .smx-hits{ display:flex; gap:9px; flex-wrap:nowrap; overflow:hidden; }
+  .smx-hit{ font-size:11px; font-weight:700; white-space:nowrap; }
+  .smx-hit.gA{ color:var(--gA); } .smx-hit.gS{ color:var(--gS); }
+  .smx-hit .pt{ font-weight:800; font-size:10px; }
+  .smx-mile{ border:1px solid var(--gS); border-radius:8px; padding:6px 11px; margin:6px 0 6px 89px;
+     background:var(--gSbg); font-size:11px; color:var(--muted); }
+  .smx-mile b{ font-size:11.5px; color:var(--text); }
+  .smx-empty{ font-size:11.5px; color:var(--muted); padding:14px 2px; }
+  .smx-sum{ position:sticky; bottom:-11px; z-index:3; margin:12px -12px -11px; padding:9px 14px;
+     background:var(--panel); border-top:1px solid var(--line); display:flex; gap:13px; align-items:center; flex-wrap:wrap; }
+  .smx-sum .smx-big{ font-size:14px; font-weight:800; letter-spacing:-.3px; }
+  .smx-sum .smx-sub{ font-size:11px; color:var(--muted); margin-top:1px; }
+  .smx-sum .smx-vd{ width:1px; height:26px; background:var(--line); }
+  .smx-sum .smx-st{ font-size:10.5px; color:var(--gS); font-weight:700; }
+
   /* === 🎯 획득처 관리 (2026-12-02, build 2026120207) =====================================
      DataTable(Item·DropPlace·DropPlaceGroup …)을 압축한 deploy/dropplace.json 을 **창을 열 때만** 받는다.
      편집은 state.dpEdit(덮어쓰기 차분)에만 쌓이고 원본 테이블은 안 건드린다 → xlsx 로 내보내 사람이 반영.
@@ -5107,7 +5164,7 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
@@ -7766,7 +7823,7 @@ function ncxDownload(){
      ⚠ ①의 몬테카를로는 반드시 천장을 빼고 돌릴 것. 천장을 넣으면 값이 올라가는데 그게 불일치처럼 보인다.
    - 확률 모델(검증 완료): 등급 추첨(분모 1000) → 그 등급 풀에서 EachRate 가중. 등급은 Item.Grade 로 조인.
    ⚠ 가정 5가지는 화면 하단에 그대로 노출한다 — 데이터만으로 판정이 안 되는 것들이다. [[gacha-tables]] */
-let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null, smTab="all";
+let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null, smTab="all", smTgt=0;
 const SM_ORD=["Grade_S","Grade_A","Grade_B","Grade_C","Grade_D"];
 /* 표기 확률표 ↔ 배너 대응. ⚠ PickUpData 는 3개뿐이라 **두 번째 픽업 배너(500102)는 대조표가 없다**
    — Pool 5002 의 픽업 영웅이 5001 과 달라서 Special 을 갖다 대면 2%p 넘게 어긋난다(확인함). */
@@ -7948,20 +8005,49 @@ function smDetail(did,N){
     <div class="sm-b"><div class="sm-cards">${cards}</div>
       <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--text)">S 등급 사이 간격 분포</div>${svg}
       <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.</div></div></div>
-  <div class="sm-sec"><div class="sm-sh"><h4>③ 뽑기 체험</h4><span class="d">천장 카운터가 실제로 어떻게 도는지</span></div>
+  <div class="sm-sec smx-sec"><div class="sm-sh"><h4>③ 영입 시뮬레이션</h4>
+    <span class="d">표기 확률과 실제(천장 포함) 확률을 따로 보고, 실제로 돌려 본다</span></div>
     <div class="sm-b">
-      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+      <div class="smx-head">
         <button class="meta-btn" data-smpull="1">1회</button>
         <button class="meta-btn" data-smpull="10">10연</button>
-        <button class="meta-btn" data-smpull="120">120연</button>
-        <button class="meta-btn" data-smpull="0">초기화</button>
-        <span style="font-size:11.5px;color:var(--muted)">누적 <b id="smPc">0</b>회 · 비용 <b id="smCost">0</b></span></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px">
-        <span style="font-size:11px;color:var(--muted);min-width:84px">S 천장 <b id="smSg">0</b>/${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount:0}</span>
-        <span class="sm-gauge"><i id="smSb" style="width:0"></i></span>
-        <span style="font-size:11px;color:var(--muted);min-width:84px">A 천장 <b id="smAg">0</b>/${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount:0}</span>
-        <span class="sm-gauge"><i id="smAb" style="width:0;background:var(--muted)"></i></span></div>
-      <div class="sm-log" id="smLog"></div></div></div>`;
+        <button class="meta-btn" data-smpull="100">100연</button>
+        <button class="meta-btn smx-go" data-smact="until">▶ 목표가 나올 때까지</button>
+        <span class="smx-sp"></span>
+        <button class="meta-btn" data-smact="stop">⏹ 중지</button>
+        <button class="meta-btn" data-smact="reset">↺ 초기화</button>
+      </div>
+      <div class="smx-pick"><span class="smx-lb">목표 브레이커</span>${smTgtChips(S)}</div>
+      <div class="smx-prob">
+        <div class="smx-pc"><div class="k">표기 S 확률</div><div class="v">${smPct(base,2)}</div>
+          <div class="n">유저에게 공시되는 값</div></div>
+        <div class="smx-pc real"><div class="k">실제 S 확률</div><div class="v">${smPct(real,2)}</div>
+          <div class="n">천장 포함 · 표기의 <b>${mul.toFixed(2)}배</b></div></div>
+        <div class="smx-pc"><div class="k">표기 A 확률</div><div class="v">${smPct(PA?PA.GradeProbability/1000:0,1)}</div>
+          <div class="n">유저에게 공시되는 값</div></div>
+        <div class="smx-pc real"><div class="k">실제 A 확률</div><div class="v">${smPct(aN/N,1)}</div>
+          <div class="n">A 천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}</div></div>
+        <div class="smx-pc"><div class="k">이번 시뮬 S</div><div class="v" id="smNowS">—</div>
+          <div class="n" id="smNowN">아직 안 돌렸습니다 — 표본이라 흔들립니다</div></div>
+      </div>
+      <div class="smx-gauges">
+        <span style="font-size:11px;color:var(--muted);min-width:96px">S 천장 <b id="smSg">0</b>/${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount:"—"}</span>
+        <span class="sm-gauge" style="max-width:240px"><i id="smSb" style="width:0"></i></span>
+        <span style="font-size:11px;color:var(--muted);min-width:96px">A 천장 <b id="smAg">0</b>/${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount:"—"}</span>
+        <span class="sm-gauge" style="max-width:180px"><i id="smAb" style="width:0;background:var(--muted)"></i></span>
+      </div>
+      <div class="smx-legend"><span><i style="background:var(--gS)"></i>S</span><span><i style="background:var(--gA)"></i>A</span>
+        <span><i style="background:var(--gB)"></i>B</span><span><i style="background:var(--gC)"></i>C</span>
+        <span><i style="background:var(--gD)"></i>D</span>
+        <span style="margin-left:4px">★ 픽업 · ⚡ 천장으로 나옴 · 한 줄 = 10연</span></div>
+      <div id="smRows"></div>
+      <div class="smx-sum">
+        <div><div class="smx-big">총 <b id="smPc">0</b>회 영입</div>
+          <div class="smx-sub">소비 <b id="smCost">0</b> · S <b id="smSn">0</b>개 · A <b id="smAn">0</b>개</div></div>
+        <div class="smx-vd"></div>
+        <div><div style="font-size:10.5px;color:var(--muted)">목표 브레이커</div>
+          <div style="font-size:11.5px" id="smTgtSt">선택 안 함</div></div>
+      </div></div></div>`;
 }
 /* 탭 — [stated] 2026-12-02 "영입이 탭으로 노출되고, 탭을 선택하면 하위의 확률 검증이 노출되는 형태로".
    첫 탭은 「전체 비교」(옛 요약표), 그 다음이 켜져 있는 배너들. 영웅 → 의상·쿠지 순. */
@@ -8046,28 +8132,107 @@ function smRender(){
     if(smIsHero(b)){ smSel=+smTab; el.innerHTML=smDetail(smSel,N) + SM_ASSUME; }
     else { smSel=null; el.innerHTML=smCostumeDetail(smTab); }
   }
-  smResetPlay();
+  smTgt=0; smResetPlay();
+}
+/* ─── 목표 브레이커 칩 — 픽업이 있으면 픽업, 없으면 S 브레이커 전원 (풀당 6명 이하) ─── */
+function smTgtHeroes(S){
+  const out=[], seen={};
+  ["Grade_S","Grade_A"].forEach(g=>(S.byg[g]||[]).forEach(x=>{
+    const nm=smNm(x.ItemID); if(!/^브레이커/.test(nm)) return;
+    if(!(g==="Grade_S" || x.IsPickUP)) return;           /* A 는 픽업만 */
+    if(seen[x.ItemID]) return; seen[x.ItemID]=1;
+    out.push({id:x.ItemID, g:g, pu:!!x.IsPickUP, nm:smShort(nm)});
+  }));
+  return out;
+}
+function smTgtChips(S){
+  const hs=smTgtHeroes(S);
+  if(!hs.length) return '<span style="font-size:11px;color:var(--muted)">이 영입에는 목표로 고를 브레이커가 없습니다</span>';
+  return hs.map(h=>`<button class="smx-chip${String(h.id)===String(smTgt)?' on':''}" data-smtgt="${h.id}">`
+    +`<span class="smx-dot" style="background:var(--g${smGx(h.g)})"></span>`
+    +`${escapeHtml(h.nm)}${h.pu?'★':''}</button>`).join("");
+}
+/* 긴 아이템 이름을 줄인다 — 「중급 원소 능력 진단 결과 : 불」 은 한 줄에 열 칸이 안 들어간다 */
+function smShort(n){
+  n=String(n||"-");
+  const m=/원소 능력 진단 결과\s*:\s*(.+)$/.exec(n);
+  if(m) return "진단·"+m[1];
+  return n.replace("브레이커 - ","");
 }
 function smResetPlay(){
-  if(!smSel) return; const S=smSetup(smSel); if(!S) return;
-  smPlay={n:0,cost:0,since:{}}; SM_ORD.forEach(g=>smPlay.since[g]=0);
-  const lg=document.getElementById("smLog"); if(lg) lg.innerHTML=""; smSyncPlay();
+  smStopRun();
+  if(!smSel){ smPlay=null; return; }
+  const S=smSetup(smSel); if(!S) return;
+  smPlay={n:0,cost:0,sN:0,aN:0,hit:0,log:[],since:{}}; SM_ORD.forEach(g=>smPlay.since[g]=0);
+  smDrawRows(); smSyncPlay();
+}
+/* 결과 스트림 — 10연 한 줄. 확정 교환(GuaranteeReqCount)이 있으면 그 경계에 카드를 끼운다 */
+function smDrawRows(){
+  const el=document.getElementById("smRows"); if(!el) return;
+  if(!smPlay || !smPlay.log.length){
+    el.innerHTML='<div class="smx-empty">아직 안 돌렸습니다 — 위 버튼으로 돌려 보세요.</div>'; return; }
+  const S=smSetup(smSel), G=(S.b.GuaranteeReqCount>0)?S.b.GuaranteeReqCount:0;
+  const L=smPlay.log; let h="";
+  for(let i=0;i<L.length;i+=10){
+    const a=i+1, seg=L.slice(i,i+10), b2=i+seg.length;
+    if(G && a>1 && (a-1)%G===0)
+      h+=`<div class="smx-mile"><b>⬦ ${(a-1).toLocaleString()}회 확정 교환</b> — 원하는 S 브레이커 1명 선택 · 카운터 0 으로 초기화 (GuaranteeReqCount ${G})</div>`;
+    const cells=seg.map(r=>`<span class="smx-c g${r.gx}">${(r.gx==="A"||r.gx==="S")?r.gx:""}</span>`).join("");
+    const hits=seg.filter(r=>r.hero||r.gx==="S").map(r=>
+      `<span class="smx-hit g${r.gx}">${r.gx} ${escapeHtml(smShort(smNm(r.id)))}${r.pu?"★":""}`
+      +`${r.byPity?' <span class="pt">⚡천장</span>':''}</span>`).join("");
+    h+=`<div class="smx-ln${(((i/10)+1)%5===0)?' g5':''}"><span class="smx-no">${a}~${b2}</span>`
+      +`<span class="smx-cells">${cells}</span><span class="smx-hits">${hits}</span></div>`;
+  }
+  el.innerHTML=h;
 }
 function smSyncPlay(){
-  if(!smPlay||!smSel) return; const S=smSetup(smSel);
+  if(!smSel) return; const S=smSetup(smSel); if(!S) return;
   const PS=S.P["Grade_S"], PA=S.P["Grade_A"];
   const sm=(PS&&PS.MaxGradePullCount>0)?PS.MaxGradePullCount:0, am=(PA&&PA.MaxGradePullCount>0)?PA.MaxGradePullCount:0;
+  const p=smPlay||{n:0,cost:0,sN:0,aN:0,hit:0,since:{}};
   const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
-  set("smPc",smPlay.n.toLocaleString()); set("smCost",smPlay.cost.toLocaleString()+" "+smNm(S.b.NeedCurrencyID));
-  set("smSg",smPlay.since["Grade_S"]); set("smAg",smPlay.since["Grade_A"]);
+  set("smPc",(p.n||0).toLocaleString());
+  set("smCost",(p.cost||0).toLocaleString()+" "+smNm(S.b.NeedCurrencyID));
+  set("smSn",(p.sN||0).toLocaleString()); set("smAn",(p.aN||0).toLocaleString());
+  set("smSg",p.since["Grade_S"]||0); set("smAg",p.since["Grade_A"]||0);
   const sb=document.getElementById("smSb"), ab=document.getElementById("smAb");
-  if(sb) sb.style.width=sm?(smPlay.since["Grade_S"]/sm*100)+"%":"0";
-  if(ab) ab.style.width=am?(smPlay.since["Grade_A"]/am*100)+"%":"0";
+  if(sb) sb.style.width=sm?((p.since["Grade_S"]||0)/sm*100)+"%":"0";
+  if(ab) ab.style.width=am?((p.since["Grade_A"]||0)/am*100)+"%":"0";
+  /* 이번 시뮬 S — 실제 확률 칸과 **따로** 둔다(표본이라 흔들린다) */
+  set("smNowS", p.n?((p.sN/p.n*100).toFixed(2)+"%"):"—");
+  set("smNowN", p.n?`${p.n.toLocaleString()}회 중 ${p.sN}개 — 표본이라 흔들립니다`
+                   :"아직 안 돌렸습니다 — 표본이라 흔들립니다");
+  const st=document.getElementById("smTgtSt");
+  if(st){
+    if(!smTgt) st.innerHTML='<span style="color:var(--muted)">선택 안 함</span>';
+    else st.innerHTML=`<b>${escapeHtml(smShort(smNm(smTgt)))}</b> `
+      +(p.hit?`<span class="smx-st">· ${p.hit.toLocaleString()}회에서 획득</span>`
+             :(smRunT?'<span class="smx-st">· 뽑는 중…</span>':'<span style="color:var(--muted)">· 아직</span>'));
+  }
 }
-function smPull(k){
+/* 「목표가 나올 때까지」 — 10연씩 끊어서 돌린다. 화면이 멈추지 않게, 그리고 중지가 먹게.
+   상한 SM_RUN_MAX 를 둔다 — 확률이 낮은 목표에서 영원히 도는 것을 막는다. */
+const SM_RUN_MAX=3000;
+let smRunT=0;
+function smStopRun(){ if(smRunT){ clearInterval(smRunT); smRunT=0; } }
+function smRunUntil(){
+  if(!smSel || !smTgt) return;
+  if(smRunT){ smStopRun(); smSyncPlay(); return; }
+  if(smPlay && smPlay.hit) smResetPlay();
+  smRunT=setInterval(()=>{
+    smPull(10,true);
+    if(!smPlay || smPlay.hit || smPlay.n>=SM_RUN_MAX){ smStopRun(); }
+    smDrawRows(); smSyncPlay();
+    const el=document.getElementById("smRows");
+    if(el && el.lastElementChild) el.lastElementChild.scrollIntoView({block:"nearest"});
+  }, 55);
+  smSyncPlay();
+}
+function smPull(k,quiet){
   if(!smSel) return; const S=smSetup(smSel); if(!smPlay) smResetPlay();
+  if(!smPlay) return;
   const per=(S.b.NeedTenCurrencyCount>0?S.b.NeedTenCurrencyCount/10:0)||(S.b.NeedSingleCurrencyCount>0?S.b.NeedSingleCurrencyCount:0);
-  let html="";
   for(let c=0;c<k;c++){
     let g=null, byPity=false;
     for(const gg of ["Grade_S","Grade_A"]){ const mx=S.P[gg]&&S.P[gg].MaxGradePullCount;
@@ -8079,14 +8244,13 @@ function smPull(k){
     const rows=S.byg[g]||[]; let id=null;
     if(rows.length){ const tot=rows.reduce((a,x)=>a+x.EachRate,0); let r=Math.random()*tot, acc=0;
       for(const x of rows){ acc+=x.EachRate; if(r<acc){ id=x.ItemID; break; } } }
-    const pu=id && rows.some(x=>x.ItemID===id&&x.IsPickUP);
-    if(g==="Grade_S"||g==="Grade_A"||byPity)
-      html=`<div class="r"><span class="no">#${smPlay.n}</span><span class="sm-g sm-g${smGx(g)}">${smGx(g)}</span>`
-        +`<span>${escapeHtml(id?smNm(id):"-")}</span>${pu?'<span class="sm-pu">PICKUP</span>':''}`
-        +`${byPity?'<span class="pt">천장</span>':''}</div>`+html;
+    const pu=!!(id && rows.some(x=>x.ItemID===id&&x.IsPickUP));
+    if(g==="Grade_S") smPlay.sN++; else if(g==="Grade_A") smPlay.aN++;
+    if(id && smTgt && String(id)===String(smTgt) && !smPlay.hit) smPlay.hit=smPlay.n;
+    smPlay.log.push({n:smPlay.n, gx:smGx(g), id:id, pu:pu, byPity:byPity,
+                     hero:/^브레이커/.test(id?smNm(id):"")});
   }
-  const lg=document.getElementById("smLog"); if(lg) lg.innerHTML=html+lg.innerHTML;
-  smSyncPlay();
+  if(!quiet){ smDrawRows(); smSyncPlay(); }
 }
 function openSm(){ smModal.classList.add("show"); if(!smD && !smLoading) smLoad(); else smRender(); }
 (function smWire(){
@@ -8100,7 +8264,17 @@ function openSm(){ smModal.classList.add("show"); if(!smD && !smLoading) smLoad(
     const p=e.target.closest("[data-smpick]");
     if(p){ smTab=+p.dataset.smpick; smRender(); return; }
     const u=e.target.closest("[data-smpull]");
-    if(u){ const k=+u.dataset.smpull; if(k===0) smResetPlay(); else smPull(k); return; }
+    if(u){ smStopRun(); smPull(+u.dataset.smpull); return; }
+    const g=e.target.closest("[data-smtgt]");
+    if(g){ smTgt=+g.dataset.smtgt;
+      const S=smSetup(smSel); const pk=e.target.closest(".smx-pick");
+      if(pk && S) pk.innerHTML='<span class="smx-lb">목표 브레이커</span>'+smTgtChips(S);
+      smSyncPlay(); return; }
+    const ac=e.target.closest("[data-smact]");
+    if(ac){ const a=ac.dataset.smact;
+      if(a==="until") smRunUntil(); else if(a==="stop"){ smStopRun(); smSyncPlay(); }
+      else if(a==="reset") smResetPlay();
+      return; }
   });
 })();
 
