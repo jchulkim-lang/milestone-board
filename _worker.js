@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120203;
+const APP_BUILD = 2026120204;
 function clientVersion(request){ const v = parseInt(request.headers.get("X-App-Version") || "0", 10); return isNaN(v) ? 0 : v; }
 
 function b64urlFromBytes(buf){ let s = btoa(String.fromCharCode(...new Uint8Array(buf))); return s.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
@@ -216,45 +216,44 @@ function textBlock(segs){
   return { type:"text", text: segs.map(s=>s.text).join(""),
     inlines: segs.map(s=> s.url ? { type:"link", text:s.text, url:s.url } : { type:"styled", text:s.text }) };
 }
-// 저장 시 상태가 '진행 중'·'검토·이슈'·'완료'로 바뀐 Task를 모아 알림
-async function notifyStatusChanges(env, oldStr, newStr, who, origin){
+/* ===== 새 일감 알림 =====
+   **신규 티켓이 생길 때만** 카카오워크가 나간다 (2026-12-02 사용자 지시, build 2026120204).
+   그 전에는 상태가 '진행 중·검토·이슈·완료'로 바뀔 때마다 나갔다(notifyStatusChanges) —
+   사용자: "카카오워크로 날라가는 것은 신규 티켓 생성시에만 날라가게 해주는 것으로 변경해줘."
+   · 보드에서 ＋Task 로 만든 것   → 저장(/api/state) 경로의 notifyNewTasks
+   · 트렐로에 새 카드가 올라온 것 → 웹훅 createCard 경로에서 sendNewTaskMail 직접 호출
+   ⚠ 되살릴 일이 생기면 git 이력의 notifyStatusChanges 를 꺼내 쓸 것. */
+const NEW_TASK_MAX_NOTIFY = 20;   // 이보다 많이 한 번에 늘면 복원·일괄가져오기로 보고 알리지 않는다
+async function notifyNewTasks(env, oldStr, newStr, who, origin){
   if(!env.KAKAO_BOT_KEY && !env.KAKAO_WEBHOOK_URL) return;
   let o, n; try{ o=JSON.parse(oldStr||"{}"); n=JSON.parse(newStr||"{}"); }catch(_){ return; }
-  const oldStatus={}, oldDone={}, oldExists={};
-  (o.tasks||[]).forEach(t=>{ oldStatus[t.id]=t.status; oldDone[t.id]=!!t.done; oldExists[t.id]=true; });
-  const msName={}; (n.milestones||[]).forEach(m=>{ msName[m.id]=m.name; });
-  const WATCH=["진행 중","검토·이슈","완료"];   // 개발: 이 상태로 바뀔 때 알림
-  const DOT={"진행 중":"🔵","검토·이슈":"🟠","완료":"🟢"}; // 앱 상태 색과 매칭
-  const blocks=[{ type:"text", text:`📌 상태 변경 (${who})` }];
-  const preview=[`📌 상태 변경 (${who})`];
-  (n.tasks||[]).forEach(t=>{
-    // 개발: WATCH 상태로 바뀔 때. 아트: 완료(done) 체크 시.
-    let label=null, dot="•";
-    if(t.track==="아트"||t.track==="전투"){
-      if(oldExists[t.id] && !oldDone[t.id] && t.done){ label=`${t.status} · 완료`; dot="🟢"; }
-    } else {
-      const prev=oldStatus[t.id];
-      if(prev!==undefined && prev!==t.status && WATCH.includes(t.status)){ label=`${prev} → ${t.status}`; dot=DOT[t.status]||"•"; }
-    }
-    if(label){
-      const ms=msName[t.milestoneId]||"-";
-      const plan=(t.links && t.links.plan)||"", trello=(t.links && t.links.trello)||"";
-      const segs=[{ text:`${dot} [${ms}] ${t.name} : ${label}\n📄 기획서 ` }];
-      segs.push(plan ? { text:"[LINK]", url:plan } : { text:"링크 없음" });
-      segs.push({ text:`\n📋 Trello ` });
-      segs.push(trello ? { text:"[LINK]", url:trello } : { text:"링크 없음" });
-      if(origin){ segs.push({ text:`\n🔗 ` }); segs.push({ text:"[바로가기]", url:`${origin}/?task=${encodeURIComponent(t.id)}` }); }
-      blocks.push(textBlock(segs));
-      blocks.push({ type:"divider" });
-      preview.push(segs.map(s=>s.text).join(""));
-    }
-  });
-  if(blocks.length>1){
-    if(blocks[blocks.length-1].type==="divider") blocks.pop(); // 마지막 구분선 제거
-    await dmKakao(env, n, preview.join("\n"), blocks);
-  }
+  const had = new Set((o.tasks||[]).map(t=> t && t.id).filter(Boolean));
+  const fresh = (n.tasks||[]).filter(t=> t && t.id && !had.has(t.id));
+  if(!fresh.length || fresh.length > NEW_TASK_MAX_NOTIFY) return;
+  await sendNewTaskMail(env, fresh, (n.notifyEmails||[]), who, origin, n);
 }
-
+/* 실제 발송 — 저장 경로와 트렐로 웹훅이 같이 쓴다. st 는 마일스톤 이름을 붙이려고 받는다. */
+async function sendNewTaskMail(env, tasks, emails, who, origin, st){
+  if(!tasks || !tasks.length) return;
+  const msName={}; (((st||{}).milestones)||[]).forEach(m=>{ if(m) msName[m.id]=m.name; });
+  const head=`🆕 새 일감 ${tasks.length}건 (${who||""})`;
+  const blocks=[{ type:"text", text:head }];
+  const preview=[head];
+  tasks.slice(0,10).forEach(t=>{
+    /* 마일스톤 이름이 이미 「[M11]」 처럼 대괄호를 달고 있다 → 덧씌우면 [[M11]] 이 된다 */
+    const ms0=msName[t.milestoneId]||"-";
+    const ms=/^\[.*\]$/.test(ms0) ? ms0 : "["+ms0+"]";
+    const trello=(t.links && t.links.trello)||"";
+    const segs=[{ text:`🟣 ${ms} ${t.name||"(제목 없음)"}\n📋 Trello ` }];
+    segs.push(trello ? { text:"[LINK]", url:trello } : { text:"링크 없음" });
+    if(origin){ segs.push({ text:`\n🔗 ` }); segs.push({ text:"[바로가기]", url:`${origin}/?task=${encodeURIComponent(t.id)}` }); }
+    blocks.push(textBlock(segs)); blocks.push({ type:"divider" });
+    preview.push(segs.map(x=>x.text).join(""));
+  });
+  if(blocks[blocks.length-1].type==="divider") blocks.pop();
+  if(tasks.length>10){ const more=`… 외 ${tasks.length-10}건`; blocks.push({ type:"text", text:more }); preview.push(more); }
+  await dmKakaoList(env, emails, preview.join("\n"), blocks);
+}
 /* 「기획 문의」가 새로 올라오면 **부관리자 이상**에게 알린다 (2026-11-05 사용자 지시).
    상태 변경·완료일 기입은 알리지 않는다 — 그건 올린 사람이 보드에서 보면 된다. */
 async function notifyNewAsks(env, oldStr, newStr, who, origin){
@@ -567,7 +566,7 @@ async function trelloSigOk(request, env, bodyText, callbackUrl){
 const trelloCallbackUrl = (env, url) => String(env.TRELLO_CALLBACK || (url.origin + "/api/trello/webhook"));
 
 /* 웹훅 액션 1건 반영 */
-async function applyTrelloAction(env, act){
+async function applyTrelloAction(env, act, origin){
   const type = act && act.type, d = (act && act.data) || {};
   const card = d.card || {}; if(!card.id) return false;
   const listName = (d.list && d.list.name) || (d.listAfter && d.listAfter.name) || "";
@@ -578,10 +577,18 @@ async function applyTrelloAction(env, act){
       const i = findIdx(st); if(i < 0) return false; st.tasks.splice(i,1); return true; })).changed;
   }
   if(type === "createCard" || type === "copyCard" || type === "moveCardToBoard"){
-    return (await mutateState(env, "trello", st => {
+    /* 새 카드로 **Task 가 생긴 경우에만** 카카오워크 알림 (2026-12-02, build 2026120204).
+       "linked"(기존 Task 에 카드만 붙은 것)는 신규 티켓이 아니므로 알리지 않는다. */
+    let made = null, mails = [], snap = null;
+    const res = await mutateState(env, "trello", st => {
       if(!msIdForList(st, listName)) return false;            // 대상 리스트가 아니면 무시
       const r = attachOrCreate(st, card, listName);            // 같은 이름 Task 가 있으면 중복 생성 대신 연결
-      return r === "linked" || r === "added"; })).changed;
+      if(r === "added"){ made = st.tasks[0]; mails = (st.notifyEmails||[]).slice(); snap = st; }
+      return r === "linked" || r === "added"; });
+    if(res && res.changed && made){
+      try{ await sendNewTaskMail(env, [made], mails, "트렐로", origin||"", snap); }catch(_){}
+    }
+    return res && res.changed;
   }
   if(type === "updateCard"){
     const old = d.old || {};
@@ -710,8 +717,8 @@ async function handleApi(request, env, url, ctx){
       return json({ error:"bad signature" }, 401);
     }
     let body; try{ body = JSON.parse(bodyText); }catch(_){ return json({ ok:true }); }
-    if(ctx && ctx.waitUntil) ctx.waitUntil(applyTrelloAction(env, body && body.action).catch(()=>{}));
-    else { try{ await applyTrelloAction(env, body && body.action); }catch(_){} }
+    if(ctx && ctx.waitUntil) ctx.waitUntil(applyTrelloAction(env, body && body.action, url.origin).catch(()=>{}));
+    else { try{ await applyTrelloAction(env, body && body.action, url.origin); }catch(_){} }
     return json({ ok:true });
   }
 
@@ -1039,7 +1046,7 @@ async function handleApi(request, env, url, ctx){
       await env.DB.prepare("UPDATE app_state SET data=?, version=version+1, updated_at=datetime('now'), updated_by=? WHERE id='main'").bind(payload, user.email).run();
     }
     if(ctx && ctx.waitUntil){
-      ctx.waitUntil(notifyStatusChanges(env, cur && cur.data, payload, user.name || user.email, url.origin));
+      ctx.waitUntil(notifyNewTasks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyNewAsks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyAskStatus(env, cur && cur.data, payload, user.email, user.name || user.email, url.origin));
     }
