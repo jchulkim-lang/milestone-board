@@ -813,8 +813,11 @@
   .sm-tb th{ font-weight:700; color:var(--muted); border-bottom:2px solid var(--line); font-size:10.5px; }
   .sm-tb td.l,.sm-tb th.l{ text-align:left; }
   .sm-tb tbody tr{ border-bottom:1px solid var(--grid); }
-  .sm-tb tbody tr.pick{ cursor:pointer; }
-  .sm-tb tbody tr.pick:hover{ background:var(--rowhead-h); }
+  /* ⚠ 2026-12-03: 클래스 이름이 .pick 이면 2189행의 전역 `.pick{position:fixed;inset:0}`(피커 모달)에
+     덮여서 **행이 화면 밖으로 튕겨 나간다**. 「전체 비교」표에서 영웅 영입 4줄이 통째로 안 보이던 원인.
+     시뮬레이터 전용 클래스는 전부 smx- 접두를 쓴다. [[css_class_collisions]] */
+  .sm-tb tbody tr.smx-row{ cursor:pointer; }
+  .sm-tb tbody tr.smx-row:hover{ background:var(--rowhead-h); }
   .sm-tb tbody tr.on{ background:var(--rowhead-h); box-shadow:inset 3px 0 0 0 var(--accent); }
   .sm-v{ font-size:11px; font-weight:800; border-radius:6px; padding:2px 8px; white-space:nowrap; }
   .sm-v.ok{ background:rgba(16,185,129,.14); color:#10b981; }
@@ -870,6 +873,8 @@
      font-size:11.5px; color:var(--muted); line-height:1.65; }
   .sm-assume b{ color:var(--text); }
   .sm-assume ol{ margin:5px 0 0; padding-left:18px; }
+  .sm-assume .d{ margin-top:8px; padding-top:7px; border-top:1px solid var(--line); }
+  .sm-assume.ok{ border-color:rgba(16,185,129,.42); }
 
   /* ③ 영입 시뮬레이션 — 결과 스트림 (2026-12-02, build 2026120216)
      [stated] mollulog 모집 시뮬레이터 참고 · "초상은 없어도 됩니다 / 박스 형태로 그리지 마십시요 / 간략하게"
@@ -7891,12 +7896,100 @@ function ncxDownload(){
 let smD=null, smP=null, smErr="", smLoading=false, smSel=null, smPlay=null, smTab="all", smTgt=0;
 const SM_ORD=["Grade_S","Grade_A","Grade_B","Grade_C","Grade_D"];
 /* 표기 확률표 ↔ 배너 대응. ⚠ PickUpData 는 3개뿐이라 **두 번째 픽업 배너(500102)는 대조표가 없다**
-   — Pool 5002 의 픽업 영웅이 5001 과 달라서 Special 을 갖다 대면 2%p 넘게 어긋난다(확인함). */
+   — 500101·500102 는 GachaProbabilityGroupID 가 같은 12001 이지만 **풀(5001 vs 5002)의 픽업 영웅이 다르다**.
+     그래서 Special 을 갖다 대면 2%p 넘게 어긋난다. 확률표가 빠진 게 아니라 **공유**라서 생기는 일이다. */
 const SM_TRUTH={100101:"normal",500101:"special",600101:"event"};
 const smNm=i=>(smD&&smD.items[i]&&smD.items[i].n)||String(i);
 const smGr=i=>(smD&&smD.items[i]&&smD.items[i].g)||"?";
 const smPct=(x,d)=>(x*100).toFixed(d===undefined?3:d)+"%";
 const smGx=g=>String(g||"").replace("Grade_","");
+
+/* ══ 서버 확률 엔진 ═══════════════════════════════════════════════════════════
+   출처: vic_server_br (SVN) — contents_helper_gacha.cpp / table_gacha_probability.cpp
+   2026-12-03 소스 정독 + 개발 서버 POST /gacha/simulate/hero 실측으로 교차검증.
+   ⚠ 여기를 고치기 전에 **마일스톤 관리 웹 구축\영입_실제로직_명세.md** 를 읽을 것.
+     추정으로 손대면 ①의 「실제 확률」, ②의 체감, ③의 스트림이 전부 어긋난다. [[gacha-tables]] */
+const SM_MAXP=1000;                     /* server_const::prob::DEFAULT_INDIVIDUAL_PROBABILITY */
+
+/* 실패횟수 → 확률(또는 픽업 비율) 표를 서버와 같은 공식으로 전개한다.
+   table_gacha_probability.cpp : calculate_grade_probability / calculate_pickup_rate
+   · 기본값이 1000 이 아니고 천장도 확률업도 없으면 **f=0 한 칸만** 생긴다(B·C·D).
+   · 이 구조라서 PityStart < MaxPull 로 주면 소프트 천장(확률 점증)이 데이터만으로 켜진다. */
+function smExpand(base,maxPull,pityStart,pityRate){
+  const t={}; let f=0, pull=1, last=0, loop=0;
+  for(;;){
+    const limArr  = maxPull>0   && maxPull<=pull;
+    const pityArr = pityStart>0 && pityStart<=f+1;
+    if(f>0 && base<SM_MAXP && maxPull<=0 && pityRate<=0) break;
+    let now = pityArr ? base+(f-pityStart+2)*pityRate : base;
+    now = Math.min(now, SM_MAXP);
+    if(limArr) now = SM_MAXP;
+    t[f]=now; f++; pull++; last=now;
+    if(limArr) break;
+    if(++loop>=100000) break;           /* 서버는 1,000만 — 화면용이라 10만에서 끊는다 */
+    if(last>=SM_MAXP) break;
+  }
+  return t;
+}
+const smTblMax=t=>{ let m=0; for(const k in t){ const v=+k; if(v>m) m=v; } return m; };
+
+/* 등급 추첨표 — **내림차순 누적 + MAX_PROB 보정**.
+   ★ A 천장 라운드에서 S 0.6% 가 살아남고 A 가 99.4% 가 되는 지점이 여기다.
+   hero_gacha_random_grade */
+function smGradeProbs(S,fail){
+  const out={}; let sum=0;
+  for(const g of SM_ORD){                         /* SM_ORD = S→D 내림차순 */
+    const t=S.GT[g]; if(!t) continue;
+    const fc=(fail&&fail[g])||0, mx=smTblMax(t);
+    let p, pity;
+    if(t[fc]!==undefined){ p=t[fc]; pity=(mx>0 && fc===mx); }
+    else                 { p=t[mx]; pity=(mx>0); }
+    if(SM_MAXP < sum+p) p = SM_MAXP-sum;          /* 상위 합이 1000 을 넘으면 깎는다 */
+    sum+=p; out[g]={p:p, pity:pity};
+  }
+  return {gp:out, sum:sum};
+}
+/* 픽업 비율 — 등급 추첨과 **별개의 주사위**(1~1000). hero_gacha_random_pickup */
+function smPickRate(S,g,fail){
+  const t=S.PT[g]; if(!t) return {rate:0, pity:false};
+  const fc=(fail&&fail[g])||0, mx=smTblMax(t);
+  if(t[fc]!==undefined) return {rate:t[fc], pity:(mx>0 && fc===mx)};
+  return {rate:t[mx], pity:(mx>0)};
+}
+/* 아이템 추첨 — **천장으로 나온 등급은 MaxEachRate**(0 이면 후보에서 빠진다).
+   소스 주석: "MaxEachRate는 등급천장일때만 사용!!"  hero_gacha_random_item_get */
+function smPickItem(S,g,isPU,isPity){
+  const rows=((S.bygp[g]||{})[isPU?1:0])||[];
+  const key=isPity?"MaxEachRate":"EachRate";
+  const cand=rows.filter(x=>(x[key]|0)>0);
+  if(!cand.length) return null;                   /* 서버라면 GACHA_BUY_PROCESS_FAIL */
+  let tot=0; cand.forEach(x=>tot+=x[key]);
+  let r=Math.random()*tot, acc=0;
+  for(const x of cand){ acc+=x[key]; if(r<acc) return x; }
+  return cand[cand.length-1];
+}
+/* 한 번 뽑기 — 등급 → 픽업 → 아이템. fail 을 null 로 주면 천장을 뺀 순수 확률. */
+function smDraw(S,fail){
+  const G=smGradeProbs(S,fail);
+  let r=Math.random()*G.sum, acc=0, g=null;
+  for(const gg of SM_ORD){ const e=G.gp[gg]; if(!e) continue; acc+=e.p; if(r<acc){ g=gg; break; } }
+  if(!g) g="Grade_D";
+  const pity=!!(G.gp[g] && G.gp[g].pity);
+  let pu=false;
+  if(S.hasPU) pu = (Math.random()*SM_MAXP) < smPickRate(S,g,fail).rate;
+  const row=smPickItem(S,g,pu,pity);
+  return {g:g, pu:pu, pity:pity, row:row, id:row?row.ItemID:null};
+}
+/* 실패횟수 갱신 — 등급별 **완전 독립**. 당첨 등급조차 **메인 아이템(영웅)을 먹었을 때만** 0.
+   → B·C·D 는 풀이 전부 재화라 그 회차엔 아무 카운터도 리셋되지 않는다(전체의 약 88%).
+   소스 주석: "가챠 메인타겟을 뽑은거일때만 실패횟수 초기화" (26.03.10 결재)
+   hero_gacha_fail_count_update */
+function smBumpFail(S,fail,g,id){
+  const reset = (id!=null) && (((smD.items[id]||{}).t) === S.b.GachaItemType);
+  for(const gg of SM_ORD) fail[gg] = (gg===g) ? (reset?0:(fail[gg]||0)+1) : (fail[gg]||0)+1;
+  return reset;
+}
+const smBlankFail=()=>{ const f={}; SM_ORD.forEach(g=>f[g]=0); return f; };
 
 async function smLoad(){
   if(smD || smLoading) return; smLoading=true; smErr=""; smRender();
@@ -7907,40 +8000,69 @@ async function smLoad(){
   }catch(e){ smErr=String(e&&e.message||e); }
   smLoading=false; smRender();
 }
+const smSetupCache={};                 /* 확률표 전개를 배너당 한 번만 — smPull 이 매번 호출한다 */
 function smSetup(did){
+  if(smSetupCache[did]) return smSetupCache[did];
   const b=smD.banners.find(x=>x.DataID==did); if(!b) return null;
   const P={}; smD.prob.filter(p=>p.GroupID===b.GachaProbabilityGroupID).forEach(p=>P[p.ItemGradeType]=p);
-  const byg={}; smD.heroPool.filter(h=>h.PoolGroupID===b.PoolGroupID)
-    .forEach(h=>{ (byg[smGr(h.ItemID)]=byg[smGr(h.ItemID)]||[]).push(h); });
-  return {b,P,byg};
+  /* byg = 등급별 전체(표 표시용), bygp = 등급 × 픽업여부(추첨용 — 그룹 안에서만 재정규화한다) */
+  const byg={}, bygp={};
+  smD.heroPool.filter(h=>h.PoolGroupID===b.PoolGroupID).forEach(h=>{
+    const g=smGr(h.ItemID);
+    (byg[g]=byg[g]||[]).push(h);
+    const m=(bygp[g]=bygp[g]||{0:[],1:[]}); m[h.IsPickUP?1:0].push(h);
+  });
+  const GT={}, PT={};
+  SM_ORD.forEach(g=>{ const p=P[g]; if(!p) return;
+    GT[g]=smExpand(p.GradeProbability,p.MaxGradePullCount,p.PityStartGradePullCount,p.GradePityRate);
+    if(p.PickUpProbability>0)
+      PT[g]=smExpand(p.PickUpProbability,p.MaxPickUpPullCount,p.PityStartPickUpPullCount,p.PickUpPityRate);
+  });
+  /* ⚠ GachaType 이 HeroBasic 이면 서버는 픽업 비율표를 **아예 만들지 않는다**
+     (table_gacha_probability.cpp : caching_calculcate_probability 의 switch).
+     그래서 100101 은 PickUpProbability=1 이 적혀 있어도 무시된다. */
+  const hasPU = (b.GachaType!=="HeroBasic") && Object.keys(PT).length>0;
+  const S={b, P, byg, bygp, GT, PT:(hasPU?PT:{}), hasPU,
+           limit:(b.GachaLimitCount>0?b.GachaLimitCount:0)};
+  smSetupCache[did]=S; return S;
 }
-/* 수식으로 영웅별 최종 확률 (몬테카를로 없이) */
+/* 수식으로 아이템별 최종 확률 (몬테카를로 없이, 천장 제외)
+     = 등급 확률 × (픽업 or 논픽업 비율) × 그 **그룹 안** EachRate 지분
+   ⚠ 공시표(PickUpData)도 이 2단계로 계산된 값이다. 1단계 풀 가중으로 근사하면
+     500101 의 픽업 A 가 0.0045%p 어긋난다(픽업 합 4940 ≈ 논픽업 합 4956 이라 우연히 가까웠을 뿐). */
 function smExact(S){
   const out={};
-  SM_ORD.forEach(g=>{ const p=S.P[g], rows=S.byg[g]||[]; if(!p||!rows.length) return;
-    const tot=rows.reduce((a,x)=>a+x.EachRate,0); if(!tot) return;
-    rows.forEach(x=>{ out[x.ItemID]=(out[x.ItemID]||0)+(p.GradeProbability/1000)*x.EachRate/tot; }); });
+  SM_ORD.forEach(g=>{
+    const p=S.P[g]; if(!p) return;
+    const gp=(p.GradeProbability||0)/SM_MAXP; if(!gp) return;
+    const rate=S.hasPU?smPickRate(S,g,null).rate:0;
+    [[1,rate],[0,SM_MAXP-rate]].forEach(function(pair){
+      const pu=pair[0], share=pair[1]; if(share<=0) return;
+      const rows=((S.bygp[g]||{})[pu])||[];
+      let tot=0; rows.forEach(x=>tot+=(x.EachRate|0));
+      if(!tot) return;
+      rows.forEach(x=>{ if((x.EachRate|0)<=0) return;
+        out[x.ItemID]=(out[x.ItemID]||0)+gp*(share/SM_MAXP)*(x.EachRate/tot); });
+    });
+  });
   return out;
 }
-/* 몬테카를로. usePity=false 면 천장을 빼고 돌린다(①의 순수 검증용) */
+/* 몬테카를로. usePity=false 면 실패횟수를 쌓지 않는다(①의 표기 확률 검증용) */
 function smMc(S,N,usePity){
-  const since={}, pity={}, cnt={}, heroes={}, gaps=[]; let last=0;
-  SM_ORD.forEach(g=>{ since[g]=0; pity[g]=0; cnt[g]=0; });
+  const pity={}, cnt={}, heroes={}, pu={}, gaps=[]; let last=0, err=0;
+  SM_ORD.forEach(g=>{ pity[g]=0; cnt[g]=0; pu[g]=0; });
+  let fail=smBlankFail();
   for(let n=1;n<=N;n++){
-    let g=null;
-    if(usePity) for(const gg of ["Grade_S","Grade_A"]){ const mx=S.P[gg]&&S.P[gg].MaxGradePullCount;
-      if(mx>0 && since[gg]+1>=mx){ g=gg; pity[gg]++; break; } }
-    if(!g){ let r=Math.random()*1000, acc=0;
-      for(const gg of SM_ORD){ acc+=(S.P[gg]?S.P[gg].GradeProbability:0); if(r<acc){ g=gg; break; } }
-      if(!g) g="Grade_D"; }
-    cnt[g]++;
-    const gi=SM_ORD.indexOf(g); SM_ORD.forEach((gg,i)=>{ since[gg]=(i>=gi)?0:since[gg]+1; });
-    const rows=S.byg[g]||[];
-    if(rows.length){ const tot=rows.reduce((a,x)=>a+x.EachRate,0); let r=Math.random()*tot, acc=0;
-      for(const x of rows){ acc+=x.EachRate; if(r<acc){ heroes[x.ItemID]=(heroes[x.ItemID]||0)+1; break; } } }
-    if(g==="Grade_S"){ gaps.push(n-last); last=n; }
+    /* GachaLimitCount 가 있는 배너는 그 횟수가 계정당 전부다 → 주기마다 카운터가 0 에서 다시 시작한다.
+       (600101 은 10연 1번. 이걸 안 하면 A 실제확률이 18% → 24% 로 과대평가된다 — 개발 서버 실측으로 확인) */
+    if(usePity && S.limit && (n-1)%S.limit===0) fail=smBlankFail();
+    const d=smDraw(S, usePity?fail:null);
+    cnt[d.g]++; if(d.pity) pity[d.g]++; if(d.pu) pu[d.g]++;
+    if(d.id!=null) heroes[d.id]=(heroes[d.id]||0)+1; else err++;
+    if(usePity) smBumpFail(S,fail,d.g,d.id);
+    if(d.g==="Grade_S"){ gaps.push(n-last); last=n; }
   }
-  return {cnt,heroes,pity,gaps};
+  return {cnt,heroes,pity,pu,gaps,err};
 }
 const smIsHero = b => b && b.GachaItemType==="Hero" && b.GachaProbabilityGroupID>0;
 /* [stated] 2026-12-02: "gacha 테이블에서 gacha sheet의 enable에 true인 소환이 노출되어야 합니다."
@@ -8000,7 +8122,7 @@ function smSummary(N0){
     if(b.PityShare) tags.push("천장 공유");
     if(b.GuaranteeReqCount>0) tags.push(`${b.GuaranteeReqCount}회 확정`);
     if(b.StockTicketGroupID>0) tags.push("티켓 누진");
-    html+=`<tr class="${hero?'pick':''} ${sel?'on':''}" ${hero?`data-smpick="${b.DataID}"`:''}>
+    html+=`<tr class="${hero?'smx-row':''} ${sel?'on':''}" ${hero?`data-smpick="${b.DataID}"`:''}>
       <td class="l"><b>${escapeHtml(b.title||String(b.DataID))}</b> <span class="dim" style="color:var(--muted)">${b.DataID}</span></td>
       <td class="l">${smKind(b)}</td>
       <td>${base}</td><td>${real}</td><td>${mul}</td><td>${sp}</td><td>${ap}</td>
@@ -8057,8 +8179,12 @@ function smDetail(did,N){
     ["S 평균 간격", avg.toFixed(1)+"회", `천장 ${PS&&PS.MaxGradePullCount>0?PS.MaxGradePullCount+"회":"없음"}`],
     ["실제 A 확률", smPct(aN/N,3), `표기 ${smPct(PA?PA.GradeProbability/1000:0,1)} · A천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}`],
     per?["S 1명당 평균 비용", sN?Math.round(N/sN*per).toLocaleString():"—", escapeHtml(smNm(b.NeedCurrencyID))]:null,
-    puS.length?["픽업 S 지분", shr(puS,sN).toFixed(1)+"%", puS.map(x=>escapeHtml(smNm(x.ItemID))).join(", ")]:null,
-    puA.length?["픽업 A 지분", shr(puA,aN).toFixed(1)+"%", puA.map(x=>escapeHtml(smNm(x.ItemID))).join(", ")]:null,
+    puS.length?["픽업 S 지분", shr(puS,sN).toFixed(1)+"%",
+      `표 기준 ${(smPickRate(S,"Grade_S",null).rate/10).toFixed(1)}% · ${puS.map(x=>escapeHtml(smShort(smNm(x.ItemID)))).join(", ")}`]:null,
+    puA.length?["픽업 A 지분", shr(puA,aN).toFixed(1)+"%",
+      `표 기준 ${(smPickRate(S,"Grade_A",null).rate/10).toFixed(1)}% · ${puA.map(x=>escapeHtml(smShort(smNm(x.ItemID)))).join(", ")}`]:null,
+    b.GuaranteeReqCount>0?["확정 보상", b.GuaranteeReqCount.toLocaleString()+"회",
+      "영입 풀에서 원하는 아이템 1종 직접 선택 — <b>배너당 1회</b>"]:null,
   ].filter(Boolean).map(c=>`<div class="sm-card${c[3]?' hl':''}"><div class="k">${c[0]}</div><div class="v">${c[1]}</div><div class="n">${c[2]||""}</div></div>`).join("");
   const v2 = mul>1.3 ? `<span class="sm-v warn">체감이 표기의 ${mul.toFixed(2)}배 — 의도인지 확인 필요</span>`
                      : `<span class="sm-v ok">표기와 체감이 거의 같음</span>`;
@@ -8085,9 +8211,16 @@ function smDetail(did,N){
     <span class="d">캐릭터 ${nCh}종 · 재화 ${nIt}종</span><span class="sp"></span>${v1}</div>
     <div class="sm-b">
       <div class="smx-note">왼쪽 표의 네 칸은 <b>천장을 뺀</b> 순수 확률, 「내가 돌린 결과」와 오른쪽 스트림은 <b>천장 포함</b>입니다.
+        ${b.PityShare?`<b>⚠ 이 영입은 실패 카운터를 같은 종류(<code>${escapeHtml(b.GachaType)}</code>)의 다른 영입과 공유합니다</b>(<code>PityShare</code>) — 저쪽에서 쌓은 천장이 여기로 이어집니다. 아래 체험은 이 배너만 따로 돌린 값입니다. `:""}
+        ${b.GachaLimitCount>0?`<b>${b.GachaLimitCount}회 한정</b> 배너라 카운터가 ${b.GachaLimitCount}회마다 0 에서 다시 시작합니다. `:""}
         ${CH?`현금은 <b>${CH.unit.toFixed(2)}원/${escapeHtml(CH.flowerName)}</b>(정가 — 전 패키지 공통) × <b>${escapeHtml(smNm(b.NeedCurrencyID))} 1개 = ${escapeHtml(CH.gemName)} ${CH.gemPer}</b>(상시 교환) 기준입니다. 보너스 ${escapeHtml(CH.gemName)}까지 세면 실효 ${CH.eff.toFixed(2)}원 → 영입 1회 ${smWon(CH.wonEff)}.`
              +(CH.disc.length?` 한정 할인(${CH.disc.map(x=>escapeHtml(CH.gemName)+" "+x.per+"/개, "+escapeHtml(x.limit)).join(" · ")})은 뺐습니다.`:"")
             :`이 영입은 재화를 ${escapeHtml((smD.cash&&smD.cash.gemName)||"보석")}으로 사는 상시 교환이 없어 현금 환산을 하지 않습니다.`}</div>
+      ${rp.err?`<div class="smx-warn"><span class="h">⚠ 아이템 지급 실패 ${rp.err.toLocaleString()}건 / ${N.toLocaleString()}회 (${(rp.err/N*100).toFixed(4)}%) — 서버라면 <b>가챠가 실패</b>합니다</span>
+        <div class="d">등급·픽업이 정해진 뒤 그 조합의 풀이 비어 있어 뽑을 아이템이 없는 경우입니다
+          (<code>hero_gacha_random_item_get</code> → <code>GACHA_BUY_PROCESS_FAIL</code>).
+          확률표에 <code>PickUpProbability</code> 가 있는데 풀에 <code>IsPickUP = true</code> 아이템이 없거나,
+          선택형 영입에서 고른 아이템의 등급 외 등급이 당첨된 경우에 생깁니다. <b>테이블 점검이 필요합니다.</b></div></div>`:""}
       ${dups.length?`<div class="smx-warn"><span class="h">⚠ 이름 중복 ${dups.length}건 — 원본 테이블의 텍스트가 누락된 것으로 보입니다</span><br>
         ${dups.map(n=>`<b>${escapeHtml(n)}</b> → ${byName[n].join(" · ")}`).join("<br>")}
         <div class="d">서로 다른 아이템인데 <code>Item.Name</code> 의 텍스트 ID가 같습니다.
@@ -8101,7 +8234,7 @@ function smDetail(did,N){
         <div class="smx-pc"><div class="k">표기 A 확률</div><div class="v">${smPct(PA?PA.GradeProbability/1000:0,1)}</div>
           <div class="n">유저에게 공시되는 값</div></div>
         <div class="smx-pc real"><div class="k">실제 A 확률</div><div class="v">${smPct(aN/N,1)}</div>
-          <div class="n">A 천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}</div></div>
+          <div class="n">A 천장 ${PA&&PA.MaxGradePullCount>0?PA.MaxGradePullCount+"회":"없음"}${PA&&PA.MaxGradePullCount>0?` · 천장 라운드도 S ${smPct(base,2)} 유지`:""}</div></div>
         <div class="smx-pc"><div class="k">이번 시뮬 S</div><div class="v" id="smNowS">—</div>
           <div class="n" id="smNowN">아직 안 돌렸습니다</div></div>${cashCards}
       </div>
@@ -8150,7 +8283,9 @@ function smDetail(did,N){
     <span class="d">천장이 등급 확률을 얼마나 끌어올리는지</span><span class="sp"></span>${v2}</div>
     <div class="sm-b"><div class="sm-cards">${cards}</div>
       <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--text)">S 등급 사이 간격 분포</div>${svg}
-      <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.</div></div></div>`;
+      <div class="sm-hint">마지막 칸(주황)이 <b>천장으로 받은 S</b>입니다 — 여기가 높으면 "결국 천장까지 간다"는 뜻입니다.<br>
+        천장으로 나온 등급은 아이템 가중치가 <code>MaxEachRate</code> 로 바뀌어 <b>재화가 후보에서 빠지고 캐릭터만 균등</b>하게 나옵니다.
+        그래서 <b>천장으로 터진 A 는 반드시 캐릭터</b>입니다 — 통상 A 는 약 9%가 재화입니다.</div></div></div>`;
 }
 /* 탭 — [stated] 2026-12-02 "영입이 탭으로 노출되고, 탭을 선택하면 하위의 확률 검증이 노출되는 형태로".
    첫 탭은 「전체 비교」(옛 요약표), 그 다음이 켜져 있는 배너들. 영웅 → 의상·쿠지 순. */
@@ -8177,21 +8312,36 @@ function smBoxSetup(did){
   const b=smD.banners.find(x=>x.DataID==did); if(!b) return null;
   const cp=smD.cprob.filter(p=>p.GroupID===b.GachaProbabilityGroupID).sort((x,y)=>x.Rank-y.Rank);
   if(!cp.length) return null;
-  const pool={}; smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID).forEach(p=>pool[p.Rank]=p);
+  /* ⚠ 한 랭크에 여러 종이 들어올 수 있다 → 배열로 받는다. pool 은 표시용 대표 1종.
+     (현재 데이터는 랭크당 1종이지만, 쿠지는 **재고가 2~3개**라 수량은 반드시 합산해야 한다) */
+  const items={}; smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID)
+    .forEach(p=>{ (items[p.Rank]=items[p.Rank]||[]).push(p); });
+  const pool={}; Object.keys(items).forEach(k=>pool[k]=items[k][0]);
   const tk={}; smD.ticket.filter(t=>t.GroupID===b.StockTicketGroupID).forEach(t=>tk[t.RoundCount]=t.RoundTicketCount);
-  const rounds=Object.keys(pool).reduce((a,k)=>a+(pool[k].StockCount||0),0);
+  let rounds=0; Object.keys(items).forEach(k=>items[k].forEach(p=>rounds+=(p.StockCount||0)));
   const tkTot=Object.keys(tk).reduce((a,k)=>a+((+k<=rounds)?tk[k]:0),0);
-  return { b, cp, pool, tk, rounds, tkTot, target:cp[0].Rank };
+  const one=Object.keys(items).every(k=>items[k].length===1 && (items[k][0].StockCount||0)===1);
+  return { b, cp, pool, items, tk, rounds, tkTot, one, target:cp[0].Rank };
 }
+/* 박스 1회 = ① 재고 남고 이번 회차에 등장 가능한 랭크만 모아 재정규화 → ② 랭크 추첨
+   → ③ 그 랭크 안에서 **종류 수 균등 1/n**(남은 수량과 무관 — 소스 주석 "랭킹 확률을 갯수만큼 1/n하여 선정")
+   costume_gacha_draw_simulate / costume_gacha_user_reward_rank_get / _item_get
+   ⚠ 재고가 다 빠지면 **리셋 없이 끝**이다(서버는 GACHA_STOCK_EMPTY). 라운드도 누적 유지. */
 function smBoxDraw(S){
-  const st={}; S.cp.forEach(p=>st[p.Rank]=(S.pool[p.Rank]||{}).StockCount||0);
+  const st={};                                   /* st[rank][itemId] = 남은 수량 */
+  S.cp.forEach(p=>{ st[p.Rank]={};
+    ((S.items||{})[p.Rank]||[]).forEach(x=>{ if((x.StockCount||0)>0) st[p.Rank][x.ItemID]=x.StockCount; }); });
   const out=[];
   for(let r=1;r<=S.rounds;r++){
-    const live=S.cp.filter(p=>st[p.Rank]>0); if(!live.length) break;
+    const live=S.cp.filter(p=>Object.keys(st[p.Rank]||{}).length>0 && r>=(p.AppearanceStage||1));
+    if(!live.length) break;
     const tot=live.reduce((a,p)=>a+p.RankProbability,0);
     let x=Math.random()*tot, acc=0, pick=live[live.length-1];
     for(const p of live){ acc+=p.RankProbability; if(x<acc){ pick=p; break; } }
-    st[pick.Rank]--; out.push({ r, rank:pick.Rank, tk:S.tk[r]||0 });
+    const ks=Object.keys(st[pick.Rank]);
+    const iid=ks[Math.floor(Math.random()*ks.length)];
+    st[pick.Rank][iid]--; if(st[pick.Rank][iid]<=0) delete st[pick.Rank][iid];
+    out.push({ r, rank:pick.Rank, item:+iid, tk:S.tk[r]||0 });
   }
   return out;
 }
@@ -8235,7 +8385,7 @@ function smBoxRender(){
     const x=all[i], shown=(i<open);
     if(x) acc += shown ? x.tk : 0;
     if(shown && x && x.rank===S.target) hit=x.r;
-    const it=(shown&&x)?(S.pool[x.rank]||{}):{};
+    const it=(shown&&x)?((((S.items||{})[x.rank]||[]).find(p=>p.ItemID===x.item))||S.pool[x.rank]||{}):{};
     h+=`<div class="smx-box${(shown&&x&&x.rank===S.target)?' hit':''}${shown?'':' shut'}">`
       +`<span class="no">${i+1}회차</span><span class="tk">🎟 ${S.tk[i+1]||0}</span>`
       +`<span class="rk">${(shown&&x)?("R"+x.rank):"?"}</span>`
@@ -8256,7 +8406,7 @@ function smCostumeDetail(did,N){
   const cp=smD.cprob.filter(p=>p.GroupID===b.GachaProbabilityGroupID).sort((x,y)=>x.Rank-y.Rank);
   const pool={}; smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID).forEach(p=>pool[p.Rank]=p);
   const sum=cp.reduce((a,p)=>a+p.RankProbability,0);
-  const stock=Object.values(pool).reduce((a,p)=>a+(p.StockCount||0),0);
+  const stock=smD.cpool.filter(p=>p.PoolGroupID===b.PoolGroupID).reduce((a,p)=>a+(p.StockCount||0),0);
   const tk=smD.ticket.filter(t=>t.GroupID===b.StockTicketGroupID).sort((x,y)=>x.RoundCount-y.RoundCount);
   const vd = cp.length ? (sum===1000000?`<span class="sm-v ok">확률 합 100%</span>`
                                        :`<span class="sm-v bad">합 ${(sum/10000).toFixed(2)}%</span>`)
@@ -8290,7 +8440,7 @@ function smCostumeDetail(did,N){
       <span class="d">${smKind(b)} — 재고 소진형(박스 ${BS?BS.rounds:stock}칸) · 분모 1,000,000</span>
       <span class="sp"></span>${vd}</div>
     <div class="sm-b">
-      <div class="smx-note">${BS?`재고가 등급마다 <b>1개씩 ${BS.rounds}칸</b>이라, 뽑힌 등급은 빠지고 <b>남은 칸끼리 다시 추첨</b>됩니다
+      <div class="smx-note">${BS?`${BS.one?`재고가 등급마다 <b>1개씩 ${BS.rounds}칸</b>`:`등급별 재고를 합쳐 <b>${BS.rounds}칸</b>`}이라, 뽑힌 등급은 빠지고 <b>남은 칸끼리 다시 추첨</b>됩니다
         → <b>${BS.rounds}칸을 다 열면 R${BS.target}(${escapeHtml(tgtNm)})은 반드시 나옵니다.</b>`
         :"확률표를 읽지 못했습니다."}
         ${BC?`티켓 1장 = ${escapeHtml(BC.gemName)} ${BC.gemPer} = ${smWon(BC.won)} 기준입니다 (${BC.unit.toFixed(2)}원/꽃 정가).`
@@ -8335,13 +8485,18 @@ function smCostumeDetail(did,N){
       </div>
     </div></div>`;
 }
-const SM_ASSUME=`<div class="sm-assume"><b>⚠ 이 시뮬레이터가 쓰고 있는 가정 6가지</b> — 데이터만으로는 판정이 안 돼서 정한 값입니다. 여기가 틀리면 ②③의 수치가 달라집니다.
-  <ol><li>등급 추첨 분모 <b>1000</b>, 등급 결정 후 그 등급 풀에서 <code>EachRate</code> 가중 1회 — ①에서 표기값과 일치 확인됨</li>
-  <li>천장은 <code>MaxGradePullCount</code> 도달 시 <b>그 등급 확정</b> (<code>GradeProbability + GradePityRate = 1000</code> 이라서)</li>
-  <li>S 천장과 A 천장은 <b>상위 등급 우선</b>으로 판정하고, 상위가 나오면 하위 카운터도 리셋</li>
-  <li>픽업은 <b>풀 가중만으로</b> 결정 (<code>PickUpProbability</code> · <code>PickUpPityRate</code> 미적용)</li>
-  <li><code>MaxEachRate</code> · 재료 풀(<code>GachaPool</code>) · 마일리지 환급 · 의상/쿠지 재고 소진은 아직 미구현</li>
-  <li><b>현금 환산</b>은 <b>천공의 꽃 정가</b>(보너스 보석 제외, 전 패키지 공통 단가) × <b>상시 교환</b> 비율. 첫 충전 2배·한정 할인은 뺐습니다 (<code>ShopItem</code> · <code>Reward</code> 기준). 보너스까지 센 실효 단가는 괄호로 병기</li></ol></div>`;
+const SM_ASSUME=`<div class="sm-assume ok"><b>✔ 이 시뮬레이터는 서버 원본 소스와 같은 로직으로 돕니다</b> — 2026-12-03 소스 정독 + 개발 서버 실측 교차검증.
+  <ol><li>등급 확률표를 <code>실패횟수 → 확률</code> 로 전개한 뒤 <b>상위 등급부터 누적</b>해 추첨합니다.
+    그래서 <b>A 천장 라운드에도 S 0.6% 가 그대로 살아있고 A 가 99.4%</b> 입니다 (<code>hero_gacha_random_grade</code>)</li>
+  <li>픽업은 등급과 <b>별개의 2단계 추첨</b> — <code>PickUpProbability</code> 기준입니다.
+    픽업 영입의 S 는 <b>100% 픽업 확정</b>, A 는 <b>정확히 50%</b> (<code>hero_gacha_random_pickup</code>)</li>
+  <li>천장으로 나온 등급은 아이템 가중치가 <code>MaxEachRate</code> 로 바뀝니다 → <b>재화가 빠지고 캐릭터 균등</b> (<code>hero_gacha_random_item_get</code>)</li>
+  <li>실패 카운터는 <b>등급별 완전 독립</b>이고, <b>영웅을 먹었을 때만</b> 그 등급이 0 이 됩니다.
+    B·C·D 는 풀이 전부 재화라 그 회차엔 <b>아무 카운터도 리셋되지 않습니다</b> (<code>hero_gacha_fail_count_update</code>)</li>
+  <li><code>GachaLimitCount</code> 가 있는 배너는 그 횟수가 계정당 전부라, 그 주기마다 카운터가 0 에서 다시 시작합니다</li></ol>
+  <div class="d">⚠ 남은 가정은 <b>현금 환산 기준</b> 하나입니다 — <b>천공의 꽃 정가</b>(보너스 보석 제외, 전 패키지 공통 단가) × <b>상시 교환</b> 비율.
+    첫 충전 2배·한정 할인은 뺐고, 보너스까지 센 실효 단가는 괄호로 병기합니다.<br>
+    근거: <code>마일스톤 관리 웹 구축\\영입_실제로직_명세.md</code> · 재현용 참조 구현 <code>gacha_ref.py</code></div></div>`;
 
 function smRender(){
   const el=document.getElementById("smMain"); if(!el) return;
@@ -8431,8 +8586,8 @@ function smResetPlay(){
   smStopRun();
   if(!smSel){ smPlay=null; return; }
   const S=smSetup(smSel); if(!S) return;
-  smPlay={n:0,cost:0,sN:0,aN:0,hit:0,log:[],got:{},first:{},since:{}};
-  SM_ORD.forEach(g=>smPlay.since[g]=0);
+  /* since = 등급별 실패횟수. 서버의 _grade_fail_count 와 같은 값이다(이름만 예전 것) */
+  smPlay={n:0,cost:0,sN:0,aN:0,hit:0,log:[],got:{},first:{},since:smBlankFail()};
   smDrawRows(); smSyncPlay();
 }
 /* 결과 스트림 — 10연 한 줄. 확정 교환(GuaranteeReqCount)이 있으면 그 경계에 카드를 끼운다 */
@@ -8444,11 +8599,12 @@ function smDrawRows(){
   const L=smPlay.log; let h="";
   for(let i=0;i<L.length;i+=10){
     const a=i+1, seg=L.slice(i,i+10), b2=i+seg.length;
-    if(G && a>1 && (a-1)%G===0)
-      h+=`<div class="smx-mile"><b>⬦ ${(a-1).toLocaleString()}회 확정 교환</b> — 원하는 S 브레이커 1명 선택 · 카운터 0 으로 초기화 (GuaranteeReqCount ${G})</div>`;
+    /* 게런티는 **배너당 1회**이고 실패 카운터를 건드리지 않는다 (hero_gacha_guarantee_reward_recv) */
+    if(G && a>1 && (a-1)===G)
+      h+=`<div class="smx-mile"><b>⬦ ${G.toLocaleString()}회 확정 보상</b> — 영입 풀에서 원하는 아이템 1종 직접 선택(= S 1명 확정) · <b>배너당 1회</b> · 실패 카운터는 그대로</div>`;
     const cells=seg.map(r=>`<span class="smx-c g${r.gx}">${(r.gx==="A"||r.gx==="S")?r.gx:""}</span>`).join("");
-    const hits=seg.filter(r=>r.hero||r.gx==="S").map(r=>
-      `<span class="smx-hit g${r.gx}">${r.gx} ${escapeHtml(smShort(smNm(r.id)))}${r.pu?"★":""}`
+    const hits=seg.filter(r=>r.hero||r.gx==="S"||r.id==null).map(r=>
+      `<span class="smx-hit g${r.gx}">${r.gx} ${r.id==null?"<b>지급 실패</b>":escapeHtml(smShort(smNm(r.id)))}${r.pu?"★":""}`
       +`${r.byPity?' <span class="pt">⚡천장</span>':''}</span>`).join("");
     h+=`<div class="smx-ln${(((i/10)+1)%5===0)?' g5':''}"><span class="smx-no">${a}~${b2}</span>`
       +`<span class="smx-cells">${cells}</span><span class="smx-hits">${hits}</span></div>`;
@@ -8527,23 +8683,18 @@ function smPull(k,quiet){
   if(!smPlay) return;
   const per=(S.b.NeedTenCurrencyCount>0?S.b.NeedTenCurrencyCount/10:0)||(S.b.NeedSingleCurrencyCount>0?S.b.NeedSingleCurrencyCount:0);
   for(let c=0;c<k;c++){
-    let g=null, byPity=false;
-    for(const gg of ["Grade_S","Grade_A"]){ const mx=S.P[gg]&&S.P[gg].MaxGradePullCount;
-      if(mx>0 && smPlay.since[gg]+1>=mx){ g=gg; byPity=true; break; } }
-    if(!g){ let r=Math.random()*1000, acc=0;
-      for(const gg of SM_ORD){ acc+=(S.P[gg]?S.P[gg].GradeProbability:0); if(r<acc){ g=gg; break; } } if(!g) g="Grade_D"; }
-    const gi=SM_ORD.indexOf(g); SM_ORD.forEach((gg,i)=>{ smPlay.since[gg]=(i>=gi)?0:smPlay.since[gg]+1; });
+    /* 한정 배너는 그 횟수마다 카운터가 0 에서 다시 시작한다(600101 = 10연 1번) */
+    if(S.limit && smPlay.n%S.limit===0) SM_ORD.forEach(g=>smPlay.since[g]=0);
+    const d=smDraw(S, smPlay.since);              /* 뽑기는 **갱신 전** 카운터로 */
     smPlay.n++; smPlay.cost+=per;
-    const rows=S.byg[g]||[]; let id=null;
-    if(rows.length){ const tot=rows.reduce((a,x)=>a+x.EachRate,0); let r=Math.random()*tot, acc=0;
-      for(const x of rows){ acc+=x.EachRate; if(r<acc){ id=x.ItemID; break; } } }
-    const pu=!!(id && rows.some(x=>x.ItemID===id&&x.IsPickUP));
-    if(g==="Grade_S") smPlay.sN++; else if(g==="Grade_A") smPlay.aN++;
-    if(id && smTgt && String(id)===String(smTgt) && !smPlay.hit) smPlay.hit=smPlay.n;
-    if(id){ smPlay.got[id]=(smPlay.got[id]||0)+1;
-            if(!smPlay.first[id]) smPlay.first[id]=smPlay.n; }
-    smPlay.log.push({n:smPlay.n, gx:smGx(g), id:id, pu:pu, byPity:byPity,
-                     hero:/^브레이커/.test(id?smNm(id):"")});
+    smBumpFail(S, smPlay.since, d.g, d.id);       /* 그 다음에 갱신 */
+    const id=d.id;
+    if(d.g==="Grade_S") smPlay.sN++; else if(d.g==="Grade_A") smPlay.aN++;
+    if(id!=null && smTgt && String(id)===String(smTgt) && !smPlay.hit) smPlay.hit=smPlay.n;
+    if(id!=null){ smPlay.got[id]=(smPlay.got[id]||0)+1;
+                  if(!smPlay.first[id]) smPlay.first[id]=smPlay.n; }
+    smPlay.log.push({n:smPlay.n, gx:smGx(d.g), id:id, pu:d.pu, byPity:d.pity,
+                     hero:(id!=null && ((smD.items[id]||{}).t)===S.b.GachaItemType)});
   }
   if(!quiet){ smDrawRows(); smSyncPlay(); }
 }
