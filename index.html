@@ -2579,6 +2579,46 @@
   #menuModal .foot-legend .grp{ display:contents; }
   #menuModal .modal-actions{ margin-top:18px; }
 
+  /* ===== 메뉴 재정렬 — 목적별 3단 (2026-12-04, build 2026120308) =====================
+     [stated] "메뉴 안에 있는 버튼들 UX/UI 측면에서 정렬 다시 해줘. 목적에 맡게.
+               메뉴 팝업은 더 크게 사용해도됨."
+     전에는 「보기·기능」 한 칸에 12개가 뭉쳐 있어서 **무엇을 하러 왔는지로 못 찾았다.**
+     이제 mnLayout() 이 열 때마다 버튼을 목적별 섹션으로 **옮긴다**(새로 만들지 않는다 —
+     id·핸들러·applyRoleUI 의 display 제어·cloud.js 의 placeBtn 이 전부 그대로 산다).
+     ⚠ 클래스는 전부 mn2- / mn- 접두. 일반 이름을 쓰면 뒤쪽 전역 규칙에 덮인다. [[css_class_collisions]] */
+  #menuModal .modal{ width:min(1180px,95vw); }
+  #menuModal .mn-sec{ display:none; }        /* 옛 묶음은 숨긴다 — 컨테이너는 DOM 에 남겨 둔다 */
+  .mn2{ display:grid; grid-template-columns:repeat(3,1fr); gap:0 26px; margin-top:13px; }
+  .mn2-col{ min-width:0; }
+  .mn2-h{ display:flex; align-items:baseline; gap:7px; font-size:11.5px; font-weight:800;
+     color:var(--text); padding-bottom:6px; margin:17px 0 9px; border-bottom:1px solid var(--line); }
+  .mn2-col > .mn2-h:first-child{ margin-top:0; }
+  .mn2-h .d{ font-size:10.5px; font-weight:600; color:var(--muted); }
+  .mn2-g{ display:grid; grid-template-columns:1fr; gap:6px; }
+  /* .btn / .legend-edit 의 기본 모양을 통째로 덮어쓴다 — 하단 바용 가로 배치가 남아 있으면 안 된다 */
+  #menuModal .mn2-g .btn, #menuModal .mn2-g .legend-edit{
+     display:flex !important; align-items:flex-start; gap:9px; width:100%;
+     padding:9px 11px; border-radius:9px; text-align:left; justify-content:flex-start;
+     background:var(--panel2); border:1px solid var(--line); color:var(--text);
+     font-family:inherit; cursor:pointer; white-space:normal; line-height:1.3; }
+  #menuModal .mn2-g .btn:hover, #menuModal .mn2-g .legend-edit:hover{
+     border-color:var(--accent); background:var(--panel); }
+  #menuModal .mn2-g a.btn{ text-decoration:none; }
+  /* 「상태 편집」은 <div class="grp"> 껍데기에 싸여 있다 → 껍데기를 지워 안의 버튼이
+     **다른 타일과 같은 칸**에 놓이게 한다. (#footbar 의 class 를 mn2-g 로 바꾸면서
+     기존 `.foot-legend .grp` 규칙이 더는 안 걸린다) */
+  #menuModal .mn2-g .grp{ display:contents; }
+  .mn-ic{ flex:0 0 19px; text-align:center; font-size:14.5px; line-height:1.3; }
+  .mn-tx{ min-width:0; flex:1 1 auto; }
+  .mn-nm{ display:block; font-size:12.5px; font-weight:700; }
+  .mn-ds{ display:block; font-size:10.5px; font-weight:500; color:var(--muted); margin-top:2px; line-height:1.38; }
+  /* 접속자 전원에게 영향이 가는 것은 이것 하나뿐이라 눈에 띄게 갈라 둔다 */
+  #menuModal .mn2-g .btn.mn-risk{ border-color:rgba(239,68,68,.38); }
+  #menuModal .mn2-g .btn.mn-risk:hover{ border-color:#ef4444; }
+  #menuModal .mn2-g .btn.mn-risk .mn-nm{ color:#f87171; }
+  @media (max-width:1100px){ .mn2{ grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:760px){ .mn2{ grid-template-columns:1fr; } }
+
   /* 부서 색상 칸 접힘(개인) — Task 헤드의 부서 점 숨김 */
   body.hide-deptgrid .task-head .dept-grid{ display:none; }
 
@@ -2804,7 +2844,7 @@
       <button class="btn ghost sm" id="ncxBtn" title="마일스톤의 개발 일감을 엑셀로 — NC 제출용" style="display:none">📤 NC 제출</button>
       <button class="btn ghost sm" id="smBtn" title="영입(소환) 시뮬레이터 — 표기 확률·실제 확률·천장 효과를 실데이터로 검증">🎲 영입 시뮬</button>
       <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
-      <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (각자 PC 폴더에서 실행)">🎮 캐릭터 뷰어</button>
+      <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (SVN 배포 폴더에서 실행)">🎮 캐릭터 뷰어</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
@@ -3010,19 +3050,19 @@
     </div>
   </div>
   <!-- 🎯 획득처 관리 (2026-12-02, build 2026120207) — 데이터는 deploy/dropplace.json(창을 열 때만 받음) -->
-  <!-- 🎮 캐릭터 뷰어 — 원본 게임 리소스(약 470MB)가 들어 있어 웹에 올리지 않는다. 메뉴는 안내 + 내 PC 경로 복사만 (2026-12-02 결정) -->
+  <!-- 🎮 캐릭터 뷰어 — 원본 게임 리소스(약 2GB)가 들어 있어 웹에 올리지 않는다. 관리자가 「뷰어배포.bat」으로 SVN 배포 폴더에 올린 배포본만 유저가 받는다 (2026-12-03 변경: 각자 갱신 → 관리자 배포) -->
   <div class="modal-bg" id="cvModal">
     <div class="modal" style="max-width:620px">
       <h3>🎮 캐릭터 뷰어</h3>
       <div class="msub">실제 게임 모델 · 모션으로 캐릭터 스킬을 보고, 훈련장에서 PC 판 조작 그대로 써 볼 수 있는 뷰어입니다.<br>
-        원본 게임 리소스가 들어 있어 <b>웹에는 올리지 않고 각자 PC 폴더에서 엽니다.</b></div>
+        원본 게임 리소스가 들어 있어 <b>웹에는 올리지 않고 SVN 으로 받습니다.</b> 관리자가 배포한 버전만 보입니다.</div>
       <ol class="cv-steps">
-        <li><b>뷰어 폴더 받기</b> — 「캐릭터 뷰어」 폴더(약 470MB)를 PC 에 둡니다. 없으면 관리자에게 요청하세요. 언리얼 · SVN 은 없어도 됩니다.</li>
+        <li><b>SVN 업데이트</b> — <code>D:\Project_R\Design\100.Tool\CharacterViewer</code> 폴더를 SVN 업데이트합니다(처음이면 상위 <code>Design</code> 을 업데이트). 새 버전이 배포되면 이것만 다시 하면 됩니다. (언리얼 · 파이썬은 필요 없습니다)</li>
         <li><b>내 PC 의 index.html 경로</b>
-          <div class="cv-row"><input id="cvPath" spellcheck="false" placeholder="예) C:\Users\이름\캐릭터 뷰어\index.html">
+          <div class="cv-row"><input id="cvPath" spellcheck="false" placeholder="D:\Project_R\Design\100.Tool\CharacterViewer\index.html">
             <button class="btn" id="cvCopy">📋 주소 복사</button></div>
           <div class="cv-hint">복사한 주소를 <b>크롬 주소창에 붙여넣고 Enter</b>. (웹 페이지에서 PC 파일을 바로 여는 것은 브라우저가 막아서, 주소 복사로 엽니다. 경로는 이 브라우저에만 저장됩니다.)</div></li>
-        <li><b>최신화</b> — SVN 업데이트 뒤 폴더의 <code>데이터갱신.bat</code> (기획 데이터) → 모델 · 모션이 바뀌었으면 <code>에셋추출.bat</code> 까지. 언리얼이 설치된 PC 에서만 됩니다.</li>
+        <li><b>버전 확인</b> — 뷰어 왼쪽 위에 「배포 빌드번호 · 배포 시각」이 보이면 배포본입니다. 업데이트 뒤에는 크롬에서 <b>Ctrl+F5</b>.</li>
       </ol>
       <div class="modal-actions"><span class="cv-hint" id="cvMsg"></span><div class="right"><button class="btn" data-close>닫기</button></div></div>
     </div>
@@ -7870,8 +7910,107 @@ function ncxDownload(){
       if(ncxRows && ncxRows[i]) ncxRows[i].det = String(t.value||""); return; }
     if(t.id==="ncxBasic"){ if(ncxRows) ncxLoad(); return; }
   });
+  /* ═══ 메뉴 재정렬 (2026-12-04, build 2026120308) ═════════════════════════════════
+     [stated] "메뉴 안에 있는 버튼들 UX/UI 측면에서 정렬 다시 해줘. 목적에 맡게."
+     ⚠ 버튼을 **새로 만들지 않는다.** 기존 엘리먼트를 목적별 칸으로 **옮기기만** 한다 —
+       id 직접 바인딩된 핸들러, cloud.js 의 applyRoleUI(display 제어)·placeBtn(#footTools append)이
+       전부 그대로 살아야 한다.
+     ⚠ 분류 편집 4개(부서·상태·라벨·휴일)는 핸들러가 **#footbar 이벤트 위임**이다
+       (5501행·10592행). 그래서 버튼이 아니라 **#footbar 컨테이너째** 옮긴다 —
+       버튼만 빼내면 클릭이 죽는다.
+     ⚠ 열 때마다 다시 돌린다 — cloud.js 가 나중에 #footTools 에 버튼을 넣고,
+       renderLegend() 가 #footbar 를 통째로 다시 그리기 때문이다. */
+  const MN_ITEM = {
+    dashBtn:         ["📊","대시보드",      "마일스톤·부서별 진행 현황을 한 장으로"],
+    historyBtn:      ["🕘","히스토리",      "누가 언제 무엇을 바꿨는지"],
+    noticeBtn:       ["📢","공지",          "보드 상단에 띄우는 공지"],
+    askBtn:          ["💬","기획 문의",     "클라팀이 올린 기획서 요청·확인"],
+    smBtn:           ["🎲","영입 시뮬",     "표기 확률 · 실제 확률 · 천장 효과 검증"],
+    gxBtn:           ["🎯","획득처",        "아이템별 획득처 조회·검증·편집"],
+    cvBtn:           ["🎮","캐릭터 뷰어",   "실제 모델·모션으로 스킬 확인 (SVN 폴더)"],
+    msBtn:           ["⚙", "마일스톤 설정", "마일스톤 추가 · 마감일 · 순서"],
+    notifyBtn:       ["🔔","알림 멤버",     "카카오워크 DM 을 받을 사람"],
+    auditBtn:        ["🔍","점검",          "트렐로 체크리스트 이상 항목 찾기"],
+    deptLegendBtn:   ["🏢","부서",          "부서 추가 · 색 · 담당자"],
+    catLegendBtn:    ["🚦","상태",          "진행 상태 단계 추가·편집"],
+    lbLegendBtn:     ["🔖","라벨",          "Task 라벨 세트 관리"],
+    holLegendBtn:    ["📆","휴일",          "공휴일 목록 보기·편집"],
+    trelloBtn:       ["🔗","트렐로 동기화", "카드 ↔ Task 연결 관리"],
+    ncxBtn:          ["📤","NC 제출",       "개발 일감을 엑셀로 — 사외 제출용"],
+    accessBtn:       ["🔑","권한 관리",     "사용자 권한 승인·변경"],
+    statsBtn:        ["📈","접속 통계",     "월별 · 누적 접속자"],
+    orgBtn:          ["📇","명부 갱신",     "카카오워크에서 회사 명부 다시 받기"],
+    forceReloadBtn:  ["🔄","강제 새로고침", "접속자 전원을 새로고침시킵니다"],
+    themeBtn:        ["☀", "화면 테마",     "밝은 화면 ↔ 어두운 화면"],
+    onbBtn:          ["🎓","온보딩",        "보드 사용법 안내 (새 탭)"],
+    requestEditBtn:  ["✋","편집 권한 요청", "편집 권한을 요청합니다"]
+  };
+  /* 칸 배치 — 왼쪽은 「보러 온다」, 가운데는 「보드를 바꾼다」, 오른쪽은 「내보내기·권한·개인」 */
+  const MN_PLAN = [
+    { col:0, h:"보기",          d:"지금 어떤 상태인지",     ids:["dashBtn","historyBtn","noticeBtn","askBtn"] },
+    { col:0, h:"게임 데이터",   d:"DataTable 로 만든 도구", ids:["smBtn","gxBtn","cvBtn"] },
+    { col:1, h:"보드 설정",     d:"구조를 바꾼다",          ids:["msBtn","notifyBtn","auditBtn"] },
+    { col:1, h:"분류 편집",     d:"Task 를 가르는 기준",    ids:["__footbar"] },
+    { col:2, h:"연동 · 내보내기", d:"밖으로 내보낸다",      ids:["trelloBtn","ncxBtn"] },
+    { col:2, h:"관리자",        d:"권한이 있는 사람만",     ids:["accessBtn","statsBtn","orgBtn","forceReloadBtn"] },
+    { col:2, h:"내 환경",       d:"나한테만 적용된다",      ids:["themeBtn","onbBtn","requestEditBtn"] }
+  ];
+  function mnDeco(b){
+    const m = MN_ITEM[b.id]; if(!m) return;
+    /* 이미 가공했으면 건너뛴다 — 열 때마다 돌기 때문에 */
+    if(b.dataset.mnDone !== "1"){
+      b.innerHTML = '<span class="mn-ic">'+m[0]+'</span><span class="mn-tx">'
+        + '<span class="mn-nm">'+escapeHtml(m[1])+'</span>'
+        + '<span class="mn-ds">'+escapeHtml(m[2])+'</span></span>';
+      if(!b.title) b.title = m[1]+" — "+m[2];
+      b.dataset.mnDone = "1";
+    }
+    if(b.id === "forceReloadBtn") b.classList.add("mn-risk");
+  }
+  function mnLayout(){
+    const host = document.querySelector("#menuModal .msub"); if(!host) return;
+    let wrap = document.getElementById("mnGrid");
+    if(!wrap){ wrap = document.createElement("div"); wrap.id="mnGrid"; wrap.className="mn2";
+               host.insertAdjacentElement("afterend", wrap); }
+    /* ⚠ 다시 짓기 전에 버튼을 보관함(#footApps)으로 **되돌린다.**
+       버튼은 새로 만드는 게 아니라 옮겨 온 것이라, 그냥 innerHTML 을 비우면 DOM 에서 사라져
+       **두 번째로 연 메뉴가 통째로 빈다.** (#footApps 는 .mn-sec 안이라 화면에는 안 보인다)
+       #footbar 를 **먼저** 빼내야 한다 — 안의 legend 버튼은 #footbar 이벤트 위임이라
+       컨테이너에서 꺼내는 순간 클릭이 죽는다. */
+    const keep = document.getElementById("footApps");
+    if(keep){
+      const fb0 = document.getElementById("footbar");
+      if(fb0) keep.appendChild(fb0);
+      [...wrap.querySelectorAll(".btn, .legend-edit")].forEach(e=>keep.appendChild(e));
+    }
+    wrap.innerHTML = "";
+    const cols = [0,1,2].map(()=>{ const c=document.createElement("div"); c.className="mn2-col";
+                                   wrap.appendChild(c); return c; });
+    const fb = document.getElementById("footbar");
+    MN_PLAN.forEach(sec=>{
+      let g;
+      if(sec.ids[0] === "__footbar"){
+        if(!fb) return;
+        fb.className = "mn2-g";
+        [...fb.querySelectorAll(".legend-edit")].forEach(mnDeco);
+        if(!fb.children.length) return;
+        g = fb;
+      } else {
+        /* 권한·설정으로 숨겨진 버튼은 빼고, 다 숨겨졌으면 섹션 머리글도 안 그린다 */
+        const live = sec.ids.map(i=>document.getElementById(i))
+                            .filter(e=>e && e.style.display !== "none");
+        if(!live.length) return;
+        g = document.createElement("div"); g.className="mn2-g";
+        live.forEach(b=>{ mnDeco(b); g.appendChild(b); });
+      }
+      const h = document.createElement("div"); h.className="mn2-h";
+      h.innerHTML = '<span>'+escapeHtml(sec.h)+'</span>'
+                  + (sec.d ? '<span class="d">'+escapeHtml(sec.d)+'</span>' : '');
+      cols[sec.col].appendChild(h); cols[sec.col].appendChild(g);
+    });
+  }
   { const mb=document.getElementById("menuBtn");
-    if(mb) mb.onclick=()=>{ closeModals(); menuModal.classList.add("show"); };
+    if(mb) mb.onclick=()=>{ closeModals(); mnLayout(); menuModal.classList.add("show"); };
     /* 바깥을 누르면 닫는다 — 다른 모달과 같은 동작 */
     menuModal.addEventListener("click", e=>{ if(e.target===menuModal) menuModal.classList.remove("show"); });
     /* 메뉴에서 무엇을 고르든 창은 닫는다(그 버튼이 여는 모달만 남게) */
@@ -9129,7 +9268,7 @@ function openGx(){ gxModal.classList.add("show"); if(!gxData && !gxLoading) gxLo
   const url=p=>{ p=String(p||"").trim().replace(/^"|"$/g,""); if(!p) return ""; if(/^file:/i.test(p)) return p;
     if(!/\.html?$/i.test(p)) p=p.replace(/[\\/]+$/,"")+"\\index.html";
     return "file:///"+encodeURI(p.replace(/\\/g,"/")); };
-  b.onclick=()=>{ closeModals(); try{ inp.value=localStorage.getItem(KEY)||""; }catch(e){} msg.textContent=""; m.classList.add("show"); setTimeout(()=>inp.focus(),30); };
+  b.onclick=()=>{ closeModals(); try{ inp.value=localStorage.getItem(KEY)||"D:\\Project_R\\Design\\100.Tool\\CharacterViewer\\index.html"; }catch(e){}   /* 기본 = 배포 폴더(SVN 경로가 같으면 그대로 복사만) */ msg.textContent=""; m.classList.add("show"); setTimeout(()=>inp.focus(),30); };
   inp.addEventListener("change",()=>{ try{ localStorage.setItem(KEY, inp.value.trim()); }catch(e){} });
   document.getElementById("cvCopy").onclick=async()=>{
     const u=url(inp.value); if(!u){ msg.textContent="경로를 먼저 넣어 주세요."; inp.focus(); return; }
