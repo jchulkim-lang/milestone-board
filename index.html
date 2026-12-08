@@ -1928,6 +1928,60 @@
   .rm-pop .rmp-act{ display:flex; align-items:center; gap:6px; }
   .rm-pop .rmp-act .btn{ padding:5px 11px; font-size:12px; }
   .rm-pop .rmp-del{ margin-left:auto; background:none; border:0; color:#ff7a7a; font-size:11.5px; font-weight:700; cursor:pointer; }
+
+  /* ===== 발주 로드맵 — 종류별 공정표 (2026-12-08, build 2026120801) ====================
+     [stated] "좌측 세로는 지속적으로 데이터를 추가할거고 / 상단 가로는 이전 좌측 세로에 있는 부분을
+               고정시킬거야" + 사용자가 직접 그린 시안(종류 탭 + 대상 라인 × 공정 단계 + 마일스톤 열)
+     월별 매트릭스(.rm-*)는 **코드를 남겨 둔 채 그리지 않는다** — renderRoadmapLegacy() 로 살아 있다.
+     ⚠ 접두는 rkx-. `.rk` 는 영입 시뮬 박스깡(.smx-box .rk)이 이미 쓴다. [[css_class_collisions]] */
+  .rkx-tabs{ display:flex; gap:7px; margin:0 0 11px; flex-wrap:wrap; align-items:center; }
+  .rkx-tab{ font-size:12.5px; font-weight:700; padding:7px 16px; border-radius:9px; border:1px solid var(--line);
+     background:var(--panel2); color:var(--muted); cursor:pointer; font-family:inherit; white-space:nowrap; }
+  .rkx-tab:hover{ border-color:var(--accent); color:var(--text); }
+  .rkx-tab.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rkx-tab .n{ font-size:10px; font-weight:700; opacity:.72; margin-left:6px; }
+  .rkx-tab.add{ border-style:dashed; color:var(--dim); font-weight:600; }
+  .rkx-wrap{ border:1px solid var(--line); border-radius:11px; overflow:auto; max-height:min(620px,62vh); }
+  .rkx{ display:grid; grid-auto-rows:min-content; font-size:12px; --rkx-nw:184px; }
+  .rkx-c{ border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
+     padding:5px 7px; min-height:40px; display:flex; align-items:center; justify-content:center; }
+  .rkx-c:last-child{ border-right:0; }
+  .rkx-h{ position:sticky; top:0; z-index:9; background:var(--panel); font-weight:800; font-size:12px;
+     color:var(--text); border-bottom:1px solid var(--line); min-height:38px; gap:5px; }
+  .rkx-h.ms{ color:#fbbf24; }
+  .rkx-h .e, .rkx-cnr .e{ opacity:0; background:none; border:0; color:var(--muted); font-size:11px;
+     cursor:pointer; padding:0 2px; font-family:inherit; }
+  .rkx-h:hover .e, .rkx-cnr:hover .e{ opacity:1; }
+  .rkx-h .e:hover, .rkx-cnr .e:hover{ color:var(--accent); }
+  /* 좌측 고정 열 — z-index 는 헤더(9)보다 낮고 칸보다 높게 */
+  .rkx-n{ position:sticky; left:0; z-index:7; background:var(--panel); width:var(--rkx-nw);
+     border-right:1px solid var(--line); justify-content:flex-start; font-weight:700; font-size:12.5px;
+     color:var(--text); padding-left:12px; gap:6px; cursor:pointer; }
+  .rkx-n:hover{ background:var(--panel2); }
+  .rkx-n .w{ font-size:10px; color:#fbbf24; flex:0 0 auto; }
+  .rkx-cnr{ position:sticky; left:0; top:0; z-index:11; background:var(--panel); width:var(--rkx-nw);
+     border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+     font-size:11px; font-weight:800; color:var(--muted); justify-content:flex-start; padding-left:12px; }
+  .rkx-v{ width:100%; height:29px; display:flex; align-items:center; justify-content:center; border-radius:7px;
+     background:var(--panel2); border:1px solid var(--line); font-size:12.5px; font-weight:700;
+     color:var(--text); cursor:pointer; font-family:inherit; }
+  .rkx-v:hover{ border-color:var(--accent); }
+  .rkx-v.em{ background:none; border-style:dashed; color:var(--dim); font-weight:600; }
+  .rkx-v.em:hover{ color:var(--accent); }
+  .rkx-v.done{ border-left:3px solid #10b981; }
+  .rkx-v.near{ border-left:3px solid #fbbf24; }
+  .rkx-v.msv{ color:#fbbf24; font-weight:800; }
+  /* 줄이 많으면 스크롤 밖으로 밀려 "어떻게 추가하지"가 된다 → 바닥에 붙여 둔다 */
+  .rkx-add{ grid-column:1/-1; position:sticky; left:0; bottom:0; z-index:8;
+     display:flex; align-items:center; gap:7px;
+     padding:9px 12px; font-size:12px; font-weight:700; color:var(--dim); cursor:pointer;
+     border-top:1px solid var(--line); background:var(--panel); }
+  .rkx-add:hover{ color:var(--accent); }
+  .rkx-empty{ grid-column:1/-1; padding:26px 14px; text-align:center; font-size:12px; color:var(--muted); }
+  .rkx-kept{ font-size:10.5px; color:var(--muted); }
+  .rkx-kept b{ color:#fbbf24; }
+  body.readonly .rkx-add, body.readonly .rkx-tab.add, body.readonly .rkx-h .e{ display:none; }
+  body.readonly .rkx-n, body.readonly .rkx-v{ cursor:default; }
   .modal-actions{flex-wrap:wrap;row-gap:10px;}
   .modal-actions > .right{flex:0 0 auto;flex-direction:row;align-items:center;justify-content:flex-end;margin-left:auto;overflow:visible;}
   .modal-actions .linkrow{flex:0 0 auto;white-space:nowrap;}
@@ -6862,7 +6916,9 @@ function renderRmFilter(){
     list.map(m=>chip(m.id,m.name,m.color,cnt[m.id])).join("") +
     chip("none","미지정","",cnt.none);
 }
-function renderRoadmap(){
+/* ⚠ 월별 매트릭스 — 2026-12-08 부터 **그리지 않는다**(종류별 공정표로 교체).
+   코드는 되살릴 수 있게 그대로 남겨 둔다. 부르는 곳은 아무 데도 없다. */
+function renderRoadmapLegacy(){
   const rm=state.roadmap, ms=rmMonths(), ed=rmCanEdit();
   renderRmFilter(); renderRmMsBar();
   document.getElementById("rmSub").textContent = ed
@@ -6946,10 +7002,326 @@ function renderRoadmap(){
       `${rmAutoExtra?`<em class="rm-auto" title="마일스톤 마감이 잘리지 않도록 자동으로 늘렸습니다">+${rmAutoExtra}개월 자동</em>`:""}</span>`
     : "") + fdCtl + tlCtl + cwCtl;
 }
+/* ═══ 발주 로드맵 — 종류별 공정표 (2026-12-08, build 2026120801) ═══════════════════════
+   [stated] "좌측 세로는 지속적으로 데이터를 추가할거고 / 상단 가로는 이전 좌측 세로에 있는
+            부분을 고정시킬거야" · "캐릭터 및 발주 몬스터등을 라인으로 추가할 것입니다"
+   사용자가 직접 그려 준 시안대로 — **종류 탭 + (대상 라인 × 공정 단계) + 마일스톤 열**.
+   월별 매트릭스는 renderRoadmapLegacy() 로 남아 있지만 아무 데서도 부르지 않는다.
+
+   데이터  state.roadmap.v2 = { kinds:[ { id, name,
+                                  stages:[{id,name}],
+                                  rows:[{ id, name, msId, d:{ stageId:"YYYY-MM-DD" } }] } ] }
+   ⚠ **기존 state.roadmap.groups 는 지우지 않는다**(사용자 선택: "옮기고 나머지는 보관").
+     니즈 스펙·코스튬 JP·미정 항목처럼 공정에 안 맞는 것이 거기 그대로 살아 있다. [[roadmap]] */
+const RK_KIND_KEY = "ms_rk_kind";                    // 어느 탭을 보고 있었나 — 개인 설정(localStorage)
+const RK_DEF = [
+  { name:"캐릭터",       stages:["킥오프","가조립","기획조립","최종조립"] },
+  { name:"몬스터",       stages:["킥오프","가조립","기획조립","최종조립"] },
+  { name:"프라이멀기어", stages:["킥오프","가조립","기획조립","최종조립"] },
+  { name:"챕터",         stages:["대본","NPC 발주","몬스터 발주","조립"] }
+];
+let rkSeq = 0;
+const rkId = p => p + Date.now().toString(36) + (rkSeq++).toString(36);
+const rkNorm = s => String(s==null?"":s).trim().replace(/\s+/g," ");
+
+/* v2 를 만들고 기존 항목을 옮긴다. 이미 있으면 아무것도 하지 않는다(= false 반환). */
+function rkEnsure(){
+  if(!state.roadmap) state.roadmap = seedRoadmap();
+  const rm = state.roadmap;
+  if(rm.v2 && Array.isArray(rm.v2.kinds) && rm.v2.kinds.length) return false;
+  /* ⚠ 최초 시드의 id 는 **결정적**이어야 한다. 랜덤으로 만들면 두 사람이 동시에 보드를 열었을 때
+     서로 다른 v2 가 생겨 3-way 병합에서 한쪽이 통째로 덮인다(2026-08-21 로드맵 유실과 같은 함정).
+     사용자가 나중에 추가하는 것만 rkId() 로 만든다. [[sync_merge]] */
+  const v2 = { kinds: RK_DEF.map((k,ki)=>({ id:"rkk"+ki, name:k.name,
+      stages:k.stages.map((n,si)=>({ id:"rkk"+ki+"s"+si, name:n })), rows:[] })) };
+  rkMigrate(rm, v2);
+  rm.v2 = v2;
+  return true;
+}
+/* 옮기기 — 이름이 같으면 한 줄로 모은다(사용자와 합의한 가정).
+   날짜가 들어갈 공정이 분명한 것만 채우고, 나머지는 groups 에 그대로 둔다. */
+function rkMigrate(rm, v2){
+  const kind = n => v2.kinds.find(k=>k.name===n);
+  const groupsBy = re => (rm.groups||[]).filter(g=>re.test(String(g.name||"")));
+  const put = (k, name, date, msId, si) => {
+    if(!k) return;
+    name = rkNorm(name); if(!name) return;
+    let r = k.rows.find(x=>rkNorm(x.name)===name);
+    if(!r){ r = { id:k.id+"r"+k.rows.length, name, msId:"", d:{} }; k.rows.push(r); }   /* 시드라 결정적 id */
+    const st = k.stages[si||0];
+    if(date && st && !r.d[st.id]) r.d[st.id] = date;
+    if(!r.msId && msId) r.msId = msId;
+  };
+  const ch = kind("캐릭터"), cp = kind("챕터");
+  /* 니즈 스펙 — 라인(이름)만 가져온다. 「니즈 스펙」은 공정이 아니라 목록이라 날짜 칸이 없다. */
+  groupsBy(/니즈\s*스펙/).forEach(g=>(g.items||[]).forEach(it=>put(ch, it.text, "", it.msId, 0)));
+  /* 캐릭터 킥오프 → 킥오프 단계 (코스튬 킥오프는 제외 — 별개 공정이라 보관) */
+  groupsBy(/킥오프/).filter(g=>!/코스튬/.test(g.name))
+    .forEach(g=>(g.items||[]).forEach(it=>put(ch, it.text, it.date, it.msId, 0)));
+  groupsBy(/^\s*신규\s*캐릭터/).forEach(g=>(g.items||[]).forEach(it=>put(ch, it.text, it.date, it.msId, 0)));
+  /* 메인 퀘스트·발주 → 챕터의 첫 단계. 항목 이름에 공정이 섞여 있어(「챕터 5 NPC 발주」)
+     자동으로 쪼개지 않는다 — 이름 그대로 한 줄로 넣고 정리는 사람이 한다. */
+  groupsBy(/퀘스트/).forEach(g=>(g.items||[]).forEach(it=>put(cp, it.text, it.date, it.msId, 0)));
+}
+/* 옮기지 않고 보관한 그룹 — 푸터에 알려 준다(조용히 사라지면 "데이터가 날아갔다"가 된다) */
+function rkKeptGroups(){
+  const rm = state.roadmap||{};
+  return (rm.groups||[]).filter(g=>{
+    const n = String(g.name||"");
+    if(/니즈\s*스펙/.test(n)) return false;                       // 라인으로 옮김
+    if(/킥오프/.test(n) && !/코스튬/.test(n)) return false;
+    if(/^\s*신규\s*캐릭터/.test(n)) return false;
+    if(/퀘스트/.test(n)) return false;
+    return (g.items||[]).length>0;
+  });
+}
+function rkKinds(){ rkEnsure(); return (state.roadmap.v2||{}).kinds||[]; }
+function rkCur(){
+  const ks = rkKinds(); if(!ks.length) return null;
+  let id=""; try{ id = localStorage.getItem(RK_KIND_KEY)||""; }catch(_){}
+  return ks.find(k=>k.id===id) || ks[0];
+}
+function rkSetCur(id){ try{ localStorage.setItem(RK_KIND_KEY, id); }catch(_){} renderRoadmap(); }
+const rkDateCls = d => { if(!d) return " em"; const t=ymd(new Date());
+  if(d < t) return " done";
+  const soon = ymd(new Date(Date.now()+7*864e5));
+  return d <= soon ? " near" : ""; };
+const rkDateShow = d => d ? String(d).slice(5).replace("-","/") : (rmCanEdit() ? "＋" : "–");
+
+function renderRoadmap(){
+  const ed = rmCanEdit(), ks = rkKinds(), K = rkCur();
+  const rm = state.roadmap||{};
+  document.getElementById("rmSub").textContent = ed
+    ? "종류를 고르고, 대상을 한 줄씩 추가합니다 — 칸을 누르면 그 공정의 날짜를 넣습니다."
+    : "종류별로 각 대상이 어느 공정까지 갔는지 봅니다. (읽기 전용)";
+  document.getElementById("rmNotes").innerHTML =
+    (rm.notes||[]).map(t=>`<span class="rm-note">${escapeHtml(t)}</span>`).join("") +
+    (ed?`<button class="rm-add" id="rmNoteEdit" title="표준 소요일 메모 편집">✎ 메모</button>`:"");
+  document.getElementById("rmFilter").innerHTML = "";          /* 월별 뷰의 마일스톤 필터는 안 쓴다 */
+  document.getElementById("rmMsBar").innerHTML = "";
+
+  const esc = s => escapeHtml(String(s==null?"":s));
+  let h = `<div class="rkx-tabs">`;
+  ks.forEach(k=>{
+    h += `<button type="button" class="rkx-tab${K&&k.id===K.id?" on":""}" data-rkk="${k.id}">`
+       + `${esc(k.name)}<span class="n">${(k.rows||[]).length}</span></button>`;
+  });
+  if(ed) h += `<button type="button" class="rkx-tab add" data-rknew="1">＋ 종류</button>`;
+  h += `</div>`;
+
+  if(!K){
+    h += `<div class="rkx-wrap"><div class="rkx-empty">종류가 없습니다. 「＋ 종류」로 만들어 주세요.</div></div>`;
+  } else {
+    const st = K.stages||[], rows = K.rows||[];
+    h += `<div class="rkx-wrap"><div class="rkx" style="grid-template-columns:var(--rkx-nw) repeat(${Math.max(1,st.length)},minmax(124px,1fr)) minmax(102px,116px)">`;
+    h += `<div class="rkx-c rkx-cnr">${esc(K.name)}${ed?`<button class="e" data-rkke="${K.id}" title="종류 이름·삭제" style="margin-left:auto">✎</button>`:""}</div>`;
+    if(!st.length){
+      h += `<div class="rkx-c rkx-h" style="color:var(--dim)">공정 단계가 없습니다${ed?` — <button class="e" data-rksnew="1" style="opacity:1">＋ 추가</button>`:""}</div>`;
+    } else st.forEach(x=>{
+      h += `<div class="rkx-c rkx-h">${esc(x.name)}${ed?`<button class="e" data-rkse="${x.id}" title="단계 이름·순서·삭제">✎</button>`:""}</div>`;
+    });
+    h += `<div class="rkx-c rkx-h ms">마일스톤</div>`;
+
+    if(!rows.length){
+      h += `<div class="rkx-empty">아직 없습니다. 아래 「＋ ${esc(K.name)} 추가」로 한 줄씩 넣어 주세요.</div>`;
+    }
+    /* 같은 이름이 두 줄이면 알려 준다 — 이름으로 묶는 구조라 오타가 바로 두 줄이 된다 */
+    const cnt = {}; rows.forEach(r=>{ const n=rkNorm(r.name); cnt[n]=(cnt[n]||0)+1; });
+    rows.forEach(r=>{
+      const dup = cnt[rkNorm(r.name)] > 1;
+      h += `<div class="rkx-c rkx-n" ${ed?`data-rkre="${r.id}"`:""} title="${esc(r.name)}${ed?" (클릭: 이름·삭제)":""}">`
+         + `${esc(r.name)}${dup?`<span class="w" title="같은 이름이 둘 이상입니다">⚠</span>`:""}</div>`;
+      (st.length?st:[null]).forEach(x=>{
+        if(!x){ h += `<div class="rkx-c"></div>`; return; }
+        const d = (r.d||{})[x.id] || "";
+        h += `<div class="rkx-c"><button type="button" class="rkx-v${rkDateCls(d)}"`
+           + ` ${ed?`data-rkd="${r.id}|${x.id}"`:""} title="${esc(x.name)}${d?" · "+d:" · 비어 있음"}">${esc(rkDateShow(d))}</button></div>`;
+      });
+      const m = rmMsById(r.msId);
+      h += `<div class="rkx-c"><button type="button" class="rkx-v msv${m?"":" em"}" ${ed?`data-rkm="${r.id}"`:""}`
+         + ` title="${m?esc(m.name):"마일스톤 미지정"}">${m?"M"+esc(rmMsBadgeText(m.name)):(ed?"＋":"–")}</button></div>`;
+    });
+    if(ed) h += `<div class="rkx-add" data-rkrnew="1">＋ ${esc(K.name)} 추가</div>`;
+    h += `</div></div>`;
+  }
+  const grid = document.getElementById("rmGrid");
+  grid.style.removeProperty("--rm-cw");
+  grid.innerHTML = h;
+
+  const kept = rkKeptGroups();
+  const keptN = kept.reduce((a,g)=>a+(g.items||[]).length,0);
+  document.getElementById("rmFoot").innerHTML = keptN
+    ? `<span class="rkx-kept">· 공정에 맞지 않아 <b>${keptN}건</b>을 옮기지 않고 보관했습니다 — `
+      + kept.map(g=>escapeHtml(g.name)+" "+(g.items||[]).length).join(" · ") + `</span>`
+    : "";
+}
+
+/* --- 공정표 편집 팝오버 (월별 뷰의 #rmPop 과 따로 둔다 — 서로 모드가 섞이면 저장이 엉킨다) --- */
+let rkPopSave = null;
+function rkPopEl(){
+  let p = document.getElementById("rkPop");
+  if(!p){
+    p = document.createElement("div"); p.id="rkPop"; p.className="rm-pop"; document.body.appendChild(p);
+    p.addEventListener("click", ev=>{
+      const b = ev.target.closest("button"); if(!b) return; ev.stopPropagation();
+      if(b.dataset.rkp==="ok" && rkPopSave) rkPopSave(false);
+      else if(b.dataset.rkp==="del" && rkPopSave) rkPopSave(true);
+      else if(b.dataset.rkp==="cancel") rkPopClose();
+    });
+    p.addEventListener("keydown", ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); if(rkPopSave) rkPopSave(false); }
+                                        else if(ev.key==="Escape") rkPopClose(); });
+  }
+  return p;
+}
+function rkPopClose(){ const p=document.getElementById("rkPop"); if(p) p.classList.remove("show"); rkPopSave=null; }
+function rkPopOpen(anchor, html, onSave){
+  const p = rkPopEl();
+  p.innerHTML = html;
+  p.classList.add("show");
+  rkPopSave = done => { if(onSave(done)===false) return; rkPopClose(); save(); renderRoadmap(); };
+  const r = anchor.getBoundingClientRect(), pw=p.offsetWidth, ph=p.offsetHeight;
+  let left = Math.min(r.left, window.innerWidth-pw-8); if(left<8) left=8;
+  let top = r.bottom+6; if(top+ph > window.innerHeight-8) top = Math.max(8, r.top-ph-6);
+  p.style.left = left+"px"; p.style.top = top+"px";
+  const f = p.querySelector("input,select"); if(f){ f.focus(); if(f.select) try{ f.select(); }catch(_){} }
+}
+const rkActs = (del) => `<div class="rmp-act"><button class="btn" data-rkp="ok">확인</button>`
+  + `<button class="btn ghost" data-rkp="cancel">취소</button>`
+  + (del?`<button class="rmp-del" data-rkp="del">삭제</button>`:"") + `</div>`;
+function rkFindRow(rid){ const K=rkCur(); if(!K) return null;
+  return (K.rows||[]).find(r=>r.id===rid) || null; }
+
+function rkWire(){
+  const m = document.getElementById("roadmapModal"); if(!m || m.dataset.rkWired) return;
+  m.dataset.rkWired = "1";
+  m.addEventListener("click", ev=>{
+    const K = rkCur(); const ed = rmCanEdit();
+    const tab = ev.target.closest("[data-rkk]");
+    if(tab){ rkSetCur(tab.dataset.rkk); return; }
+    if(!ed) return;
+    const esc2 = s => escapeHtml(String(s==null?"":s));
+
+    /* 날짜 칸 */
+    const dc = ev.target.closest("[data-rkd]");
+    if(dc && K){
+      const [rid, sid] = dc.dataset.rkd.split("|");
+      const row = rkFindRow(rid), stg = (K.stages||[]).find(x=>x.id===sid);
+      if(!row || !stg) return;
+      rkPopOpen(dc, `<label>${esc2(row.name)} · ${esc2(stg.name)}</label>`
+        + `<input type="date" id="rkDate" value="${esc2((row.d||{})[sid]||"")}">` + rkActs(!!(row.d||{})[sid]),
+        del=>{ row.d = row.d||{};
+               if(del) delete row.d[sid];
+               else { const v=(document.getElementById("rkDate")||{}).value||"";
+                      if(v) row.d[sid]=v; else delete row.d[sid]; } });
+      return;
+    }
+    /* 마일스톤 칸 */
+    const mc = ev.target.closest("[data-rkm]");
+    if(mc){
+      const row = rkFindRow(mc.dataset.rkm); if(!row) return;
+      const opts = `<option value="">미지정</option>`
+        + rmMsList().map(x=>`<option value="${esc2(x.id)}" ${x.id===row.msId?"selected":""}>${esc2(x.name)}</option>`).join("");
+      rkPopOpen(mc, `<label>${esc2(row.name)} · 타겟 마일스톤</label><select id="rkMs">${opts}</select>` + rkActs(false),
+        ()=>{ row.msId = (document.getElementById("rkMs")||{}).value||""; });
+      return;
+    }
+    /* 라인 이름 */
+    const rc = ev.target.closest("[data-rkre]");
+    if(rc){
+      const row = rkFindRow(rc.dataset.rkre); if(!row || !K) return;
+      rkPopOpen(rc, `<label>이름</label><input type="text" id="rkName" value="${esc2(row.name)}">` + rkActs(true),
+        del=>{ if(del){ K.rows = (K.rows||[]).filter(x=>x.id!==row.id); return; }
+               const v = rkNorm((document.getElementById("rkName")||{}).value);
+               if(!v){ flashNote("이름을 비울 수 없습니다."); return false; }
+               row.name = v; });
+      return;
+    }
+    /* 라인 추가 */
+    if(ev.target.closest("[data-rkrnew]") && K){
+      rkPopOpen(ev.target.closest("[data-rkrnew]"),
+        `<label>${esc2(K.name)} 추가 — 여러 줄을 한 번에 넣으려면 쉼표로</label>`
+        + `<input type="text" id="rkName" placeholder="예: 엘디스, 스카디">` + rkActs(false),
+        ()=>{ const raw = (document.getElementById("rkName")||{}).value||"";
+              const names = raw.split(",").map(rkNorm).filter(Boolean);
+              if(!names.length){ flashNote("이름을 적어 주세요."); return false; }
+              names.forEach(n=>{ K.rows = K.rows||[];
+                K.rows.push({ id:rkId("r"), name:n, msId:"", d:{} }); }); });
+      return;
+    }
+    /* 공정 단계 */
+    const se = ev.target.closest("[data-rkse]");
+    if(se && K){
+      const i = (K.stages||[]).findIndex(x=>x.id===se.dataset.rkse); if(i<0) return;
+      const stg = K.stages[i];
+      rkPopOpen(se, `<label>공정 단계</label><input type="text" id="rkName" value="${esc2(stg.name)}">`
+        + `<div class="rmp-hint">순서: <button class="btn ghost" data-rkmv="-1" style="padding:3px 9px;font-size:11.5px">◀ 앞으로</button> `
+        + `<button class="btn ghost" data-rkmv="1" style="padding:3px 9px;font-size:11.5px">뒤로 ▶</button></div>`
+        + rkActs(true),
+        del=>{ if(del){ K.stages.splice(i,1);
+                        (K.rows||[]).forEach(r=>{ if(r.d) delete r.d[stg.id]; }); return; }
+               const v = rkNorm((document.getElementById("rkName")||{}).value);
+               if(!v){ flashNote("단계 이름을 비울 수 없습니다."); return false; }
+               stg.name = v; });
+      const p = document.getElementById("rkPop");
+      p.querySelectorAll("[data-rkmv]").forEach(b=>b.onclick=e=>{
+        e.stopPropagation();
+        const d = Number(b.dataset.rkmv), j = i+d;
+        if(j<0 || j>=K.stages.length) return;
+        K.stages.splice(j,0,K.stages.splice(i,1)[0]);
+        rkPopClose(); save(); renderRoadmap();
+      });
+      return;
+    }
+    /* 단계 추가 — 머리글이 비었을 때만 나오는 버튼 */
+    if(ev.target.closest("[data-rksnew]") && K){
+      K.stages = K.stages||[]; K.stages.push({ id:rkId("s"), name:"새 단계" });
+      save(); renderRoadmap(); return;
+    }
+    /* 종류 이름·삭제 */
+    const ke = ev.target.closest("[data-rkke]");
+    if(ke){
+      const ks = rkKinds(), i = ks.findIndex(x=>x.id===ke.dataset.rkke); if(i<0) return;
+      const kk = ks[i];
+      rkPopOpen(ke, `<label>종류 이름</label><input type="text" id="rkName" value="${esc2(kk.name)}">`
+        + `<div class="rmp-hint">삭제하면 이 종류의 <b>${(kk.rows||[]).length}줄</b>이 함께 사라집니다.</div>`
+        + rkActs(true),
+        del=>{ if(del){ if(ks.length<=1){ flashNote("마지막 종류는 지울 수 없습니다."); return false; }
+                        state.roadmap.v2.kinds.splice(i,1);
+                        try{ localStorage.removeItem(RK_KIND_KEY); }catch(_){} return; }
+               const v = rkNorm((document.getElementById("rkName")||{}).value);
+               if(!v){ flashNote("이름을 비울 수 없습니다."); return false; }
+               kk.name = v; });
+      return;
+    }
+    /* 종류 추가 */
+    if(ev.target.closest("[data-rknew]")){
+      rkPopOpen(ev.target.closest("[data-rknew]"),
+        `<label>새 종류 이름</label><input type="text" id="rkName" placeholder="예: 보스">`
+        + `<div class="rmp-hint">공정 단계는 킥오프 · 가조립 · 기획조립 · 최종조립으로 시작합니다 — 머리글의 ✎ 로 고칠 수 있습니다.</div>`
+        + rkActs(false),
+        ()=>{ const v = rkNorm((document.getElementById("rkName")||{}).value);
+              if(!v){ flashNote("이름을 적어 주세요."); return false; }
+              const k = { id:rkId("k"), name:v,
+                stages:["킥오프","가조립","기획조립","최종조립"].map(n=>({id:rkId("s"),name:n})), rows:[] };
+              state.roadmap.v2.kinds.push(k);
+              try{ localStorage.setItem(RK_KIND_KEY, k.id); }catch(_){} });
+      return;
+    }
+  });
+  /* 바깥을 누르면 팝오버를 닫는다 */
+  document.addEventListener("mousedown", ev=>{
+    const p = document.getElementById("rkPop");
+    if(p && p.classList.contains("show") && !p.contains(ev.target)) rkPopClose();
+  });
+}
+rkWire();
+
 function openRoadmap(){ if(!state.roadmap) state.roadmap=seedRoadmap();
-  if(rmAutoAssignMs() && rmCanEdit()) save();
-  renderRoadmap(); roadmapModal.classList.add("show");
-  rmPackLanes(); rmStickBand(); }   /* ⚠ 숨어 있을 때는 칸 폭이 0 이라 줄 계산이 안 된다 — 보이고 나서 한 번 더 */
+  /* ⚠ 순서 주의 — 자동 배정을 **먼저** 돌려야 타겟 마일스톤이 공정표로 따라온다.
+     거꾸로 하면 마이그레이션 시점에 item.msId 가 아직 undefined 라 전부 미지정이 된다. */
+  const _a = rmAutoAssignMs(), _b = rkEnsure();
+  if((_a||_b) && rmCanEdit()) save();
+  renderRoadmap(); roadmapModal.classList.add("show"); }
 
 /* --- 편집 팝오버 --- */
 let rmPopMode=null, rmPopRef=null;
