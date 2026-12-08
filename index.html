@@ -7190,6 +7190,22 @@ const rkActs = (del) => `<div class="rmp-act"><button class="btn" data-rkp="ok">
   + (del?`<button class="rmp-del" data-rkp="del">삭제</button>`:"") + `</div>`;
 function rkFindRow(rid){ const K=rkCur(); if(!K) return null;
   return (K.rows||[]).find(r=>r.id===rid) || null; }
+/* 라인을 다른 종류로 옮길 때 날짜를 어느 칸에 넣을지 (2026-12-08, build 2026120802)
+   [stated] "탭에 속해있는 하위 것들을 다른 탭으로 이동하는 기능을 추가해주세요."
+   종류마다 공정 단계가 따로라 stage id 가 서로 다르다 →
+   ① **이름이 같은 단계**로, ② 없으면 **같은 순번**의 단계로, ③ 그래도 없으면 버린다.
+   버리는 것이 있으면 팝오버에서 **옮기기 전에** 알려 준다 — 날짜가 조용히 사라지면 안 된다. */
+function rkRemapDates(row, from, to){
+  const out = {}, lost = [];
+  ((from||{}).stages||[]).forEach((st,i)=>{
+    const d = (row.d||{})[st.id]; if(!d) return;
+    let t = ((to||{}).stages||[]).find(x=>rkNorm(x.name)===rkNorm(st.name));
+    if(!t) t = ((to||{}).stages||[])[i];
+    if(t && !out[t.id]) out[t.id] = d;
+    else lost.push(st.name+" "+String(d).slice(5).replace("-","/"));
+  });
+  return { d:out, lost };
+}
 
 function rkWire(){
   const m = document.getElementById("roadmapModal"); if(!m || m.dataset.rkWired) return;
@@ -7229,11 +7245,53 @@ function rkWire(){
     const rc = ev.target.closest("[data-rkre]");
     if(rc){
       const row = rkFindRow(rc.dataset.rkre); if(!row || !K) return;
-      rkPopOpen(rc, `<label>이름</label><input type="text" id="rkName" value="${esc2(row.name)}">` + rkActs(true),
-        del=>{ if(del){ K.rows = (K.rows||[]).filter(x=>x.id!==row.id); return; }
-               const v = rkNorm((document.getElementById("rkName")||{}).value);
-               if(!v){ flashNote("이름을 비울 수 없습니다."); return false; }
-               row.name = v; });
+      const others = rkKinds().filter(k=>k.id!==K.id);
+      rkPopOpen(rc,
+        `<label>이름</label><input type="text" id="rkName" value="${esc2(row.name)}">`
+        + (others.length
+            ? `<label>종류 옮기기</label><select id="rkMove">`
+              + `<option value="">${esc2(K.name)} — 그대로 둠</option>`
+              + others.map(k=>`<option value="${esc2(k.id)}">${esc2(k.name)} 으로 옮기기</option>`).join("")
+              + `</select><div class="rmp-hint" id="rkMoveHint"></div>`
+            : "")
+        + rkActs(true),
+        del=>{
+          if(del){ K.rows = (K.rows||[]).filter(x=>x.id!==row.id); return; }
+          const v = rkNorm((document.getElementById("rkName")||{}).value);
+          if(!v){ flashNote("이름을 비울 수 없습니다."); return false; }
+          row.name = v;
+          const toId = ((document.getElementById("rkMove")||{}).value)||"";
+          if(toId && toId!==K.id){
+            const tk = rkKinds().find(k=>k.id===toId);
+            if(tk){
+              const m = rkRemapDates(row, K, tk);
+              row.d = m.d;
+              K.rows = (K.rows||[]).filter(x=>x.id!==row.id);
+              tk.rows = tk.rows||[]; tk.rows.push(row);
+              /* 옮긴 쪽을 바로 보여 준다 — 안 그러면 "줄이 사라졌다"가 된다 */
+              try{ localStorage.setItem(RK_KIND_KEY, tk.id); }catch(_){}
+              flashNote(`「${v}」을(를) ${tk.name} 으로 옮겼습니다.`
+                + (m.lost.length?` 자리가 없는 날짜 ${m.lost.length}건은 지웠습니다.`:""));
+            }
+          }
+        });
+      /* 고른 종류에 따라 무엇이 유지되고 무엇이 지워지는지 미리 보여 준다 */
+      const sel = document.getElementById("rkMove");
+      if(sel){
+        const upd = ()=>{
+          const hint = document.getElementById("rkMoveHint"); if(!hint) return;
+          const tk = rkKinds().find(k=>k.id===sel.value);
+          if(!tk){ hint.innerHTML = ""; return; }
+          const m = rkRemapDates(row, K, tk);
+          const keep = Object.keys(m.d).length;
+          const dup = (tk.rows||[]).some(x=>rkNorm(x.name)===rkNorm(row.name));
+          hint.innerHTML = `공정 단계는 <b>이름이 같은 칸</b>으로, 없으면 <b>같은 순번</b>으로 옮깁니다.`
+            + (keep?` 날짜 ${keep}건 유지.`:` 옮길 날짜 없음.`)
+            + (m.lost.length?`<br><b style="color:#f87171">${m.lost.length}건은 자리가 없어 지워집니다</b> — ${escapeHtml(m.lost.join(", "))}`:"")
+            + (dup?`<br><b style="color:#fbbf24">${escapeHtml(tk.name)} 에 같은 이름이 이미 있습니다.</b>`:"");
+        };
+        sel.onchange = upd; upd();
+      }
       return;
     }
     /* 라인 추가 */
