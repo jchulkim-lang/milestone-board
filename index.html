@@ -1934,7 +1934,12 @@
                고정시킬거야" + 사용자가 직접 그린 시안(종류 탭 + 대상 라인 × 공정 단계 + 마일스톤 열)
      월별 매트릭스(.rm-*)는 **코드를 남겨 둔 채 그리지 않는다** — renderRoadmapLegacy() 로 살아 있다.
      ⚠ 접두는 rkx-. `.rk` 는 영입 시뮬 박스깡(.smx-box .rk)이 이미 쓴다. [[css_class_collisions]] */
-  .rkx-tabs{ display:flex; gap:7px; margin:0 0 11px; flex-wrap:wrap; align-items:center; }
+  /* 종류 탭은 **스크롤해도 항상 보인다** (2026-12-08, build 2026120806)
+     [stated] "스크롤을 최하단으로 내렸을 때 상단 탭이 무조건 보이게 변경해줘"
+     탭은 #rmGrid 안 = .rm-scroll 이 스크롤 주체다. 표(.rkx-wrap)는 자기 스크롤이 따로 있어
+     창이 낮으면 .rm-scroll 까지 같이 밀려 탭이 위로 사라졌다. z-index 는 .rkx-cnr(11)보다 높게. */
+  .rkx-tabs{ display:flex; gap:7px; margin:0 0 11px; flex-wrap:wrap; align-items:center;
+     position:sticky; top:0; z-index:20; background:var(--bg); padding:3px 0 8px; }
   .rkx-tab{ font-size:12.5px; font-weight:700; padding:7px 16px; border-radius:9px; border:1px solid var(--line);
      background:var(--panel2); color:var(--muted); cursor:pointer; font-family:inherit; white-space:nowrap; }
   .rkx-tab:hover{ border-color:var(--accent); color:var(--text); }
@@ -1942,13 +1947,25 @@
   .rkx-tab .n{ font-size:10px; font-weight:700; opacity:.72; margin-left:6px; }
   .rkx-tab.add{ border-style:dashed; color:var(--dim); font-weight:600; }
   .rkx-wrap{ border:1px solid var(--line); border-radius:11px; overflow:auto; max-height:min(620px,62vh); }
+  /* 바깥(.rm-scroll)이 같이 스크롤되면 탭도 표 머리글도 위로 사라진다 →
+     **바깥은 아예 안 움직이게** 하고 표만 스크롤시킨다. 그래야 종류 탭·공정 머리글이 늘 보인다.
+     (2026-12-08, build 2026120806) [stated] "스크롤을 최하단으로 내렸을 때 상단 탭이 무조건 보이게" */
+  #roadmapModal .rm-scroll.rkx-fit{ overflow:hidden; display:flex; }
+  #roadmapModal .rm-scroll.rkx-fit > .rm-grid{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+  #roadmapModal .rm-scroll.rkx-fit .rkx-wrap{ flex:1 1 0; min-height:140px; max-height:none; }
   .rkx{ display:grid; grid-auto-rows:min-content; font-size:12px; --rkx-nw:184px; }
   .rkx-c{ border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
      padding:5px 7px; min-height:40px; display:flex; align-items:center; justify-content:center; }
   .rkx-c:last-child{ border-right:0; }
   .rkx-h{ position:sticky; top:0; z-index:9; background:var(--panel); font-weight:800; font-size:12px;
      color:var(--text); border-bottom:1px solid var(--line); min-height:38px; gap:5px; }
-  .rkx-h.ms{ color:#fbbf24; }
+  /* 마일스톤 열을 **이름 바로 옆**으로 옮기고 같이 고정한다 (2026-12-08, build 2026120806)
+     [stated] 사용자가 맨 오른쪽 마일스톤 열에서 왼쪽으로 화살표를 그려 보냄.
+     이름(.rkx-n, left:0)에 이어 붙으므로 left 는 이름 칸 너비다. */
+  .rkx-h.ms{ color:#fbbf24; position:sticky; left:var(--rkx-nw); z-index:10;
+     border-right:1px solid var(--line); }
+  .rkx-c.rkx-ms{ position:sticky; left:var(--rkx-nw); z-index:7; background:var(--panel);
+     border-right:1px solid var(--line); }
   .rkx-h .e, .rkx-cnr .e{ opacity:0; background:none; border:0; color:var(--muted); font-size:11px;
      cursor:pointer; padding:0 2px; font-family:inherit; }
   .rkx-h:hover .e, .rkx-cnr:hover .e{ opacity:1; }
@@ -7137,14 +7154,14 @@ function renderRoadmap(){
     h += `<div class="rkx-wrap"><div class="rkx-empty">종류가 없습니다. 「＋ 종류」로 만들어 주세요.</div></div>`;
   } else {
     const st = K.stages||[], rows = K.rows||[];
-    h += `<div class="rkx-wrap"><div class="rkx" style="grid-template-columns:var(--rkx-nw) repeat(${Math.max(1,st.length)},minmax(124px,1fr)) minmax(102px,116px)">`;
+    h += `<div class="rkx-wrap"><div class="rkx" style="grid-template-columns:var(--rkx-nw) minmax(96px,110px) repeat(${Math.max(1,st.length)},minmax(118px,1fr))">`;
     h += `<div class="rkx-c rkx-cnr">${esc(K.name)}${ed?`<button class="e" data-rkke="${K.id}" title="종류 이름·삭제" style="margin-left:auto">✎</button>`:""}</div>`;
+    h += `<div class="rkx-c rkx-h ms">마일스톤</div>`;
     if(!st.length){
       h += `<div class="rkx-c rkx-h" style="color:var(--dim)">공정 단계가 없습니다${ed?` — <button class="e" data-rksnew="1" style="opacity:1">＋ 추가</button>`:""}</div>`;
     } else st.forEach(x=>{
       h += `<div class="rkx-c rkx-h">${esc(x.name)}${ed?`<button class="e" data-rkse="${x.id}" title="단계 이름·순서·삭제">✎</button>`:""}</div>`;
     });
-    h += `<div class="rkx-c rkx-h ms">마일스톤</div>`;
 
     if(!rows.length){
       h += `<div class="rkx-empty">아직 없습니다. 아래 「＋ ${esc(K.name)} 추가」로 한 줄씩 넣어 주세요.</div>`;
@@ -7157,17 +7174,17 @@ function renderRoadmap(){
          + ` title="${esc(r.name)}${ed?" (끌어서 순서 바꾸기 · 클릭: 이름·삭제)":""}">`
          + (ed?`<span class="rkx-gr">⠿</span>`:"")
          + `${esc(r.name)}${dup?`<span class="w" title="같은 이름이 둘 이상입니다">⚠</span>`:""}</div>`;
+      const m = rmMsById(r.msId);
+      const mcol = m ? (m.color || "#6366f1") : "";
+      h += `<div class="rkx-c rkx-ms"><button type="button" class="rkx-v msv${m?"":" em"}" ${ed?`data-rkm="${r.id}"`:""}`
+         + (m?` style="--mc:${esc(mcol)};--mcb:${esc(mcol)}1f;--mcd:${esc(mcol)}59"`:"")
+         + ` title="${m?esc(m.name):"마일스톤 미지정"}">${m?"M"+esc(rmMsBadgeText(m.name)):(ed?"＋":"–")}</button></div>`;
       (st.length?st:[null]).forEach(x=>{
         if(!x){ h += `<div class="rkx-c"></div>`; return; }
         const d = (r.d||{})[x.id] || "";
         h += `<div class="rkx-c"><button type="button" class="rkx-v${rkDateCls(d)}"`
            + ` ${ed?`data-rkd="${r.id}|${x.id}"`:""} title="${esc(x.name)}${d?" · "+d:" · 비어 있음"}">${esc(rkDateShow(d))}</button></div>`;
       });
-      const m = rmMsById(r.msId);
-      const mcol = m ? (m.color || "#6366f1") : "";
-      h += `<div class="rkx-c"><button type="button" class="rkx-v msv${m?"":" em"}" ${ed?`data-rkm="${r.id}"`:""}`
-         + (m?` style="--mc:${esc(mcol)};--mcb:${esc(mcol)}1f;--mcd:${esc(mcol)}59"`:"")
-         + ` title="${m?esc(m.name):"마일스톤 미지정"}">${m?"M"+esc(rmMsBadgeText(m.name)):(ed?"＋":"–")}</button></div>`;
     });
     if(ed) h += `<div class="rkx-add" data-rkrnew="1">＋ ${esc(K.name)} 추가</div>`;
     h += `</div></div>`;
@@ -7175,6 +7192,7 @@ function renderRoadmap(){
   const grid = document.getElementById("rmGrid");
   grid.style.removeProperty("--rm-cw");
   grid.innerHTML = h;
+  if(grid.parentNode) grid.parentNode.classList.add("rkx-fit");   /* 바깥 스크롤을 끈다 — 위 CSS 참조 */
 
   const kept = rkKeptGroups();
   const keptN = kept.reduce((a,g)=>a+(g.items||[]).length,0);
@@ -7503,24 +7521,77 @@ rkWire();
    ⚠ 시트에만 없는 보드 줄(타키·이격카이토·제피 등)은 **건드리지 않는다.** 지우는 코드를 넣지 말 것 */
 const RKX_IMP_FLAG = "imp1208";
 const RKX_IMP_YEAR = "2026";
+/* 캐릭터 공정 7단계 (2026-12-08, build 2026120806)
+   [stated] "프리미엄 코스튬 탭을 캐릭터랑 합쳐줘 / 킥오프 · 프코 가조립 · 캐릭터 가조립 ·
+             프코 기획조립 · 캐릭터 기획조립 · 프코 최종조립 · 캐릭터 최종조립 이순으로"
+   시트 열 순서와 같다. 프코와 캐릭터가 **짝지어** 붙어 있어야 비교가 된다 — 순서를 흩뜨리지 말 것. */
+const RKX_CH_ST = ["킥오프","프리미엄 코스튬 가조립","캐릭터 가조립",
+                   "프리미엄 코스튬 기획조립","캐릭터 기획조립",
+                   "프리미엄 코스튬 최종조립","캐릭터 최종조립"];
+const RKX_CH_FLAG = "chst1208";
+/* 「프리미엄 코스튬」 종류 탭(build 2026120805 에서 잠깐 만들었던 것)을 캐릭터로 되접는다.
+   이미 0805 를 쓰던 보드에도 한 번만 돈다. 0805 를 건너뛴 보드면 접을 것이 없고 단계만 정리된다. */
+function rkChStages(){
+  if(!rmCanEdit()) return false;
+  const rm = state.roadmap; if(!rm || !rm.v2) return false;
+  if(rm.v2[RKX_CH_FLAG]) return false;
+  const kinds = rm.v2.kinds || [];
+  const K = kinds.find(k=>rkNorm(k.name)==="캐릭터");
+  if(!K){ rm.v2[RKX_CH_FLAG] = 1; return false; }
+  K.stages = K.stages||[]; K.rows = K.rows||[];
+  /* ① 기존 4단계는 **이름만** 바꾼다 — id 를 새로 만들면 들어 있던 날짜가 전부 날아간다 */
+  const ren = { "가조립":"캐릭터 가조립", "기획조립":"캐릭터 기획조립", "최종조립":"캐릭터 최종조립" };
+  K.stages.forEach(st=>{ const n=rkNorm(st.name); if(ren[n]) st.name = ren[n]; });
+  /* ② 7단계를 이름으로 맞추고 그 차례대로 정렬. 목록에 없는 단계는 뒤에 그대로 남긴다 */
+  const byName = {};
+  RKX_CH_ST.forEach((n,i)=>{
+    let st = K.stages.find(x=>rkNorm(x.name)===rkNorm(n));
+    if(!st){ st = { id:"rkchs"+i, name:n }; K.stages.push(st); }
+    byName[n] = st.id;
+  });
+  const ord = {}; RKX_CH_ST.forEach((n,i)=>{ ord[rkNorm(n)] = i; });
+  K.stages = K.stages.map((st,i)=>({ st, a:ord[rkNorm(st.name)], i }))
+    .sort((x,y)=>{ const xa=x.a===undefined, ya=y.a===undefined;
+                   if(xa!==ya) return xa?1:-1; return xa ? x.i-y.i : x.a-y.a; })
+    .map(o=>o.st);
+  /* ③ 「프리미엄 코스튬」 종류가 있으면 날짜를 캐릭터 줄로 옮기고 그 종류를 지운다 */
+  const pi = kinds.findIndex(k=>rkNorm(k.name)==="프리미엄 코스튬");
+  if(pi >= 0){
+    const P = kinds[pi];
+    const map = { "가조립":"프리미엄 코스튬 가조립", "기획조립":"프리미엄 코스튬 기획조립",
+                  "최종조립":"프리미엄 코스튬 최종조립",
+                  "프리미엄 코스튬 가조립":"프리미엄 코스튬 가조립",
+                  "프리미엄 코스튬 기획조립":"프리미엄 코스튬 기획조립",
+                  "프리미엄 코스튬 최종조립":"프리미엄 코스튬 최종조립" };
+    (P.rows||[]).forEach((pr,ri)=>{
+      let row = K.rows.find(x=>rkNorm(x.name)===rkNorm(pr.name));
+      if(!row){ row = { id:"rkpcm"+ri, name:pr.name, msId:pr.msId||"", d:{} }; K.rows.push(row); }
+      row.d = row.d||{};
+      (P.stages||[]).forEach(ps=>{
+        const v = (pr.d||{})[ps.id]; if(!v) return;
+        const tgt = byName[map[rkNorm(ps.name)]];
+        if(tgt && !row.d[tgt]) row.d[tgt] = v;
+      });
+    });
+    kinds.splice(pi,1);
+    try{ if(localStorage.getItem(RK_KIND_KEY)===P.id) localStorage.removeItem(RK_KIND_KEY); }catch(_){}
+    try{ flashNote("「프리미엄 코스튬」을 캐릭터로 합쳤습니다 — 공정 7단계"); }catch(_){}
+  }
+  rm.v2[RKX_CH_FLAG] = 1;
+  return true;
+}
 const RKX_IMP = [
- { key:"c", name:"캐릭터", kid:null, st:["킥오프","가조립","기획조립","최종조립"], rows:[
-   ["엘디스","11",["","","","11/18"]],
-   ["스카디","11",["","","","11/13"]],
-   ["셀레나","12",["","","","11/13"]],
-   ["니샤","12",["11/9","11/20","12/8",""]],
-   ["치즈루","12",["12/1","12/4","12/11","12/18"]],
-   ["엘리제","13",["12/24","","",""]],
-   ["마르티나","13",["12/24","","",""]],
-   ["라스","13",["","","",""]],
-   ["카타리나","13",["","","",""]]
- ]},
- { key:"p", name:"프리미엄 코스튬", kid:"rkkpc", st:["가조립","기획조립","최종조립"], rows:[
-   ["엘디스","11",["","","11/18"]],
-   ["스카디","11",["","","11/13"]],
-   ["셀레나","12",["","","11/13"]],
-   ["니샤","12",["11/24","12/8",""]],
-   ["치즈루","12",["12/8","12/11","12/18"]]
+ { key:"c", name:"캐릭터", kid:null, st:RKX_CH_ST, rows:[
+   /* 시트 열 순서 그대로: E 킥오프 / F 프코가조립 / G 캐가조립 / H 프코기획 / I 캐기획 / J 프코최종 / K 캐최종 */
+   ["엘디스","11",["","","","","","11/18","11/18"]],
+   ["스카디","11",["","","","","","11/13","11/13"]],
+   ["셀레나","12",["","","","","","11/13","11/13"]],
+   ["니샤","12",["11/9","11/24","11/20","12/8","12/8","",""]],
+   ["치즈루","12",["12/1","12/8","12/4","12/11","12/11","12/18","12/18"]],
+   ["엘리제","13",["12/24","","","","","",""]],
+   ["마르티나","13",["12/24","","","","","",""]],
+   ["라스","13",["","","","","","",""]],
+   ["카타리나","13",["","","","","","",""]]
  ]},
  { key:"m", name:"몬스터", kid:null, st:["킥오프","가조립","기획조립","최종조립"], rows:[
    ["카미야쿠시","11",["11/25","12/3","12/18",""]],
@@ -7610,8 +7681,8 @@ function rkImpSheet(){
 function openRoadmap(){ if(!state.roadmap) state.roadmap=seedRoadmap();
   /* ⚠ 순서 주의 — 자동 배정을 **먼저** 돌려야 타겟 마일스톤이 공정표로 따라온다.
      거꾸로 하면 마이그레이션 시점에 item.msId 가 아직 undefined 라 전부 미지정이 된다. */
-  const _a = rmAutoAssignMs(), _b = rkEnsure(), _c = rkImpSheet();
-  if((_a||_b||_c) && rmCanEdit()) save();
+  const _a = rmAutoAssignMs(), _b = rkEnsure(), _c = rkChStages(), _d = rkImpSheet();
+  if((_a||_b||_c||_d) && rmCanEdit()) save();
   renderRoadmap(); roadmapModal.classList.add("show"); }
 
 /* --- 편집 팝오버 --- */
