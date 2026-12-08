@@ -1953,7 +1953,20 @@
      (2026-12-08, build 2026120806) [stated] "스크롤을 최하단으로 내렸을 때 상단 탭이 무조건 보이게" */
   #roadmapModal .rm-scroll.rkx-fit{ overflow:hidden; display:flex; }
   #roadmapModal .rm-scroll.rkx-fit > .rm-grid{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
-  #roadmapModal .rm-scroll.rkx-fit .rkx-wrap{ flex:1 1 0; min-height:140px; max-height:none; }
+  #roadmapModal .rm-scroll.rkx-fit .rkm-side{ flex:1 1 0; min-height:0; display:flex; align-items:stretch; }
+  #roadmapModal .rm-scroll.rkx-fit .rkx-wrap{ flex:1 1 0; min-height:140px; max-height:none; min-width:0; }
+  /* 왼쪽 세로 마일스톤 레일 (2026-12-08, build 2026120809) */
+  .rkm-side{ display:flex; align-items:stretch; min-width:0; }
+  .rkm-rail{ display:flex; flex-direction:column; gap:5px; padding-right:8px; flex:0 0 auto;
+     overflow:auto; max-height:100%; }
+  .rkm-b{ font-size:12.5px; font-weight:800; padding:8px 11px; border-radius:9px 0 0 9px; cursor:pointer;
+     border:1px solid var(--line); border-right:0; background:var(--panel2); color:var(--muted);
+     font-family:inherit; min-width:76px; text-align:left; flex:0 0 auto; }
+  .rkm-b:hover{ border-color:var(--accent); color:var(--text); }
+  .rkm-b .n{ display:block; font-size:10px; font-weight:700; opacity:.7; margin-top:2px; }
+  .rkm-b.on{ color:#fff; border-color:transparent; }
+  .rkm-b.all{ border-style:dashed; }
+  .rkm-b.all.on{ background:var(--accent); border-style:solid; }
   .rkx{ display:grid; grid-auto-rows:min-content; font-size:12px; --rkx-nw:184px; }
   /* 한 화면에 더 많이 담는다 (2026-12-08, build 2026120807) — 40→34px, 칸 버튼 29→26px */
   .rkx-c{ border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
@@ -2051,6 +2064,14 @@
   .ms-name{font-weight:700;font-size:13px;}
   .ms-range{font-size:11px;color:var(--muted);flex:1;}
   .ms-swatch{width:11px;height:11px;border-radius:3px;}
+  /* 목록의 개발 마감·종료일 (2026-12-08, build 2026120810) */
+  .ms-dl{ display:flex; align-items:center; gap:9px; margin-left:12px; flex:1 1 0; min-width:0; }
+  .ms-dli{ display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; }
+  .ms-dli i{ font-style:normal; font-size:9.5px; font-weight:800; color:var(--c); letter-spacing:-.2px; }
+  .ms-dli b{ font-size:11.5px; font-weight:700; color:var(--text);
+     font-family:ui-monospace,"SF Mono",Menlo,monospace; }
+  .ms-dli b.none{ color:rgba(255,255,255,.2); font-weight:600; }
+  body.light .ms-dli b.none{ color:rgba(17,24,39,.28); }
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -7056,7 +7077,16 @@ function renderRoadmapLegacy(){
                                   rows:[{ id, name, msId, d:{ stageId:"YYYY-MM-DD" } }] } ] }
    ⚠ **기존 state.roadmap.groups 는 지우지 않는다**(사용자 선택: "옮기고 나머지는 보관").
      니즈 스펙·코스튬 JP·미정 항목처럼 공정에 안 맞는 것이 거기 그대로 살아 있다. [[roadmap]] */
-const RK_KIND_KEY = "ms_rk_kind";                    // 어느 탭을 보고 있었나 — 개인 설정(localStorage)
+const RK_KIND_KEY = "ms_rk_kind";
+/* 왼쪽 세로 마일스톤 레일 (2026-12-08, build 2026120809)
+   [stated] "이렇게 마일스톤을 탭으로 구분하는 것도 고려해주세요" → 시안 3개 중 **B(왼쪽 세로 레일)** 선택.
+   개인 설정이라 localStorage 에만 둔다(공유하면 서로 덮어쓴다) [[local_view_state]].
+   "" = 전체, "-" = 마일스톤 미지정. 고른 마일스톤이 이 종류에 한 줄도 없으면 조용히 전체로 돌아간다. */
+const RK_MS_KEY = "ms_rk_ms";
+const rkMsKeyOf = r => (r && r.msId) ? r.msId : "-";
+function rkMsGet(){ try{ return localStorage.getItem(RK_MS_KEY)||""; }catch(_){ return ""; } }
+function rkMsSet(v){ try{ if(v) localStorage.setItem(RK_MS_KEY, v); else localStorage.removeItem(RK_MS_KEY); }catch(_){}
+                     renderRoadmap(); }                    // 어느 탭을 보고 있었나 — 개인 설정(localStorage)
 const RK_DEF = [
   { name:"캐릭터",       stages:["킥오프","가조립","기획조립","최종조립"] },
   { name:"몬스터",       stages:["킥오프","가조립","기획조립","최종조립"] },
@@ -7131,9 +7161,21 @@ const rkDateCls = d => { if(!d) return " em"; const t=ymd(new Date());
   return d <= soon ? " near" : ""; };
 const rkDateShow = d => d ? String(d).slice(5).replace("-","/") : (rmCanEdit() ? "＋" : "–");
 
+/* 다시 그려도 **보던 자리를 지킨다** (2026-12-08, build 2026120808)
+   [stated] "발주 로드맵 날짜 입력할때마다 스크롤이 초기화되고, 위치가 이동되는 현상 수정되었으면 합니다."
+   날짜 하나 넣을 때마다 renderRoadmap() 이 #rmGrid 를 innerHTML 로 통째로 새로 만든다 →
+   스크롤을 담고 있던 .rkx-wrap 이 **새 요소**라 가로·세로 모두 0 으로 돌아간다.
+   그래서 그리기 직전 위치를 적어 두고 그린 뒤 되돌린다. **종류 탭이 바뀌면 되돌리지 않는다**
+   (다른 표인데 옛 위치로 가면 엉뚱한 데가 보인다). */
+let rkScroll = { kid:"", x:0, y:0 };
+let rkMsCur = "";                 /* 지금 그려진 마일스톤 레일 선택값 — 렌더가 채운다 */
 function renderRoadmap(){
   const ed = rmCanEdit(), ks = rkKinds(), K = rkCur();
   const rm = state.roadmap||{};
+  {
+    const w0 = document.querySelector("#rmGrid .rkx-wrap");
+    if(w0 && rkScroll.kid) { rkScroll.x = w0.scrollLeft; rkScroll.y = w0.scrollTop; }
+  }
   /* 표 높이를 최대한 벌기 위해 **설명 줄과 표준 소요일 줄을 아예 숨긴다** (2026-12-08, build 2026120807)
      [stated] "탭을 위로 더 끌어올려주고 안에 내용도 더 많이 보여줘. 메모는 별도로 빼주고.
                상단에 설명 텍스트는 필요 없어"
@@ -7163,7 +7205,25 @@ function renderRoadmap(){
   if(!K){
     h += `<div class="rkx-wrap"><div class="rkx-empty">종류가 없습니다. 「＋ 종류」로 만들어 주세요.</div></div>`;
   } else {
-    const st = K.stages||[], rows = K.rows||[];
+    const st = K.stages||[], all = K.rows||[];
+    /* --- 마일스톤 레일: 이 종류에 실제로 있는 마일스톤만, 두 갈래 이상일 때만 --- */
+    const cnt = {}; all.forEach(r=>{ const k=rkMsKeyOf(r); cnt[k]=(cnt[k]||0)+1; });
+    const groups = rmMsList().filter(m=>cnt[m.id]).map(m=>({ id:m.id, label:"M"+rmMsBadgeText(m.name),
+                                                             full:m.name, color:m.color, n:cnt[m.id] }));
+    if(cnt["-"]) groups.push({ id:"-", label:"미지정", full:"마일스톤 미지정", color:"", n:cnt["-"] });
+    let sel = rkMsGet();
+    if(sel && !groups.some(g=>g.id===sel)) sel = "";        /* 이 종류엔 없는 선택 → 전체 */
+    if(groups.length < 2) sel = "";                         /* 갈래가 하나뿐이면 레일을 안 낸다 */
+    rkMsCur = sel;
+    const rows = sel ? all.filter(r=>rkMsKeyOf(r)===sel) : all;
+    if(groups.length >= 2){
+      h += `<div class="rkm-side"><div class="rkm-rail">`
+        + groups.map(g=>`<button type="button" class="rkm-b${g.id===sel?" on":""}" data-rkms="${esc(g.id)}"`
+            + (g.id===sel && g.color?` style="background:${esc(g.color)}"`:"")
+            + ` title="${esc(g.full)} ${g.n}건">${esc(g.label)}<span class="n">${g.n}건</span></button>`).join("")
+        + `<button type="button" class="rkm-b all${sel?"":" on"}" data-rkms="">전체<span class="n">${all.length}건</span></button>`
+        + `</div>`;
+    } else h += `<div class="rkm-side">`;
     h += `<div class="rkx-wrap"><div class="rkx" style="grid-template-columns:var(--rkx-nw) minmax(96px,110px) repeat(${Math.max(1,st.length)},minmax(118px,1fr))">`;
     h += `<div class="rkx-c rkx-cnr">${esc(K.name)}${ed?`<button class="e" data-rkke="${K.id}" title="종류 이름·삭제" style="margin-left:auto">✎</button>`:""}</div>`;
     h += `<div class="rkx-c rkx-h ms">마일스톤</div>`;
@@ -7177,9 +7237,9 @@ function renderRoadmap(){
       h += `<div class="rkx-empty">아직 없습니다. 아래 「＋ ${esc(K.name)} 추가」로 한 줄씩 넣어 주세요.</div>`;
     }
     /* 같은 이름이 두 줄이면 알려 준다 — 이름으로 묶는 구조라 오타가 바로 두 줄이 된다 */
-    const cnt = {}; rows.forEach(r=>{ const n=rkNorm(r.name); cnt[n]=(cnt[n]||0)+1; });
+    const dupCnt = {}; all.forEach(r=>{ const n=rkNorm(r.name); dupCnt[n]=(dupCnt[n]||0)+1; });
     rows.forEach(r=>{
-      const dup = cnt[rkNorm(r.name)] > 1;
+      const dup = dupCnt[rkNorm(r.name)] > 1;
       h += `<div class="rkx-c rkx-n" ${ed?`data-rkre="${r.id}" data-rkdrag="${r.id}" draggable="true"`:""}`
          + ` title="${esc(r.name)}${ed?" (끌어서 순서 바꾸기 · 클릭: 이름·삭제)":""}">`
          + (ed?`<span class="rkx-gr">⠿</span>`:"")
@@ -7197,12 +7257,21 @@ function renderRoadmap(){
       });
     });
     if(ed) h += `<div class="rkx-add" data-rkrnew="1">＋ ${esc(K.name)} 추가</div>`;
-    h += `</div></div>`;
+    h += `</div></div></div>`;
   }
   const grid = document.getElementById("rmGrid");
   grid.style.removeProperty("--rm-cw");
   grid.innerHTML = h;
   if(grid.parentNode) grid.parentNode.classList.add("rkx-fit");   /* 바깥 스크롤을 끈다 — 위 CSS 참조 */
+  {
+    const kid = K ? (K.id + "|" + rkMsCur) : "";   /* 레일을 바꾸면 다른 표다 → 스크롤 처음으로 */
+    const w1 = grid.querySelector(".rkx-wrap");
+    if(w1 && kid && kid === rkScroll.kid){ w1.scrollLeft = rkScroll.x; w1.scrollTop = rkScroll.y; }
+    else { rkScroll.x = 0; rkScroll.y = 0; }
+    rkScroll.kid = kid;
+    /* 사용자가 직접 굴린 것도 바로 적어 둔다 — 다음 렌더가 어디서 불려도 자리를 안 잃는다 */
+    if(w1) w1.addEventListener("scroll", ()=>{ rkScroll.x = w1.scrollLeft; rkScroll.y = w1.scrollTop; }, { passive:true });
+  }
 
   const kept = rkKeptGroups();
   const keptN = kept.reduce((a,g)=>a+(g.items||[]).length,0);
@@ -7270,6 +7339,8 @@ function rkWire(){
     const K = rkCur(); const ed = rmCanEdit();
     const tab = ev.target.closest("[data-rkk]");
     if(tab){ rkSetCur(tab.dataset.rkk); return; }
+    const mb = ev.target.closest("[data-rkms]");
+    if(mb){ rkMsSet(mb.dataset.rkms); return; }
     const nb = ev.target.closest("[data-rknote]");
     if(nb){                                   /* 표준 소요일 메모 — 뷰어는 보기만 */
       rkPopClose();
@@ -7375,9 +7446,12 @@ function rkWire(){
       const pr = document.getElementById("rkPop");
       if(pr) pr.querySelectorAll("[data-rkrv]").forEach(b=>b.onclick=e=>{
         e.stopPropagation();
-        const j = ri + Number(b.dataset.rkrv);
-        if(ri<0 || j<0 || j>=(K.rows||[]).length) return;
-        K.rows.splice(j,0,K.rows.splice(ri,1)[0]);
+        if(ri<0) return;
+        /* 마일스톤 레일로 걸러 보는 중이면 **보이는 줄끼리** 바꿔야 한 칸 움직인 것처럼 보인다 */
+        const vis = (K.rows||[]).map((r,i)=>i).filter(i=>!rkMsCur || rkMsKeyOf(K.rows[i])===rkMsCur);
+        const pos = vis.indexOf(ri), j = vis[pos + Number(b.dataset.rkrv)];
+        if(pos<0 || j===undefined) return;
+        const a = K.rows[ri]; K.rows[ri] = K.rows[j]; K.rows[j] = a;
         rkPopClose(); save(); renderRoadmap();
       });
       /* 고른 종류에 따라 무엇이 유지되고 무엇이 지워지는지 미리 보여 준다 */
@@ -7407,8 +7481,10 @@ function rkWire(){
         ()=>{ const raw = (document.getElementById("rkName")||{}).value||"";
               const names = raw.split(",").map(rkNorm).filter(Boolean);
               if(!names.length){ flashNote("이름을 적어 주세요."); return false; }
+              /* 레일로 M11 을 보고 있는데 미지정으로 넣으면 **넣자마자 사라진다** → 그 마일스톤으로 */
+              const dm = (rkMsCur && rkMsCur!=="-") ? rkMsCur : "";
               names.forEach(n=>{ K.rows = K.rows||[];
-                K.rows.push({ id:rkId("r"), name:n, msId:"", d:{} }); }); });
+                K.rows.push({ id:rkId("r"), name:n, msId:dm, d:{} }); }); });
       return;
     }
     /* 공정 단계 */
@@ -11517,6 +11593,17 @@ function msStripHtml(m){
 }
 /* 목록은 **명칭만** (2026-10-26 사용자 지시). 날짜는 아래 달력이 보여 준다.
    되돌리려면 ms-range 와 msStripHtml(m) 을 다시 끼우면 된다 — 둘 다 그대로 남겨 뒀다. */
+/* 목록 가운데 빈 자리에 **개발 마감·종료일**을 적는다 (2026-12-08, build 2026120810)
+   [stated] "표시된 영역에 개발마감과 종료일자를 기재해주세요." (목록 항목 이름 오른쪽을 동그라미)
+   2026-10-26 의 「목록은 명칭만」 지시를 사용자가 여기서 뒤집었다. 전체 날짜 띠(msStripHtml)는
+   여전히 안 쓰고, 이 두 개만 낸다. */
+function msListDl(m){
+  return `<span class="ms-dl">` + ["dev","end"].map(k=>{
+    const mk = msMk(k), v = m[k]||"";
+    return `<span class="ms-dli" style="--c:${mk.color}" title="${escapeHtml(mk.label)} ${v||"미정"}">`
+      + `<i>${escapeHtml(mk.label)}</i><b class="${v?"":"none"}">${v?escapeHtml(msDateShort(v)):"–"}</b></span>`;
+  }).join("") + `</span>`;
+}
 function renderMsList(){
   document.getElementById("msList").innerHTML = state.milestones.filter(m=>!m.free).map(m=>
     `<div class="ms-item ${m.id===msSelId?'sel':''}" data-msitem="${m.id}" `+
@@ -11524,6 +11611,7 @@ function renderMsList(){
        <div class="ms-top">
          <span class="ms-swatch" style="background:${m.color}"></span>
          <span class="ms-name">${escapeHtml(m.name)}</span>
+         ${msListDl(m)}
          <span class="ms-cnt">${msTasksOf(m.id).length}건</span>
        </div></div>`).join("");
   renderMsTasks();
