@@ -1940,7 +1940,11 @@
      창이 낮으면 .rm-scroll 까지 같이 밀려 탭이 위로 사라졌다. z-index 는 .rkx-cnr(11)보다 높게. */
   .rkx-tabs{ display:flex; gap:7px; margin:0 0 8px; flex-wrap:wrap; align-items:center;
      position:sticky; top:0; z-index:20; background:var(--bg); padding:0 0 7px; }
-  .rkx-tab.note{ margin-left:auto; border-style:dashed; color:var(--muted); font-weight:700; }
+  .rkx-tab.lnk{ margin-left:auto; border-style:dashed; color:var(--muted); font-weight:700; }
+  .rkx-tab.note{ border-style:dashed; color:var(--muted); font-weight:700; }
+  .rkx-tab.rkx-over{ box-shadow:inset 3px 0 0 var(--accent); }
+  .rkx-tab.rkx-over.rt{ box-shadow:inset -3px 0 0 var(--accent); }
+  .rkx-tab[draggable]{ cursor:grab; }
   .rkx-tab{ font-size:12.5px; font-weight:700; padding:7px 16px; border-radius:9px; border:1px solid var(--line);
      background:var(--panel2); color:var(--muted); cursor:pointer; font-family:inherit; white-space:nowrap; }
   .rkx-tab:hover{ border-color:var(--accent); color:var(--text); }
@@ -3288,12 +3292,13 @@
   <div class="modal-bg" id="noticePopup">
     <div class="modal"><h3>📢 공지사항</h3>
       <div id="noticeBody" class="notice-body"></div>
-      <div class="modal-actions"><button class="btn ghost" id="noticeSkipDay">오늘 하루 그만 보기</button><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
+      <div class="modal-actions"><button class="btn ghost" id="noticeSkipDay">오늘 하루 그만 보기</button><button class="btn ghost" id="noticeOffBtn" title="이 브라우저에서 공지 팝업을 띄우지 않습니다">🔕 공지 끄기</button><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
   </div>
   <div class="modal-bg" id="noticeEditModal">
     <div class="modal"><h3>📢 공지사항 편집</h3>
       <div class="msub">여기 입력한 내용이 모든 사용자에게 진입 시 팝업으로 표시됩니다. 비워두면 팝업이 뜨지 않습니다. 줄바꿈은 그대로 표시됩니다.</div>
       <textarea id="noticeText" rows="7" placeholder="공지 내용을 입력하세요" style="width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6;resize:vertical;font-family:inherit;"></textarea>
+      <div class="msub" id="noticeOffRow" style="margin:12px 0 0"></div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn ghost" data-close>취소</button><button class="btn" id="noticeSaveBtn">저장</button></div></div></div>
   </div>
   <div class="modal-bg" id="askModal">
@@ -5483,7 +5488,23 @@ document.getElementById("catMgrList").addEventListener("click", e=>{
 let noticeEvaluated=false;
 function noticeToday(){ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
 function noticeToken(){ return noticeToday()+"::"+((state.notice&&state.notice.updatedAt)||""); }
-function openNoticeEdit(){ document.getElementById("noticeText").value=(state.notice&&state.notice.text)||""; noticeEditModal.classList.add("show"); }
+/* 공지 팝업 끄기 (2026-12-08, build 2026120813)
+   [stated] "일일 공지사항은 아예 Off 할 수 있는 기능 추가해주세요."
+   **이 브라우저에서만** 끈다(localStorage). state 에 넣으면 한 사람이 끄면 전원이 못 본다. [[local_view_state]]
+   다시 켜는 길은 메뉴 「📢 공지」 → 편집창 아래 토글. 끈 뒤 돌아올 길이 없으면 안 된다. */
+const noticeIsOff = () => { try{ return localStorage.getItem("notice_off")==="1"; }catch(_){ return false; } };
+function noticeSetOff(v){ try{ if(v) localStorage.setItem("notice_off","1"); else localStorage.removeItem("notice_off"); }catch(_){} }
+function paintNoticeOff(){
+  const el=document.getElementById("noticeOffRow"); if(!el) return;
+  const off=noticeIsOff();
+  el.innerHTML = `이 브라우저에서 공지 팝업 <b style="color:${off?"#f87171":"#10b981"}">${off?"꺼짐":"켜짐"}</b>`
+    + ` <button class="btn ghost sm" id="noticeOffTgl" style="margin-left:9px">${off?"🔔 다시 켜기":"🔕 끄기"}</button>`
+    + `<br><span style="opacity:.75">내 브라우저에만 적용됩니다 — 다른 사람에게는 그대로 뜹니다.</span>`;
+  const t=document.getElementById("noticeOffTgl");
+  if(t) t.onclick=()=>{ noticeSetOff(!off); paintNoticeOff();
+    flashNote(off?"공지 팝업을 다시 켰습니다.":"공지 팝업을 껐습니다. 메뉴 📢 공지 에서 다시 켤 수 있습니다."); };
+}
+function openNoticeEdit(){ document.getElementById("noticeText").value=(state.notice&&state.notice.text)||""; paintNoticeOff(); noticeEditModal.classList.add("show"); }
 document.getElementById("noticeBtn").onclick=openNoticeEdit;
 document.getElementById("noticeSaveBtn").onclick=function(){
   const v=(document.getElementById("noticeText").value||"").replace(/\s+$/,"");
@@ -5493,8 +5514,11 @@ document.getElementById("noticeSaveBtn").onclick=function(){
   noticeEvaluated=false; evalNotice(); // 편집자에게 바로 미리보기
 };
 document.getElementById("noticeSkipDay").onclick=function(){ try{ localStorage.setItem("notice_skip", noticeToken()); }catch(_){} closeModals(); };
+document.getElementById("noticeOffBtn").onclick=function(){ noticeSetOff(true); closeModals();
+  flashNote("공지 팝업을 껐습니다. 메뉴 📢 공지 에서 다시 켤 수 있습니다."); };
 function evalNotice(){
   if(noticeEvaluated) return true;
+  if(noticeIsOff()){ noticeEvaluated=true; return true; }      /* 아예 끈 상태 — 재시도 루프도 멈춘다 */
   const nt=state.notice && state.notice.text && state.notice.text.trim();
   if(!nt) return false;               // 아직 상태 미도착 또는 공지 없음
   noticeEvaluated=true;
@@ -7148,6 +7172,27 @@ function rkKeptGroups(){
     return (g.items||[]).length>0;
   });
 }
+/* 발주 로드맵 바로 여는 주소 (2026-12-08, build 2026120811)
+   [stated] "발주 로드맵이 바로 열리는 링크를 복사붙여넣기 할 수 있는 버튼을 제공해주시고."
+   보던 **종류 탭과 마일스톤 레일**까지 담는다. 받는 쪽의 개인 설정(localStorage)을 그 값으로 맞추고 연다.
+   ?task= 가 같이 오면 Task 딥링크가 이긴다 — 둘 다 열면 뒤죽박죽이 된다. */
+function rkShareUrl(){
+  const K = rkCur();
+  const p = new URLSearchParams();
+  p.set("view","roadmap");
+  if(K) p.set("rk", K.id);
+  if(rkMsCur) p.set("rkms", rkMsCur);
+  return location.origin + location.pathname + "?" + p.toString();
+}
+function rkCopyLink(){
+  const url = rkShareUrl();
+  const done = ()=>{ const b=document.getElementById("rkLinkBtn"); if(!b) return;
+    b.textContent="✓ 복사됨"; setTimeout(()=>{ const b2=document.getElementById("rkLinkBtn");
+      if(b2) b2.textContent="🔗 링크"; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(url).then(done).catch(()=>fallbackCopyText(url,done));
+  else fallbackCopyText(url,done);
+}
 function rkKinds(){ rkEnsure(); return (state.roadmap.v2||{}).kinds||[]; }
 function rkCur(){
   const ks = rkKinds(); if(!ks.length) return null;
@@ -7190,10 +7235,13 @@ function renderRoadmap(){
   const esc = s => escapeHtml(String(s==null?"":s));
   let h = `<div class="rkx-tabs">`;
   ks.forEach(k=>{
-    h += `<button type="button" class="rkx-tab${K&&k.id===K.id?" on":""}" data-rkk="${k.id}">`
-       + `${esc(k.name)}<span class="n">${(k.rows||[]).length}</span></button>`;
+    h += `<button type="button" class="rkx-tab${K&&k.id===K.id?" on":""}" data-rkk="${k.id}"`
+       + (ed?` draggable="true" data-rkkdrag="${k.id}" title="끌어서 탭 순서 바꾸기"`:"")
+       + `>${esc(k.name)}<span class="n">${(k.rows||[]).length}</span></button>`;
   });
   if(ed) h += `<button type="button" class="rkx-tab add" data-rknew="1">＋ 종류</button>`;
+  h += `<button type="button" class="rkx-tab lnk" data-rklink="1" id="rkLinkBtn"`
+     + ` title="이 화면(종류 탭·마일스톤 레일)이 바로 열리는 주소를 복사합니다">🔗 링크</button>`;
   {
     const nt = (rm.notes||[]);
     h += `<button type="button" class="rkx-tab note" data-rknote="1"`
@@ -7339,6 +7387,7 @@ function rkWire(){
     const K = rkCur(); const ed = rmCanEdit();
     const tab = ev.target.closest("[data-rkk]");
     if(tab){ rkSetCur(tab.dataset.rkk); return; }
+    if(ev.target.closest("[data-rklink]")){ rkCopyLink(); return; }
     const mb = ev.target.closest("[data-rkms]");
     if(mb){ rkMsSet(mb.dataset.rkms); return; }
     const nb = ev.target.closest("[data-rknote]");
@@ -7522,6 +7571,9 @@ function rkWire(){
       const ks = rkKinds(), i = ks.findIndex(x=>x.id===ke.dataset.rkke); if(i<0) return;
       const kk = ks[i];
       rkPopOpen(ke, `<label>종류 이름</label><input type="text" id="rkName" value="${esc2(kk.name)}">`
+        + `<div class="rmp-hint">탭 순서: <button class="btn ghost" data-rkkv="-1" style="padding:3px 9px;font-size:11.5px">◀ 앞으로</button> `
+        + `<button class="btn ghost" data-rkkv="1" style="padding:3px 9px;font-size:11.5px">뒤로 ▶</button>`
+        + ` <span style="opacity:.7">${i+1} / ${ks.length}</span> · 탭을 직접 끌어도 됩니다</div>`
         + `<div class="rmp-hint">삭제하면 이 종류의 <b>${(kk.rows||[]).length}줄</b>이 함께 사라집니다.</div>`
         + rkActs(true),
         del=>{ if(del){ if(ks.length<=1){ flashNote("마지막 종류는 지울 수 없습니다."); return false; }
@@ -7530,6 +7582,14 @@ function rkWire(){
                const v = rkNorm((document.getElementById("rkName")||{}).value);
                if(!v){ flashNote("이름을 비울 수 없습니다."); return false; }
                kk.name = v; });
+      const pk = document.getElementById("rkPop");
+      if(pk) pk.querySelectorAll("[data-rkkv]").forEach(b=>b.onclick=e=>{
+        e.stopPropagation();
+        const j = i + Number(b.dataset.rkkv);
+        if(j<0 || j>=ks.length) return;
+        ks.splice(j,0,ks.splice(i,1)[0]);          /* ks 는 state.roadmap.v2.kinds 그 자체다 */
+        rkPopClose(); save(); renderRoadmap();
+      });
       return;
     }
     /* 종류 추가 */
@@ -7551,31 +7611,65 @@ function rkWire(){
   /* ===== 줄 끌어서 순서 바꾸기 =====
      행 전체가 아니라 **왼쪽 이름 칸**만 끈다(한 줄 = grid 칸 여러 개라 행 래퍼가 없다).
      위/아래 중 어디에 떨굴지는 커서가 칸의 위 절반인지 아래 절반인지로 정한다. */
-  let rkDragId = "";
+  let rkDragId = "", rkDragKind = "";
   const rkDragClear = () => {
     m.querySelectorAll(".rkx-drag").forEach(e=>e.classList.remove("rkx-drag"));
-    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn"));
+    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn","rt"));
   };
   const rkDragCell = t => (t && t.closest) ? t.closest("[data-rkdrag]") : null;
+  const rkDragTab  = t => (t && t.closest) ? t.closest("[data-rkkdrag]") : null;
   m.addEventListener("dragstart", ev=>{
+    rkDragId = rkDragKind = "";
+    if(!rmCanEdit()) return;
+    /* 종류 탭 끌기 (2026-12-08, build 2026120812) [stated] "상단 탭도 순서를 변경할 수 있는 기능" */
+    const t = rkDragTab(ev.target);
+    if(t){ rkDragKind = t.dataset.rkkdrag; t.classList.add("rkx-drag"); rkPopClose();
+           try{ ev.dataTransfer.effectAllowed="move"; ev.dataTransfer.setData("text/plain", rkDragKind); }catch(_){}
+           return; }
     const n = rkDragCell(ev.target);
-    if(!n || !rmCanEdit()){ rkDragId=""; return; }
+    if(!n) return;
     rkDragId = n.dataset.rkdrag;
     n.classList.add("rkx-drag");
     rkPopClose();
     try{ ev.dataTransfer.effectAllowed="move"; ev.dataTransfer.setData("text/plain", rkDragId); }catch(_){}
   });
   m.addEventListener("dragover", ev=>{
+    if(rkDragKind){                                    /* 탭은 **좌우** 절반으로 판단한다 */
+      const t = rkDragTab(ev.target);
+      if(!t || t.dataset.rkkdrag===rkDragKind) return;
+      ev.preventDefault();
+      try{ ev.dataTransfer.dropEffect="move"; }catch(_){}
+      const b = t.getBoundingClientRect(), rt = (ev.clientX - b.left) > b.width/2;
+      m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn","rt"));
+      t.classList.add("rkx-over"); if(rt) t.classList.add("rt");
+      return;
+    }
     if(!rkDragId) return;
     const n = rkDragCell(ev.target);
     if(!n || n.dataset.rkdrag===rkDragId) return;
     ev.preventDefault();
     try{ ev.dataTransfer.dropEffect="move"; }catch(_){}
     const b = n.getBoundingClientRect(), dn = (ev.clientY - b.top) > b.height/2;
-    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn"));
+    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn","rt"));
     n.classList.add("rkx-over"); if(dn) n.classList.add("dn");
   });
   m.addEventListener("drop", ev=>{
+    if(rkDragKind){
+      const t = rkDragTab(ev.target);
+      const src = rkDragKind; rkDragKind = "";
+      const ks = rkKinds();
+      if(!t || !rmCanEdit() || t.dataset.rkkdrag===src){ rkDragClear(); return; }
+      ev.preventDefault();
+      const from = ks.findIndex(k=>k.id===src), to = ks.findIndex(k=>k.id===t.dataset.rkkdrag);
+      if(from<0 || to<0){ rkDragClear(); return; }
+      const b = t.getBoundingClientRect();
+      let ins = ((ev.clientX - b.left) > b.width/2) ? to+1 : to;
+      const item = ks.splice(from,1)[0];
+      if(ins > from) ins--;
+      ks.splice(ins,0,item);
+      rkDragClear(); save(); renderRoadmap();
+      return;
+    }
     if(!rkDragId) return;
     const n = rkDragCell(ev.target);
     const K = rkCur();
@@ -7592,7 +7686,7 @@ function rkWire(){
     K.rows.splice(ins,0,item);
     rkDragClear(); save(); renderRoadmap();
   });
-  m.addEventListener("dragend", ()=>{ rkDragId=""; rkDragClear(); });
+  m.addEventListener("dragend", ()=>{ rkDragId=""; rkDragKind=""; rkDragClear(); });
 
   /* 바깥을 누르면 팝오버를 닫는다 */
   document.addEventListener("mousedown", ev=>{
@@ -11593,12 +11687,13 @@ function msStripHtml(m){
 }
 /* 목록은 **명칭만** (2026-10-26 사용자 지시). 날짜는 아래 달력이 보여 준다.
    되돌리려면 ms-range 와 msStripHtml(m) 을 다시 끼우면 된다 — 둘 다 그대로 남겨 뒀다. */
-/* 목록 가운데 빈 자리에 **개발 마감·종료일**을 적는다 (2026-12-08, build 2026120810)
+/* 목록 가운데 빈 자리에 **시작일·종료일**을 적는다 (2026-12-08, build 2026120810 → 0814 에서 항목 교체)
    [stated] "표시된 영역에 개발마감과 종료일자를 기재해주세요." (목록 항목 이름 오른쪽을 동그라미)
+   [stated] 바로 뒤에 **"미안. 시작과 종료로 변경해줘"** → 개발(dev) 대신 **시작(start)**.
    2026-10-26 의 「목록은 명칭만」 지시를 사용자가 여기서 뒤집었다. 전체 날짜 띠(msStripHtml)는
    여전히 안 쓰고, 이 두 개만 낸다. */
 function msListDl(m){
-  return `<span class="ms-dl">` + ["dev","end"].map(k=>{
+  return `<span class="ms-dl">` + ["start","end"].map(k=>{
     const mk = msMk(k), v = m[k]||"";
     return `<span class="ms-dli" style="--c:${mk.color}" title="${escapeHtml(mk.label)} ${v||"미정"}">`
       + `<i>${escapeHtml(mk.label)}</i><b class="${v?"":"none"}">${v?escapeHtml(msDateShort(v)):"–"}</b></span>`;
@@ -12770,7 +12865,27 @@ function focusTaskFromUrl(){
     if(tries++<20) setTimeout(attempt,300); // 클라우드 상태 도착 대기
   })();
 }
+function openRoadmapFromUrl(){
+  let q; try{ q=new URLSearchParams(location.search); }catch(_){ return; }
+  if(q.has("task")) return;                       /* Task 딥링크가 우선 */
+  if((q.get("view")||"") !== "roadmap") return;
+  const kid=q.get("rk")||"", sel=q.get("rkms");
+  let tries=0;
+  (function attempt(){
+    const ready = state.roadmap && state.roadmap.v2;
+    if(ready || tries++>=20){
+      try{
+        if(kid) localStorage.setItem(RK_KIND_KEY, kid);
+        if(sel!==null){ if(sel) localStorage.setItem(RK_MS_KEY, sel); else localStorage.removeItem(RK_MS_KEY); }
+      }catch(_){}
+      closeModals(); openRoadmap();
+      return;
+    }
+    setTimeout(attempt,300);                      /* 클라우드 상태 도착 대기 */
+  })();
+}
 focusTaskFromUrl();
+openRoadmapFromUrl();
 showNoticeWithRetry();
 </script>
 <!-- 클라우드(http/https) 배포 시에만 cloud.js 로드 — 로컬 파일(file://)에서는 자동 무시 -->
