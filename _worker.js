@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120821;
+const APP_BUILD = 2026120822;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -910,13 +910,22 @@ async function handleApi(request, env, url, ctx){
     const tid = (row && row.trello_id) || "";
     const nm  = (row && row.name) || "";
     if(!tid) return json({ ok:true, needLink:true, who:target, name:nm, mine: target===user.email });
-    const scan  = await mineScanBoards(env, url.searchParams.get("fresh")==="1");
-    const cards = scan.cards.filter(c => (c.m||[]).indexOf(tid) >= 0)
-                            .map(c => ({ id:c.id, b:c.b, n:c.n, l:c.l, o:c.o, due:c.due, u:c.u, done:c.done }));
-    const items = scan.items.filter(i => i.m === tid)
-                            .map(i => ({ b:i.b, card:i.card, cn:i.cn, u:i.u, n:i.n, due:i.due }));
-    return json({ ok:true, who:target, name:nm, trelloId:tid, at:scan.at,
-                  boards:scan.boards, cards, items, mine: target===user.email });
+    /* ⚠⚠ 여기서 카드를 **다시 추려서** 내보낸다. 스캔에 필드를 더해도 **이 map 에 안 적으면 클라이언트에 안 간다.**
+       2026-12-08: `lc`(보관된 리스트) 를 스캔에만 넣고 여기를 빼먹어서 build 0820·0821 이 아무 효과가 없었다.
+       카드에 새 필드를 더할 때는 반드시 이 줄도 같이 고칠 것. */
+    try{
+      const scan  = await mineScanBoards(env, url.searchParams.get("fresh")==="1");
+      const cards = scan.cards.filter(c => (c.m||[]).indexOf(tid) >= 0)
+                              .map(c => ({ id:c.id, b:c.b, n:c.n, l:c.l, o:c.o, due:c.due, u:c.u, lc:!!c.lc, done:c.done }));
+      const items = scan.items.filter(i => i.m === tid)
+                              .map(i => ({ b:i.b, card:i.card, cn:i.cn, u:i.u, n:i.n, due:i.due }));
+      return json({ ok:true, who:target, name:nm, trelloId:tid, at:scan.at,
+                    boards:scan.boards, cards, items, mine: target===user.email });
+    }catch(e){
+      /* 맨 500 이면 무엇이 터졌는지 알 길이 없다 → 사유를 실어 보낸다 (2026-12-08, build 2026120822) */
+      return json({ error:"스캔 실패", detail:String((e && e.message) || e).slice(0,300),
+                    who:target, name:nm, mine: target===user.email }, 500);
+    }
   }
   /* ===== 회사 명부(org.json) 자동 갱신 — 마스터 전용 (2026-11-23, build 2026112312) =========
      [stated] "회사 명부는 최신화 할려면 어떻게 해야 합니까?" → 자동화 확인 후 제작.
