@@ -7265,11 +7265,13 @@ function renderRoadmap(){
     rkMsCur = sel;
     const rows = sel ? all.filter(r=>rkMsKeyOf(r)===sel) : all;
     if(groups.length >= 2){
+      /* 「전체」가 **맨 위** (2026-12-08, build 2026120817)
+         [stated] "발주 로드맵에서 좌측 탭에서 전체가 최상단으로 해주세요." */
       h += `<div class="rkm-side"><div class="rkm-rail">`
+        + `<button type="button" class="rkm-b all${sel?"":" on"}" data-rkms="">전체<span class="n">${all.length}건</span></button>`
         + groups.map(g=>`<button type="button" class="rkm-b${g.id===sel?" on":""}" data-rkms="${esc(g.id)}"`
             + (g.id===sel && g.color?` style="background:${esc(g.color)}"`:"")
             + ` title="${esc(g.full)} ${g.n}건">${esc(g.label)}<span class="n">${g.n}건</span></button>`).join("")
-        + `<button type="button" class="rkm-b all${sel?"":" on"}" data-rkms="">전체<span class="n">${all.length}건</span></button>`
         + `</div>`;
     } else h += `<div class="rkm-side">`;
     h += `<div class="rkx-wrap"><div class="rkx" style="grid-template-columns:var(--rkx-nw) minmax(96px,110px) repeat(${Math.max(1,st.length)},minmax(118px,1fr))">`;
