@@ -10252,8 +10252,15 @@ function openGx(){ gxModal.classList.add("show"); if(!gxData && !gxLoading) gxLo
   });
   m.addEventListener("input", e=>{
     if(e.target.id==="gxQ"){ gxQ=e.target.value; gxRenderList(); }
-    if(e.target.id==="gxMxQ"){ gxMxQ=e.target.value; clearTimeout(gxWire.t); gxWire.t=setTimeout(()=>{ const pos=e.target.selectionStart; gxRender();
+    if(e.target.id==="gxMxQ"){ gxMxQ=e.target.value;
+      /* 여기도 gxRender() 가 입력칸째 다시 그린다 → **한글 조합 중에는 미룬다** (2026-12-08)
+         조합이 끝나면 아래 compositionend 가 한 번 더 input 을 쏴서 반영한다. */
+      if(e.isComposing) return;
+      clearTimeout(gxWire.t); gxWire.t=setTimeout(()=>{ const pos=e.target.selectionStart; gxRender();
       const el=document.getElementById("gxMxQ"); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(_){} } }, 250); }
+  });
+  m.addEventListener("compositionend", e=>{
+    if(e.target && e.target.id==="gxMxQ"){ try{ e.target.dispatchEvent(new Event("input",{bubbles:true})); }catch(_){} }
   });
 })();
 
@@ -10490,28 +10497,40 @@ async function mineLinkScreen(){
   let j; try{ const r=await fetch("/api/mine/members",{credentials:"same-origin"}); j=await r.json(); }
   catch(_){ el.innerHTML='<div class="dm-empty">트렐로 멤버를 읽지 못했습니다.</div>'; return; }
   if(!j || !j.ok){ el.innerHTML='<div class="dm-empty">'+escapeHtml((j&&j.error)||"읽기 실패")+'</div>'; return; }
-  mineLinkDraw(j, "");
+  mineLinkDraw(j);
 }
-function mineLinkDraw(j, q){
-  const el=document.getElementById("mineBody");
-  const row=(m,on)=>`<div class="mi-pick${on?" on":""}" data-mlink="${escapeHtml(m.id)}">`
-    +`<span class="av">${escapeHtml((m.name||"?").slice(0,1))}</span>`
-    +`<span class="pn">${escapeHtml(m.name||m.user)}</span><span class="un">@${escapeHtml(m.user||"")}</span>`
-    +`${on?'<span style="margin-left:auto;font-size:10px;font-weight:800;color:#fff;background:var(--accent);border-radius:999px;padding:2px 8px">이게 나예요</span>':""}</div>`;
-  const qq=(q||"").trim().toLowerCase();
+/* ⚠⚠ **검색칸을 다시 그리지 말 것 — 한글이 깨진다** (2026-12-08, build 2026120824)
+   [stated] 제보: 트렐로 계정 검색칸에 한글을 치면 「ㅊㅗ」처럼 자모가 분리됨.
+   예전에는 글자 하나마다 `mineLinkDraw` 가 **입력칸을 포함해** innerHTML 을 통째로 갈아끼우고
+   새 입력칸에 focus 를 다시 줬다. 그러면 **IME 조합 상태가 매 타건마다 파괴**돼 자모가 합쳐지지 않는다.
+   (영문은 조합이 없어서 멀쩡해 보인다 — 그래서 늦게 드러났다.)
+   → 입력칸은 **그대로 두고 결과 목록(`#mineQList`)만** 다시 그린다.
+   같은 함정: 마일스톤별 일감 검색(mtPaintBody) · 획득처 매트릭스 검색(아래 isComposing 가드). */
+const mineLinkRow=(m,on)=>`<div class="mi-pick${on?" on":""}" data-mlink="${escapeHtml(m.id)}">`
+  +`<span class="av">${escapeHtml((m.name||"?").slice(0,1))}</span>`
+  +`<span class="pn">${escapeHtml(m.name||m.user)}</span><span class="un">@${escapeHtml(m.user||"")}</span>`
+  +`${on?'<span style="margin-left:auto;font-size:10px;font-weight:800;color:#fff;background:var(--accent);border-radius:999px;padding:2px 8px">이게 나예요</span>':""}</div>`;
+function mineLinkList(j, q){
+  const qq=String(q||"").trim().toLowerCase();
   const list=(j.members||[]).filter(m=>!qq || String(m.name||"").toLowerCase().includes(qq) || String(m.user||"").toLowerCase().includes(qq));
+  return list.map(m=>mineLinkRow(m,false)).join("") || '<div class="dm-empty">없음</div>';
+}
+function mineLinkDraw(j){
+  const el=document.getElementById("mineBody");
   let h=`<div class="msub" style="margin-bottom:10px">내 일감을 모으려면 <b>트렐로 계정</b>을 한 번 확인해야 합니다. 보드 이름 <b>${escapeHtml(j.myName||"")}</b> 으로 찾아 봤습니다.</div>`;
   h += (j.suggest||[]).length
-    ? (j.suggest||[]).map((m,i)=>row(m,i===0)).join("")
+    ? (j.suggest||[]).map((m,i)=>mineLinkRow(m,i===0)).join("")
     : '<div class="dm-empty">이름이 같은 트렐로 계정을 못 찾았습니다. 아래에서 직접 골라 주세요.</div>';
   h += `<div class="mi-sec" style="margin-top:14px">다른 계정이라면 골라 주세요 <em>${(j.members||[]).length}명</em></div>`
-     + `<input id="mineQ" placeholder="이름·아이디 검색" value="${escapeHtml(q||"")}" style="width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 11px;font-size:12.5px;margin-bottom:8px">`
-     + `<div style="max-height:300px;overflow:auto">${list.map(m=>row(m,false)).join("")||'<div class="dm-empty">없음</div>'}</div>`
+     + `<input id="mineQ" placeholder="이름·아이디 검색" style="width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 11px;font-size:12.5px;margin-bottom:8px">`
+     + `<div id="mineQList" style="max-height:300px;overflow:auto">${mineLinkList(j,"")}</div>`
      + `<div class="mi-note">한 번만 정하면 다음부터 바로 열립니다. 잘못 골랐으면 「계정 바꾸기」로 다시 정할 수 있습니다.</div>`;
   el.innerHTML=h;
   const qi=el.querySelector("#mineQ");
-  if(qi) qi.addEventListener("input", e=>{ const v=e.target.value; mineLinkDraw(j, v);
-    const n=document.getElementById("mineQ"); if(n){ n.focus(); n.setSelectionRange(v.length,v.length); } });
+  if(qi) qi.addEventListener("input", e=>{
+    const box=document.getElementById("mineQList");          /* 입력칸은 건드리지 않는다 */
+    if(box) box.innerHTML = mineLinkList(j, e.target.value);
+  });
 }
 async function mineSetLink(tid){
   mineWho="";                                  // /api/mine/link 는 **본인 것만** 바꾼다 — 보기도 내 것으로 되돌린다
