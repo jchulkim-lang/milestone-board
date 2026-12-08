@@ -1938,8 +1938,9 @@
      [stated] "스크롤을 최하단으로 내렸을 때 상단 탭이 무조건 보이게 변경해줘"
      탭은 #rmGrid 안 = .rm-scroll 이 스크롤 주체다. 표(.rkx-wrap)는 자기 스크롤이 따로 있어
      창이 낮으면 .rm-scroll 까지 같이 밀려 탭이 위로 사라졌다. z-index 는 .rkx-cnr(11)보다 높게. */
-  .rkx-tabs{ display:flex; gap:7px; margin:0 0 11px; flex-wrap:wrap; align-items:center;
-     position:sticky; top:0; z-index:20; background:var(--bg); padding:3px 0 8px; }
+  .rkx-tabs{ display:flex; gap:7px; margin:0 0 8px; flex-wrap:wrap; align-items:center;
+     position:sticky; top:0; z-index:20; background:var(--bg); padding:0 0 7px; }
+  .rkx-tab.note{ margin-left:auto; border-style:dashed; color:var(--muted); font-weight:700; }
   .rkx-tab{ font-size:12.5px; font-weight:700; padding:7px 16px; border-radius:9px; border:1px solid var(--line);
      background:var(--panel2); color:var(--muted); cursor:pointer; font-family:inherit; white-space:nowrap; }
   .rkx-tab:hover{ border-color:var(--accent); color:var(--text); }
@@ -1954,11 +1955,12 @@
   #roadmapModal .rm-scroll.rkx-fit > .rm-grid{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
   #roadmapModal .rm-scroll.rkx-fit .rkx-wrap{ flex:1 1 0; min-height:140px; max-height:none; }
   .rkx{ display:grid; grid-auto-rows:min-content; font-size:12px; --rkx-nw:184px; }
+  /* 한 화면에 더 많이 담는다 (2026-12-08, build 2026120807) — 40→34px, 칸 버튼 29→26px */
   .rkx-c{ border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
-     padding:5px 7px; min-height:40px; display:flex; align-items:center; justify-content:center; }
+     padding:3px 6px; min-height:34px; display:flex; align-items:center; justify-content:center; }
   .rkx-c:last-child{ border-right:0; }
   .rkx-h{ position:sticky; top:0; z-index:9; background:var(--panel); font-weight:800; font-size:12px;
-     color:var(--text); border-bottom:1px solid var(--line); min-height:38px; gap:5px; }
+     color:var(--text); border-bottom:1px solid var(--line); min-height:34px; gap:5px; }
   /* 마일스톤 열을 **이름 바로 옆**으로 옮기고 같이 고정한다 (2026-12-08, build 2026120806)
      [stated] 사용자가 맨 오른쪽 마일스톤 열에서 왼쪽으로 화살표를 그려 보냄.
      이름(.rkx-n, left:0)에 이어 붙으므로 left 는 이름 칸 너비다. */
@@ -1991,7 +1993,7 @@
   .rkx-cnr{ position:sticky; left:0; top:0; z-index:11; background:var(--panel); width:var(--rkx-nw);
      border-right:1px solid var(--line); border-bottom:1px solid var(--line);
      font-size:11px; font-weight:800; color:var(--muted); justify-content:flex-start; padding-left:12px; }
-  .rkx-v{ width:100%; height:29px; display:flex; align-items:center; justify-content:center; border-radius:7px;
+  .rkx-v{ width:100%; height:26px; display:flex; align-items:center; justify-content:center; border-radius:7px;
      background:var(--panel2); border:1px solid var(--line); font-size:12.5px; font-weight:700;
      color:var(--text); cursor:pointer; font-family:inherit; }
   .rkx-v:hover{ border-color:var(--accent); }
@@ -2015,7 +2017,7 @@
   /* 줄이 많으면 스크롤 밖으로 밀려 "어떻게 추가하지"가 된다 → 바닥에 붙여 둔다 */
   .rkx-add{ grid-column:1/-1; position:sticky; left:0; bottom:0; z-index:8;
      display:flex; align-items:center; gap:7px;
-     padding:9px 12px; font-size:12px; font-weight:700; color:var(--dim); cursor:pointer;
+     padding:7px 12px; font-size:12px; font-weight:700; color:var(--dim); cursor:pointer;
      border-top:1px solid var(--line); background:var(--panel); }
   .rkx-add:hover{ color:var(--accent); }
   .rkx-empty{ grid-column:1/-1; padding:26px 14px; text-align:center; font-size:12px; color:var(--muted); }
@@ -7132,12 +7134,14 @@ const rkDateShow = d => d ? String(d).slice(5).replace("-","/") : (rmCanEdit() ?
 function renderRoadmap(){
   const ed = rmCanEdit(), ks = rkKinds(), K = rkCur();
   const rm = state.roadmap||{};
-  document.getElementById("rmSub").textContent = ed
-    ? "종류를 고르고, 대상을 한 줄씩 추가합니다 — 칸을 누르면 그 공정의 날짜를, 왼쪽 이름을 끌면 줄 순서를 바꿉니다."
-    : "종류별로 각 대상이 어느 공정까지 갔는지 봅니다. (읽기 전용)";
-  document.getElementById("rmNotes").innerHTML =
-    (rm.notes||[]).map(t=>`<span class="rm-note">${escapeHtml(t)}</span>`).join("") +
-    (ed?`<button class="rm-add" id="rmNoteEdit" title="표준 소요일 메모 편집">✎ 메모</button>`:"");
+  /* 표 높이를 최대한 벌기 위해 **설명 줄과 표준 소요일 줄을 아예 숨긴다** (2026-12-08, build 2026120807)
+     [stated] "탭을 위로 더 끌어올려주고 안에 내용도 더 많이 보여줘. 메모는 별도로 빼주고.
+               상단에 설명 텍스트는 필요 없어"
+     메모(표준 소요일)는 탭 줄 오른쪽 끝의 「📝 메모」 버튼으로 뺐다 — 내용은 그대로 살아 있다.
+     요소 자체는 남겨 둔다(월별 레거시 뷰가 쓴다). 여기서는 display 만 끈다. */
+  const _sub = document.getElementById("rmSub"), _nt = document.getElementById("rmNotes");
+  if(_sub){ _sub.textContent = ""; _sub.style.display = "none"; }
+  if(_nt){ _nt.innerHTML = ""; _nt.style.display = "none"; }
   document.getElementById("rmFilter").innerHTML = "";          /* 월별 뷰의 마일스톤 필터는 안 쓴다 */
   document.getElementById("rmMsBar").innerHTML = "";
 
@@ -7148,6 +7152,12 @@ function renderRoadmap(){
        + `${esc(k.name)}<span class="n">${(k.rows||[]).length}</span></button>`;
   });
   if(ed) h += `<button type="button" class="rkx-tab add" data-rknew="1">＋ 종류</button>`;
+  {
+    const nt = (rm.notes||[]);
+    h += `<button type="button" class="rkx-tab note" data-rknote="1"`
+       + ` title="표준 소요일${nt.length?" — "+esc(nt.join(" · ")):" (아직 없음)"}">📝 메모`
+       + (nt.length?`<span class="n">${nt.length}</span>`:"") + `</button>`;
+  }
   h += `</div>`;
 
   if(!K){
@@ -7260,6 +7270,14 @@ function rkWire(){
     const K = rkCur(); const ed = rmCanEdit();
     const tab = ev.target.closest("[data-rkk]");
     if(tab){ rkSetCur(tab.dataset.rkk); return; }
+    const nb = ev.target.closest("[data-rknote]");
+    if(nb){                                   /* 표준 소요일 메모 — 뷰어는 보기만 */
+      rkPopClose();
+      if(ed) openRmNotePop(nb);
+      else { const nt=((state.roadmap||{}).notes||[]);
+             flashNote(nt.length ? nt.join(" · ") : "표준 소요일 메모가 아직 없습니다."); }
+      return;
+    }
     if(!ed) return;
     const esc2 = s => escapeHtml(String(s==null?"":s));
 
@@ -7860,7 +7878,7 @@ document.getElementById("rmGrid").addEventListener("drop", e=>{
     if(sg!==dg){ src.items=src.items.filter(x=>x.id!==si); if(!Array.isArray(dst.items)) dst.items=[]; dst.items.push(it); } }
   rmDrag=null; save(); renderRoadmap();
 });
-document.addEventListener("click", e=>{ if(rmPopMode && !e.target.closest("#rmPop") && !e.target.closest("[data-rmitem]") && !e.target.closest("[data-rmadd]") && !e.target.closest("[data-rmgedit]") && !e.target.closest("#rmAddGroup") && !e.target.closest("#rmNoteEdit")) closeRmPop(); });
+document.addEventListener("click", e=>{ if(rmPopMode && !e.target.closest("#rmPop") && !e.target.closest("[data-rmitem]") && !e.target.closest("[data-rmadd]") && !e.target.closest("[data-rmgedit]") && !e.target.closest("#rmAddGroup") && !e.target.closest("#rmNoteEdit") && !e.target.closest("[data-rknote]")) closeRmPop(); });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeRmPop(); });
 
 /* ===== 서비스 플랜 (라이브 운영 일정) =====
