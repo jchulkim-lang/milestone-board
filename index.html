@@ -1959,6 +1959,18 @@
      color:var(--text); padding-left:12px; gap:6px; cursor:pointer; }
   .rkx-n:hover{ background:var(--panel2); }
   .rkx-n .w{ font-size:10px; color:#fbbf24; flex:0 0 auto; }
+  /* 줄 순서 바꾸기 (2026-12-08, build 2026120804)
+     [stated] "라인 데이터끼리 위치 이동할 수 있는 기능도 만들어주세요."
+     한 줄은 grid 칸 여러 개라 **행을 통째로 끌 수가 없다** → 왼쪽 이름 칸만 끈다.
+     떨굴 자리는 이름 칸 위/아래 선으로 보여 준다. 팝오버의 ▲▼ 는 같은 일을 하는 정밀 경로. */
+  .rkx-gr{ flex:0 0 auto; color:var(--dim); font-size:11px; letter-spacing:-1px;
+     opacity:.32; cursor:grab; user-select:none; }
+  .rkx-n:hover .rkx-gr{ opacity:.9; }
+  .rkx-n[draggable]:active{ cursor:grabbing; }
+  .rkx-n.rkx-drag{ opacity:.42; }
+  .rkx-n.rkx-over{ box-shadow:inset 0 3px 0 var(--accent); }
+  .rkx-n.rkx-over.dn{ box-shadow:inset 0 -3px 0 var(--accent); }
+  body.readonly .rkx-gr{ display:none; }
   .rkx-cnr{ position:sticky; left:0; top:0; z-index:11; background:var(--panel); width:var(--rkx-nw);
      border-right:1px solid var(--line); border-bottom:1px solid var(--line);
      font-size:11px; font-weight:800; color:var(--muted); justify-content:flex-start; padding-left:12px; }
@@ -1970,7 +1982,19 @@
   .rkx-v.em:hover{ color:var(--accent); }
   .rkx-v.done{ border-left:3px solid #10b981; }
   .rkx-v.near{ border-left:3px solid #fbbf24; }
-  .rkx-v.msv{ color:#fbbf24; font-weight:800; }
+  /* 마일스톤 칸은 **마일스톤 창의 색**을 그대로 쓴다 (2026-12-08, build 2026120804)
+     [stated] "마일스톤 창에 있는 마일스톤 색상을 그대로 발주 로드맵의 마일스톤에 반영해줘."
+     색의 주인은 state.milestones[].color **하나**다 — 여기서 바꾸면 마일스톤 창·간트·탭·대시보드도
+     같이 바뀐다. 로드맵 전용 색을 따로 두면 색이 두 벌이 되어 "창마다 색이 다르다"가 된다. 두지 않았다. */
+  .rkx-v.msv{ color:var(--mc,#fbbf24); font-weight:800;
+     background:var(--mcb,var(--panel2)); border-color:var(--mcd,var(--line)); }
+  /* 라이트에서는 옅은 틴트가 흐려 보인다 → 꽉 채운 칩으로 (월별 뷰 .rm-mb 와 같은 모양) */
+  body.light .rkx-v.msv[style]{ background:var(--mc); border-color:var(--mc); color:#fff; }
+  .rkx-cw{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+  .rkx-cw input[type=color]{ width:40px; height:28px; padding:2px; flex:0 0 auto; }
+  .rkx-sw{ width:17px; height:17px; border-radius:50%; border:1px solid rgba(255,255,255,.24);
+     padding:0; cursor:pointer; flex:0 0 auto; }
+  .rkx-sw:hover{ transform:scale(1.18); }
   /* 줄이 많으면 스크롤 밖으로 밀려 "어떻게 추가하지"가 된다 → 바닥에 붙여 둔다 */
   .rkx-add{ grid-column:1/-1; position:sticky; left:0; bottom:0; z-index:8;
      display:flex; align-items:center; gap:7px;
@@ -7092,7 +7116,7 @@ function renderRoadmap(){
   const ed = rmCanEdit(), ks = rkKinds(), K = rkCur();
   const rm = state.roadmap||{};
   document.getElementById("rmSub").textContent = ed
-    ? "종류를 고르고, 대상을 한 줄씩 추가합니다 — 칸을 누르면 그 공정의 날짜를 넣습니다."
+    ? "종류를 고르고, 대상을 한 줄씩 추가합니다 — 칸을 누르면 그 공정의 날짜를, 왼쪽 이름을 끌면 줄 순서를 바꿉니다."
     : "종류별로 각 대상이 어느 공정까지 갔는지 봅니다. (읽기 전용)";
   document.getElementById("rmNotes").innerHTML =
     (rm.notes||[]).map(t=>`<span class="rm-note">${escapeHtml(t)}</span>`).join("") +
@@ -7129,7 +7153,9 @@ function renderRoadmap(){
     const cnt = {}; rows.forEach(r=>{ const n=rkNorm(r.name); cnt[n]=(cnt[n]||0)+1; });
     rows.forEach(r=>{
       const dup = cnt[rkNorm(r.name)] > 1;
-      h += `<div class="rkx-c rkx-n" ${ed?`data-rkre="${r.id}"`:""} title="${esc(r.name)}${ed?" (클릭: 이름·삭제)":""}">`
+      h += `<div class="rkx-c rkx-n" ${ed?`data-rkre="${r.id}" data-rkdrag="${r.id}" draggable="true"`:""}`
+         + ` title="${esc(r.name)}${ed?" (끌어서 순서 바꾸기 · 클릭: 이름·삭제)":""}">`
+         + (ed?`<span class="rkx-gr">⠿</span>`:"")
          + `${esc(r.name)}${dup?`<span class="w" title="같은 이름이 둘 이상입니다">⚠</span>`:""}</div>`;
       (st.length?st:[null]).forEach(x=>{
         if(!x){ h += `<div class="rkx-c"></div>`; return; }
@@ -7138,7 +7164,9 @@ function renderRoadmap(){
            + ` ${ed?`data-rkd="${r.id}|${x.id}"`:""} title="${esc(x.name)}${d?" · "+d:" · 비어 있음"}">${esc(rkDateShow(d))}</button></div>`;
       });
       const m = rmMsById(r.msId);
+      const mcol = m ? (m.color || "#6366f1") : "";
       h += `<div class="rkx-c"><button type="button" class="rkx-v msv${m?"":" em"}" ${ed?`data-rkm="${r.id}"`:""}`
+         + (m?` style="--mc:${esc(mcol)};--mcb:${esc(mcol)}1f;--mcd:${esc(mcol)}59"`:"")
          + ` title="${m?esc(m.name):"마일스톤 미지정"}">${m?"M"+esc(rmMsBadgeText(m.name)):(ed?"＋":"–")}</button></div>`;
     });
     if(ed) h += `<div class="rkx-add" data-rkrnew="1">＋ ${esc(K.name)} 추가</div>`;
@@ -7237,8 +7265,36 @@ function rkWire(){
       const row = rkFindRow(mc.dataset.rkm); if(!row) return;
       const opts = `<option value="">미지정</option>`
         + rmMsList().map(x=>`<option value="${esc2(x.id)}" ${x.id===row.msId?"selected":""}>${esc2(x.name)}</option>`).join("");
-      rkPopOpen(mc, `<label>${esc2(row.name)} · 타겟 마일스톤</label><select id="rkMs">${opts}</select>` + rkActs(false),
-        ()=>{ row.msId = (document.getElementById("rkMs")||{}).value||""; });
+      const cur0 = rmMsById(row.msId);
+      rkPopOpen(mc, `<label>${esc2(row.name)} · 타겟 마일스톤</label><select id="rkMs">${opts}</select>`
+        + `<div id="rkMsCw"><label>마일스톤 색</label><div class="rkx-cw">`
+        + `<input type="color" id="rkMsColor" value="${esc2((cur0&&cur0.color)||"#6366f1")}">`
+        + MS_PALETTE.map(c=>`<button type="button" class="rkx-sw" data-rkmc="${esc2(c)}" style="background:${esc2(c)}" title="${esc2(c)}"></button>`).join("")
+        + `</div><div class="rmp-hint">마일스톤 창·간트·탭에도 같은 색이 적용됩니다.</div></div>`
+        + rkActs(false),
+        ()=>{
+          const id = (document.getElementById("rkMs")||{}).value||"";
+          row.msId = id;
+          /* 색의 주인은 마일스톤 쪽이다 — 로드맵에서 고쳐도 같은 칸을 고친다 */
+          const m2 = rmMsById(id);
+          const c = String((document.getElementById("rkMsColor")||{}).value||"").trim();
+          if(m2 && /^#[0-9a-fA-F]{6}$/.test(c) && c.toLowerCase() !== String(m2.color||"").toLowerCase()){
+            m2.color = c;
+            try{ render(); }catch(_){}   /* 간트·탭·대시보드에도 바로 반영 */
+          }
+        });
+      /* 고른 마일스톤에 따라 색 칸을 바꾼다. 미지정이면 색 칸을 숨긴다 */
+      const msel = document.getElementById("rkMs"), cin = document.getElementById("rkMsColor"),
+            cbox = document.getElementById("rkMsCw");
+      if(msel && cin){
+        const upd = ()=>{ const m2 = rmMsById(msel.value);
+          if(cbox) cbox.style.display = m2 ? "" : "none";
+          if(m2) cin.value = m2.color || "#6366f1"; };
+        msel.onchange = upd; upd();
+      }
+      const pp = document.getElementById("rkPop");
+      if(pp && cin) pp.querySelectorAll("[data-rkmc]").forEach(b=>b.onclick=e=>{
+        e.preventDefault(); e.stopPropagation(); cin.value = b.dataset.rkmc; });
       return;
     }
     /* 라인 이름 */
@@ -7246,8 +7302,12 @@ function rkWire(){
     if(rc){
       const row = rkFindRow(rc.dataset.rkre); if(!row || !K) return;
       const others = rkKinds().filter(k=>k.id!==K.id);
+      const ri = (K.rows||[]).findIndex(x=>x.id===row.id);
       rkPopOpen(rc,
         `<label>이름</label><input type="text" id="rkName" value="${esc2(row.name)}">`
+        + `<div class="rmp-hint">순서: <button class="btn ghost" data-rkrv="-1" style="padding:3px 9px;font-size:11.5px">▲ 위로</button> `
+        + `<button class="btn ghost" data-rkrv="1" style="padding:3px 9px;font-size:11.5px">▼ 아래로</button>`
+        + ` <span style="opacity:.7">${ri+1} / ${(K.rows||[]).length}</span></div>`
         + (others.length
             ? `<label>종류 옮기기</label><select id="rkMove">`
               + `<option value="">${esc2(K.name)} — 그대로 둠</option>`
@@ -7275,6 +7335,15 @@ function rkWire(){
             }
           }
         });
+      /* ▲▼ 는 즉시 적용하고 닫는다 — 단계 머리글의 ◀▶ 와 같은 방식 */
+      const pr = document.getElementById("rkPop");
+      if(pr) pr.querySelectorAll("[data-rkrv]").forEach(b=>b.onclick=e=>{
+        e.stopPropagation();
+        const j = ri + Number(b.dataset.rkrv);
+        if(ri<0 || j<0 || j>=(K.rows||[]).length) return;
+        K.rows.splice(j,0,K.rows.splice(ri,1)[0]);
+        rkPopClose(); save(); renderRoadmap();
+      });
       /* 고른 종류에 따라 무엇이 유지되고 무엇이 지워지는지 미리 보여 준다 */
       const sel = document.getElementById("rkMove");
       if(sel){
@@ -7366,6 +7435,53 @@ function rkWire(){
       return;
     }
   });
+
+  /* ===== 줄 끌어서 순서 바꾸기 =====
+     행 전체가 아니라 **왼쪽 이름 칸**만 끈다(한 줄 = grid 칸 여러 개라 행 래퍼가 없다).
+     위/아래 중 어디에 떨굴지는 커서가 칸의 위 절반인지 아래 절반인지로 정한다. */
+  let rkDragId = "";
+  const rkDragClear = () => {
+    m.querySelectorAll(".rkx-drag").forEach(e=>e.classList.remove("rkx-drag"));
+    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn"));
+  };
+  const rkDragCell = t => (t && t.closest) ? t.closest("[data-rkdrag]") : null;
+  m.addEventListener("dragstart", ev=>{
+    const n = rkDragCell(ev.target);
+    if(!n || !rmCanEdit()){ rkDragId=""; return; }
+    rkDragId = n.dataset.rkdrag;
+    n.classList.add("rkx-drag");
+    rkPopClose();
+    try{ ev.dataTransfer.effectAllowed="move"; ev.dataTransfer.setData("text/plain", rkDragId); }catch(_){}
+  });
+  m.addEventListener("dragover", ev=>{
+    if(!rkDragId) return;
+    const n = rkDragCell(ev.target);
+    if(!n || n.dataset.rkdrag===rkDragId) return;
+    ev.preventDefault();
+    try{ ev.dataTransfer.dropEffect="move"; }catch(_){}
+    const b = n.getBoundingClientRect(), dn = (ev.clientY - b.top) > b.height/2;
+    m.querySelectorAll(".rkx-over").forEach(e=>e.classList.remove("rkx-over","dn"));
+    n.classList.add("rkx-over"); if(dn) n.classList.add("dn");
+  });
+  m.addEventListener("drop", ev=>{
+    if(!rkDragId) return;
+    const n = rkDragCell(ev.target);
+    const K = rkCur();
+    const src = rkDragId; rkDragId = "";
+    if(!n || !K || !rmCanEdit() || n.dataset.rkdrag===src){ rkDragClear(); return; }
+    ev.preventDefault();
+    const from = (K.rows||[]).findIndex(x=>x.id===src);
+    const to   = (K.rows||[]).findIndex(x=>x.id===n.dataset.rkdrag);
+    if(from<0 || to<0){ rkDragClear(); return; }
+    const b = n.getBoundingClientRect();
+    let ins = ((ev.clientY - b.top) > b.height/2) ? to+1 : to;
+    const item = K.rows.splice(from,1)[0];
+    if(ins > from) ins--;                       /* 앞을 빼면 뒤 인덱스가 하나 당겨진다 */
+    K.rows.splice(ins,0,item);
+    rkDragClear(); save(); renderRoadmap();
+  });
+  m.addEventListener("dragend", ()=>{ rkDragId=""; rkDragClear(); });
+
   /* 바깥을 누르면 팝오버를 닫는다 */
   document.addEventListener("mousedown", ev=>{
     const p = document.getElementById("rkPop");
