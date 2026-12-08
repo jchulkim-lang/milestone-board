@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120822;
+const APP_BUILD = 2026120823;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -86,11 +86,18 @@ function mineDone(env, listName){
   const extra=String(env.TRELLO_DONE_LISTS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
   return MINE_DONE_WORDS.concat(extra).some(w=>n.includes(w));
 }
-let mineCache={ at:0, data:null }, mineBusy=null;
+/* ⚠⚠ **요청 사이에 Promise 를 공유하지 말 것** (2026-12-08, build 2026120823)
+   예전에는 동시 스캔을 막으려고 모듈 수준 `mineBusy` 에 진행 중 Promise 를 담아 두고
+   다음 요청이 `await mineBusy` 로 얹혀 갔다. Cloudflare 가 이것을 막는다:
+     "This promise was created by a request that has since ended, so it can never settle."
+     (handle_cross_request_promise_resolution 호환 플래그)
+   → 「내 일감」이 **500** 으로 죽었다(2026-12-08 제보). `mineBusy` 를 걷어냈다.
+   **결과 캐시(`mineCache`, 그냥 객체)는 공유해도 된다** — 금지되는 것은 Promise 다.
+   동시에 둘이 열면 스캔이 두 번 돌 수 있지만 3분 캐시가 있어 실사용에서는 드물다. */
+let mineCache={ at:0, data:null };
 async function mineScanBoards(env, force){
   if(!force && mineCache.data && Date.now()-mineCache.at < MINE_TTL_MS) return mineCache.data;
-  if(mineBusy) return await mineBusy;
-  mineBusy = (async () => {
+  {
     const boards=[{ key:"dev", name:"Dev", id:trelloBoardId(env),   chk:true  },
                   { key:"qa",  name:"QA",  id:trelloQaBoardId(env), chk:false }];
     const out={ at:new Date().toISOString(), boards:[], cards:[], items:[], members:[] };
@@ -143,8 +150,7 @@ async function mineScanBoards(env, force){
                                             .sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko"));
     mineCache={ at:Date.now(), data:out };
     return out;
-  })();
-  try{ return await mineBusy; } finally { mineBusy=null; }
+  }
 }
 /* 이름으로 트렐로 계정 추천 — 공백·괄호를 지우고 견준다. 정확히 같으면 1순위. */
 function mineSuggest(members, myName){
