@@ -10435,6 +10435,14 @@ function ufApplyScan(o, who){
    · 트렐로 계정 연결은 users.trello_id 1칸. 이름으로 추천 → 본인이 1회 확인(2026-11-23 선택).
    · 매니저 이상은 상단에서 사람을 바꿔 남의 일감도 볼 수 있다(서버도 같은 기준으로 막는다). */
 let MINE=null, mineWho="", mineBusyF=false, mineFold={}, minePeople=null, minePeopleTl=null, mineDoneOn=false, mineLpOpen=false, mineBdFold=false;
+/* 보관된 리스트에 남아 있는 카드 (2026-12-08, build 2026120820)
+   [stated] "내 일감 확인할 때 아카이브된 리스트도 노출되는 것 같습니다" → **기본 숨김 + 토글**(사용자 선택).
+   트렐로는 리스트를 보관해도 안의 카드를 열린 채로 둔다 → 서버 filter=open 에 그대로 들어온다.
+   서버가 카드마다 `lc`(리스트 보관됨) 를 준다. 이름 뒤 「(보관됨)」 문자열로 판단하지 말 것.
+   개인 설정이라 localStorage 에만 둔다 [[local_view_state]]. */
+const MINE_ARC_KEY="ms_mine_arc";
+let mineArcOn=false; try{ mineArcOn = localStorage.getItem(MINE_ARC_KEY)==="1"; }catch(_){}
+const mineArcHidden = c => !mineArcOn && !!(c && c.lc);
 /* Dev 리스트 가리기 — [stated] "dev는 내가 보고 싶은 list를 정할 수 있었으면 좋겠어 아예 안보고 싶을 수도 있거든"
    개인 설정이라 localStorage. state 에 넣으면 볼 때마다 D1 쓰기 + 사람마다 달라 서로 덮어쓴다. */
 const MINE_HIDE_KEY="ms_mine_devhide";
@@ -10532,8 +10540,9 @@ function renderMine(){
 
   const today=ymd(new Date()), wk=mineAddDays(today,7);
   const all=(MINE.cards||[]);
-  const cards=all.filter(c=>!(c.b==="dev" && mineDevHide.has(c.l||"")));   // 숨긴 Dev 리스트는 숫자에서도 뺀다
-  const hiddenN=all.length-cards.length;
+  const cards=all.filter(c=>!(c.b==="dev" && mineDevHide.has(c.l||"")) && !mineArcHidden(c));  // 숨긴 Dev 리스트·보관 리스트는 숫자에서도 뺀다
+  const hiddenN=all.filter(c=>c.b==="dev" && mineDevHide.has(c.l||"")).length;
+  const arcN=all.filter(c=>c.lc).length;
   const live=cards.filter(c=>!c.done), done=cards.filter(c=>c.done);
   /* 보드 Task 와 연결된 카드면 마일스톤을 알 수 있다 — 유효 마감 계산에도 쓰므로 먼저 만든다 */
   const taskByCard={}; (state.tasks||[]).forEach(t=>{ if(t && t.trelloCardId) taskByCard[t.trelloCardId]=t; });
@@ -10603,7 +10612,13 @@ function renderMine(){
      + `<div class="mi-bar" style="margin:-4px 0 6px"><button id="mineDoneBtn" class="${mineDoneOn?"on":""}" `
      + `style="${mineDoneOn?"color:#fff;background:var(--accent);border-color:var(--accent)":""}">`
      + `${mineDoneOn?"✓ 완료 포함":"완료 포함"}</button>`
-     + `<span style="opacity:.75">완료 ${done.length}건</span></div>`;
+     + `<span style="opacity:.75">완료 ${done.length}건</span>`
+     + (arcN ? `<button id="mineArcBtn" class="${mineArcOn?"on":""}" `
+         + `style="margin-left:10px;${mineArcOn?"color:#fff;background:var(--accent);border-color:var(--accent)":""}" `
+         + `title="트렐로에서 리스트를 보관(archive)해도 그 안의 카드는 열린 채로 남습니다. 기본은 숨김입니다.">`
+         + `${mineArcOn?"✓ 보관 리스트 포함":"보관 리스트 포함"}</button>`
+         + `<span style="opacity:.75">${mineArcOn?`보관 리스트 ${arcN}건 보는 중`:`보관 리스트 ${arcN}건 숨김`}</span>` : "")
+     + `</div>`;
 
   if(!cards.length && !items.length)
     h += `<div class="dm-empty">트렐로 Dev · QA 보드에서 이 계정이 들어가 있는 열린 카드가 없습니다.</div>`;
@@ -10666,6 +10681,7 @@ function renderMine(){
      + `· 위 노란 줄은 <b>보드(담당자 매트릭스)</b> 쪽입니다 — 빨강은 내 부서 마감이 지났는데 완료 체크가 안 된 것, 노랑은 일정이 안 잡혔는데 마일스톤이 이미 시작된 것. 누르면 보드에서 그 Task 로 갑니다.<br>`
      + `· <b>Dev</b>(왼쪽) 는 트렐로 리스트가 곧 마일스톤이라 마일스톤 순서로, <b>QA</b>(오른쪽) 는 보드에 놓인 리스트 순서로 묶습니다.<br>`
      + `· Dev 의 「⚙ 리스트 고르기」 로 보고 싶은 리스트만 남길 수 있습니다. <b>내 화면에만</b> 적용되고 숫자에서도 빠집니다.<br>`
+     + `· 트렐로에서 <b>리스트를 보관</b>해도 그 안의 카드는 열린 채로 남습니다. 그런 카드는 <b>기본으로 숨기고</b> 「보관 리스트 포함」 으로 켤 수 있습니다.<br>`
      + `· 카드를 누르면 트렐로에서 열립니다. QA 카드에 보드 Task 가 연결돼 있으면 마일스톤 배지가 붙습니다.<br>`
      + `· 「완료」는 카드가 들어 있는 <b>트렐로 리스트 이름</b>으로 판단합니다(완료·Done·Resolved 등).<br>`
      + `· 체크 항목은 <b>Dev 보드</b>만 읽습니다 — QA 보드는 카드가 많아 응답이 너무 커집니다.</div>`;
@@ -10828,7 +10844,11 @@ async function mineBadge(){
     const j=await r.json();
     if(j.needLink){ b.style.display=""; b.className="zero"; b.textContent="연결"; b.title="트렐로 계정을 연결해 주세요"; return; }
     const today=ymd(new Date()), wk=mineAddDays(today,7);
-    const n=(j.cards||[]).filter(c=>!c.done && c.due && c.due<=wk).length;
+    /* [stated] "네 — 화면과 같게" (2026-12-08): 보관 리스트·숨긴 Dev 리스트를 배지에서도 뺀다.
+       안 빼면 열었을 때 목록과 숫자가 안 맞아 "왜 N건이라며?"가 된다. */
+    const n=(j.cards||[]).filter(c=>!c.done && c.due && c.due<=wk
+               && !mineArcHidden(c)
+               && !(c.b==="dev" && mineDevHide.has(c.l||""))).length;
     b.style.display=""; b.className=n?"":"zero"; b.textContent=String(n);
     b.title = n ? ("마감이 지났거나 이번 주 안인 카드 "+n+"건") : "급한 카드 없음";
   }catch(_){}
@@ -10852,6 +10872,9 @@ document.getElementById("mineBody").addEventListener("click", async e=>{
     mineLoad(false).then(renderMine); return; }
   if(e.target.closest("#mineRelink")){ mineLinkScreen(); return; }
   if(e.target.closest("#mineDoneBtn")){ mineDoneOn=!mineDoneOn; renderMine(); return; }
+  if(e.target.closest("#mineArcBtn")){ mineArcOn=!mineArcOn;
+    try{ if(mineArcOn) localStorage.setItem(MINE_ARC_KEY,"1"); else localStorage.removeItem(MINE_ARC_KEY); }catch(_){}
+    renderMine(); mineBadge(); return; }
   if(e.target.closest("#mineLpBtn")){ mineLpOpen=!mineLpOpen; renderMine(); return; }
   if(e.target.closest("[data-bdfold]")){ mineBdFold=!mineBdFold; renderMine(); return; }
   const bg=e.target.closest("[data-bdgo]");

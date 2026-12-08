@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120819;
+const APP_BUILD = 2026120820;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -105,15 +105,20 @@ async function mineScanBoards(env, force){
           trelloFetch(env, `/boards/${b.id}/members?fields=fullName,username`).catch(()=>[]),
         ]);
       }catch(e){ out.boards.push({ key:b.key, name:b.name, error:String(e && e.message || e) }); continue; }
-      const lname={}, lpos={};
-      (lists||[]).forEach((l,i)=>{ if(l && l.id){ lname[l.id]=(l.name||"")+(l.closed?" (보관됨)":""); lpos[l.id]=i; } });
+      const lname={}, lpos={}, lclosed={};
+      (lists||[]).forEach((l,i)=>{ if(l && l.id){ lname[l.id]=(l.name||"")+(l.closed?" (보관됨)":""); lpos[l.id]=i;
+                                                   lclosed[l.id]=!!l.closed; } });
       (mems||[]).forEach(m=>{ if(m && m.id) out.members.push({ id:m.id, name:m.fullName||m.username||"", user:m.username||"" }); });
       const mine=[];
       (cards||[]).forEach(c=>{
         if(!c || !c.id) return;
         const ln=lname[c.idList]||"";
+        /* lc = **보관된 리스트**에 남아 있는 카드. 트렐로는 리스트를 보관해도 카드는 열린 채로 둔다
+           → filter=open 에 그대로 섞여 들어온다. 화면에서 기본으로 숨기려고 깃발을 같이 보낸다.
+           (2026-12-08, build 2026120820 — [stated] "아카이브된 리스트도 노출되는 것 같습니다") */
         mine.push({ id:c.id, b:b.key, n:c.name||"", l:ln, o:(lpos[c.idList]!==undefined?lpos[c.idList]:999), m:c.idMembers||[],
                     due:c.due?String(c.due).slice(0,10):"", u:c.shortUrl||"",
+                    lc: !!lclosed[c.idList],
                     done: !!c.dueComplete || mineDone(env, ln) });
       });
       let nItems=0;
