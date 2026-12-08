@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120814;
+const APP_BUILD = 2026120816;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -207,12 +207,19 @@ async function dmKakaoList(env, emails, text, blocks){
         const uj = await ur.json(); const uid = uj && uj.user && uj.user.id; if(!uid) continue;
         const cr = await fetch("https://api.kakaowork.com/v1/conversations.open", { method:"POST", headers:{ Authorization:"Bearer " + key, "content-type":"application/json" }, body: JSON.stringify({ user_id: uid }) });
         const cj = await cr.json(); const cid = cj && cj.conversation && cj.conversation.id; if(!cid) continue;
-        await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:{ Authorization:"Bearer " + key, "content-type":"application/json" }, body: JSON.stringify({ conversation_id: cid, text, blocks: blk }) });
+        /* 블록이 거부되면(새 inline 속성 등) **글자만으로 한 번 더** 보낸다 — 알림을 통째로 잃지 않게 */
+        const sr = await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:{ Authorization:"Bearer " + key, "content-type":"application/json" }, body: JSON.stringify({ conversation_id: cid, text, blocks: blk }) });
+        let ok = sr && sr.ok;
+        if(ok){ try{ const sj = await sr.json(); if(sj && sj.success === false) ok = false; }catch(_){} }
+        if(!ok){ try{ await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:{ Authorization:"Bearer " + key, "content-type":"application/json" }, body: JSON.stringify({ conversation_id: cid, text }) }); }catch(_){} }
       }catch(_){}
     }
     return;
   }
-  if(env.KAKAO_WEBHOOK_URL){ try{ await fetch(env.KAKAO_WEBHOOK_URL, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ text, blocks: blk }) }); }catch(_){} }
+  if(env.KAKAO_WEBHOOK_URL){ try{
+    const wr = await fetch(env.KAKAO_WEBHOOK_URL, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ text, blocks: blk }) });
+    if(!(wr && wr.ok)) await fetch(env.KAKAO_WEBHOOK_URL, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ text }) });
+  }catch(_){} }
 }
 /* 부관리자 이상(= 마스터 + admin) 이메일. ADMIN_EMAILS(마스터) + users 테이블의 admin/master.
    effectiveRole 이 DB 의 master 를 admin 으로 낮춰 보므로 두 값을 다 긁는다. */
@@ -224,10 +231,21 @@ async function adminEmailsOf(env){
   }catch(_){}
   return [...out];
 }
-/* 세그먼트 배열 → 카카오워크 Text Block(inlines). url 있으면 link(짧은 라벨), 없으면 styled */
+/* 세그먼트 배열 → 카카오워크 Text Block(inlines). url 있으면 link(짧은 라벨), 없으면 styled.
+   styled 인라인은 bold·italic·strike·color(blue|default|grey|red) 를 받는다 (2026-12-08, build 2026120816).
+   [stated] "볼드랑 기울임도 추가해주세요."
+   ⚠ 값이 **있을 때만** 넣는다 — undefined 를 그대로 실어 보내면 거부당할 수 있다.
+   ⚠ 혹시 블록이 거부돼도 알림이 통째로 날아가지 않도록 dmKakaoList 가 **글자만으로 한 번 더** 보낸다. */
 function textBlock(segs){
   return { type:"text", text: segs.map(s=>s.text).join(""),
-    inlines: segs.map(s=> s.url ? { type:"link", text:s.text, url:s.url } : { type:"styled", text:s.text }) };
+    inlines: segs.map(s=>{
+      if(s.url) return { type:"link", text:s.text, url:s.url };
+      const o = { type:"styled", text:s.text };
+      if(s.bold)   o.bold = true;
+      if(s.italic) o.italic = true;
+      if(s.color)  o.color = s.color;
+      return o;
+    }) };
 }
 /* ===== 새 일감 알림 =====
    **신규 티켓이 생길 때만** 카카오워크가 나간다 (2026-12-02 사용자 지시, build 2026120204).
@@ -243,29 +261,79 @@ async function notifyNewTasks(env, oldStr, newStr, who, origin){
   const had = new Set((o.tasks||[]).map(t=> t && t.id).filter(Boolean));
   const fresh = (n.tasks||[]).filter(t=> t && t.id && !had.has(t.id));
   if(!fresh.length || fresh.length > NEW_TASK_MAX_NOTIFY) return;
-  await sendNewTaskMail(env, fresh, (n.notifyEmails||[]), who, origin, n);
+  await sendTaskMail(env, "new", fresh, (n.notifyEmails||[]), who, origin, n);
 }
-/* 실제 발송 — 저장 경로와 트렐로 웹훅이 같이 쓴다. st 는 마일스톤 이름을 붙이려고 받는다. */
-async function sendNewTaskMail(env, tasks, emails, who, origin, st){
+/* ===== 완료 알림 (2026-12-08, build 2026120815) =====
+   [stated] "BR 일감 관리 Bot 현재 신규 생성만 보내고 있는데 완료도 보내줘."
+   사용자 선택: **모양은 신규와 같게(A안)**, 다만 **신규/완료가 한눈에 구분되게** 머리글을 세웠다.
+   받는 사람도 신규와 같은 `state.notifyEmails` 전원.
+   판정: 저장 **전에는 완료가 아니었는데** 저장 후 완료가 된 것만. 완료를 **되돌리면 안 보낸다**.
+     · 개발·네러티브 → 상태 묶음(state.trackStatuses[track])의 done 플래그
+     · 아트·전투     → t.done 체크
+     · 묶음 정보가 없으면 상태 이름이 "완료" 인지로 떨어진다(안전망)
+   새로 만들면서 바로 완료인 것은 **신규 알림만** 나간다(두 통 가지 않게). */
+function taskIsDone(t, st){
+  if(!t) return false;
+  const tr = t.track || "";
+  if(tr==="아트" || tr==="전투") return !!t.done;
+  const list = (((st||{}).trackStatuses)||{})[tr];
+  if(Array.isArray(list) && list.length){
+    const c = list.find(x=> x && x.key === t.status);
+    return !!(c && c.done);
+  }
+  return String(t.status||"") === "완료";
+}
+async function notifyDoneTasks(env, oldStr, newStr, who, origin){
+  if(!env.KAKAO_BOT_KEY && !env.KAKAO_WEBHOOK_URL) return;
+  let o, n; try{ o=JSON.parse(oldStr||"{}"); n=JSON.parse(newStr||"{}"); }catch(_){ return; }
+  const before = new Map();
+  (o.tasks||[]).forEach(t=>{ if(t && t.id) before.set(t.id, t); });
+  const justDone = (n.tasks||[]).filter(t=>{
+    if(!t || !t.id) return false;
+    const b = before.get(t.id);
+    if(!b) return false;                       /* 신규는 신규 알림이 맡는다 */
+    return !taskIsDone(b, o) && taskIsDone(t, n);
+  });
+  if(!justDone.length || justDone.length > NEW_TASK_MAX_NOTIFY) return;
+  await sendTaskMail(env, "done", justDone, (n.notifyEmails||[]), who, origin, n);
+}
+/* 실제 발송 — 신규/완료가 같은 틀을 쓴다. 저장 경로와 트렐로 웹훅이 같이 쓴다.
+   st 는 마일스톤 이름을 붙이려고 받는다. */
+async function sendTaskMail(env, kind, tasks, emails, who, origin, st){
   if(!tasks || !tasks.length) return;
+  const done = (kind === "done");
   const msName={}; (((st||{}).milestones)||[]).forEach(m=>{ if(m) msName[m.id]=m.name; });
-  const head=`🆕 새 일감 ${tasks.length}건 (${who||""})`;
-  const blocks=[{ type:"text", text:head }];
+  /* 머리글이 **푸시 미리보기 첫 줄**이다 → 신규/완료를 맨 앞에 세운다 */
+  const head = (done ? `✅ 【완료】 일감 ${tasks.length}건` : `🆕 【신규】 일감 ${tasks.length}건`)
+             + (who ? ` · ${who}` : "");
+  const dot  = done ? "🟢" : "🟣";
+  /* 머리글은 **굵게** — 푸시 미리보기 첫 줄이자 신규/완료를 가르는 줄이다 */
+  const blocks=[ textBlock([{ text:head, bold:true }]), { type:"divider" } ];
   const preview=[head];
   tasks.slice(0,10).forEach(t=>{
     /* 마일스톤 이름이 이미 「[M11]」 처럼 대괄호를 달고 있다 → 덧씌우면 [[M11]] 이 된다 */
     const ms0=msName[t.milestoneId]||"-";
     const ms=/^\[.*\]$/.test(ms0) ? ms0 : "["+ms0+"]";
     const trello=(t.links && t.links.trello)||"";
-    const segs=[{ text:`🟣 ${ms} ${t.name||"(제목 없음)"}\n📋 Trello ` }];
-    segs.push(trello ? { text:"[LINK]", url:trello } : { text:"링크 없음" });
-    if(origin){ segs.push({ text:`\n🔗 ` }); segs.push({ text:"[바로가기]", url:`${origin}/?task=${encodeURIComponent(t.id)}` }); }
+    const segs=[
+      { text:`${dot} ` },
+      { text:ms, bold:true, color:"grey" },                      /* 마일스톤 — 굵게, 흐리게 */
+      { text:` ${t.name||"(제목 없음)"}`, bold:true },           /* 제목 — 굵게 */
+      { text:`\n📋 Trello `, italic:true, color:"grey" }         /* 라벨 — 기울임 */
+    ];
+    segs.push(trello ? { text:"[LINK]", url:trello } : { text:"링크 없음", italic:true, color:"grey" });
+    if(origin){ segs.push({ text:`\n🔗 `, italic:true, color:"grey" });
+                segs.push({ text:"[바로가기]", url:`${origin}/?task=${encodeURIComponent(t.id)}` }); }
     blocks.push(textBlock(segs)); blocks.push({ type:"divider" });
     preview.push(segs.map(x=>x.text).join(""));
   });
   if(blocks[blocks.length-1].type==="divider") blocks.pop();
   if(tasks.length>10){ const more=`… 외 ${tasks.length-10}건`; blocks.push({ type:"text", text:more }); preview.push(more); }
   await dmKakaoList(env, emails, preview.join("\n"), blocks);
+}
+/* 트렐로 웹훅이 부르던 이름 — 그대로 둔다 */
+async function sendNewTaskMail(env, tasks, emails, who, origin, st){
+  return sendTaskMail(env, "new", tasks, emails, who, origin, st);
 }
 /* 「기획 문의」가 새로 올라오면 **부관리자 이상**에게 알린다 (2026-11-05 사용자 지시).
    상태 변경·완료일 기입은 알리지 않는다 — 그건 올린 사람이 보드에서 보면 된다. */
@@ -1065,6 +1133,7 @@ async function handleApi(request, env, url, ctx){
     }
     if(ctx && ctx.waitUntil){
       ctx.waitUntil(notifyNewTasks(env, cur && cur.data, payload, user.name || user.email, url.origin));
+      ctx.waitUntil(notifyDoneTasks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyNewAsks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyAskStatus(env, cur && cur.data, payload, user.email, user.name || user.email, url.origin));
     }
