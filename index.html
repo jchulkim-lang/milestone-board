@@ -7490,11 +7490,128 @@ function rkWire(){
 }
 rkWire();
 
+/* ===== 구글 시트 「[BR] 전투 제작 및 리소스 관리 · 일정관리」 1회 가져오기 (2026-12-08, build 2026120805)
+   [stated] "위 링크를 보고. 발주 로드맵 최신화해줄 수 있을까요" (시트 A3:R48)
+   시트를 매번 읽을 수는 없다(사내 구글 인증) → **스냅샷을 박아 두고 한 번만** 반영한다.
+   끝났는지는 state.roadmap.v2.imp1208 플래그로 본다. 다음에 또 최신화하려면 새 플래그로 블록을 추가할 것.
+
+   사용자 결정 3가지(2026-12-08):
+     ① 프리미엄 코스튬 열(F·H·J) → 캐릭터에 단계를 더하지 않고 **별도 종류 탭**
+     ② 시트와 보드 값이 다르면 **시트 값으로 덮어쓴다.** 단 시트 칸이 비어 있으면 보드 값을 지우지 않는다
+     ③ M11·M12 양쪽에 있는 몬스터(스톤 드레이크·마석 집합체)는 이름 뒤에 (M11)/(M12) 를 붙여 **두 줄로**
+   ⚠ 여기서 만드는 id 는 전부 **결정적**이어야 한다 — 두 사람이 동시에 열면 랜덤 id 는 한쪽이 통째로 덮인다 [[sync_merge]]
+   ⚠ 시트에만 없는 보드 줄(타키·이격카이토·제피 등)은 **건드리지 않는다.** 지우는 코드를 넣지 말 것 */
+const RKX_IMP_FLAG = "imp1208";
+const RKX_IMP_YEAR = "2026";
+const RKX_IMP = [
+ { key:"c", name:"캐릭터", kid:null, st:["킥오프","가조립","기획조립","최종조립"], rows:[
+   ["엘디스","11",["","","","11/18"]],
+   ["스카디","11",["","","","11/13"]],
+   ["셀레나","12",["","","","11/13"]],
+   ["니샤","12",["11/9","11/20","12/8",""]],
+   ["치즈루","12",["12/1","12/4","12/11","12/18"]],
+   ["엘리제","13",["12/24","","",""]],
+   ["마르티나","13",["12/24","","",""]],
+   ["라스","13",["","","",""]],
+   ["카타리나","13",["","","",""]]
+ ]},
+ { key:"p", name:"프리미엄 코스튬", kid:"rkkpc", st:["가조립","기획조립","최종조립"], rows:[
+   ["엘디스","11",["","","11/18"]],
+   ["스카디","11",["","","11/13"]],
+   ["셀레나","12",["","","11/13"]],
+   ["니샤","12",["11/24","12/8",""]],
+   ["치즈루","12",["12/8","12/11","12/18"]]
+ ]},
+ { key:"m", name:"몬스터", kid:null, st:["킥오프","가조립","기획조립","최종조립"], rows:[
+   ["카미야쿠시","11",["11/25","12/3","12/18",""]],
+   ["거대 고룡","11",["","","12/11",""]],
+   ["볼트키퍼","11",["11/25","12/3","12/24",""]],
+   ["스톤 드레이크 (M11)","11",["11/25","11/27","12/11",""],"스톤 드레이크"],
+   ["마석 집합체 (M11)","11",["11/25","11/27","12/18",""],"마석 집합체"],
+   ["크랙클로","11",["11/25","11/27","12/24",""]],
+   ["그라볼타스","11",["11/25","12/3","12/24",""]],
+   ["샌드엠퍼러","11",["11/25","11/27","12/18",""]],
+   ["고양이 정령","11",["12/2","12/4","12/9",""]],
+   ["서리 파수꾼","11",["12/4","12/8","",""]],
+   ["몬스터 사요","11",["12/4","12/8","",""]],
+   ["바위 전갈","11",["12/4","12/8","",""]],
+   ["모래 골램","11",["12/4","12/8","",""]],
+   ["몬스터 데미아","11",["12/4","12/8","",""]],
+   ["프랑케논","11",["12/4","12/8","",""]],
+   ["이그나르","12",["11/18","11/26","",""]],
+   ["불의 모독자 라스","12",["11/18","11/26","",""]],
+   ["용암 정령","12",["11/18","11/26","",""]],
+   ["용암 슬라임","12",["11/18","11/26","",""]],
+   ["흑바위 정령","12",["11/18","11/26","",""]],
+   ["흑바위 슬라임","12",["11/18","11/26","",""]],
+   ["사탈리스","12",["11/18","11/26","",""]],
+   ["플로션","12",["11/18","11/26","",""]],
+   ["라스","12",["12/2","12/4","",""]],
+   ["스톤 드레이크 (M12)","12",["11/18","11/26","",""]],
+   ["마석 집합체 (M12)","12",["11/18","11/26","",""]],
+   ["우르바스","12",["12/2","12/4","",""]]
+ ]}
+];
+const rkImpDate = v => {
+  const m = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(String(v==null?"":v));
+  return m ? RKX_IMP_YEAR+"-"+("0"+m[1]).slice(-2)+"-"+("0"+m[2]).slice(-2) : "";
+};
+function rkImpSheet(){
+  if(!rmCanEdit()) return false;                       /* 뷰어 화면에 저장 안 된 데이터를 띄우지 않는다 */
+  const rm = state.roadmap; if(!rm || !rm.v2) return false;
+  if(rm.v2[RKX_IMP_FLAG]) return false;
+  const kinds = rm.v2.kinds || (rm.v2.kinds = []);
+  const msByNum = {};
+  rmMsList().forEach(m=>{ const n = String(rmMsBadgeText(m.name)||"").replace(/\D/g,"");
+                          if(n && !msByNum[n]) msByNum[n] = m.id; });
+  let add=0, set=0; const miss=[];
+  RKX_IMP.forEach(blk=>{
+    let K = kinds.find(k=>rkNorm(k.name)===rkNorm(blk.name));
+    if(!K){ K = { id: blk.kid || ("rkk"+blk.key), name: blk.name, stages:[], rows:[] }; kinds.push(K); }
+    K.stages = K.stages||[]; K.rows = K.rows||[];
+    const sid = blk.st.map((n,i)=>{
+      let st = K.stages.find(x=>rkNorm(x.name)===rkNorm(n));
+      if(!st){ st = { id: K.id+"s"+i+"i", name:n }; K.stages.push(st); }
+      return st.id;
+    });
+    blk.rows.forEach((r,ri)=>{
+      const nm = r[0], msn = r[1], ds = r[2], alias = r[3];
+      let row = K.rows.find(x=>rkNorm(x.name)===rkNorm(nm));
+      if(!row && alias){                               /* 「스톤 드레이크」 한 줄이 이미 있으면 (M11) 쪽이 이어받는다 */
+        row = K.rows.find(x=>rkNorm(x.name)===rkNorm(alias));
+        if(row) row.name = nm;
+      }
+      if(!row){ row = { id:"rki1208"+blk.key+ri, name:nm, msId:"", d:{} }; K.rows.push(row); add++; }
+      row.d = row.d || {};
+      ds.forEach((v,i)=>{ const dd = rkImpDate(v);
+        if(dd && row.d[sid[i]] !== dd){ row.d[sid[i]] = dd; set++; } });
+      const mid = msByNum[msn];
+      if(mid) row.msId = mid; else if(msn) miss.push(nm+" (M"+msn+")");
+    });
+    /* 줄 차례를 **시트 차례**로 맞춘다 — 시트에 없는 줄은 있던 차례대로 뒤에 붙인다.
+       (마음에 안 들면 왼쪽 이름을 끌어서 바꾸면 된다) */
+    const ord = {}; blk.rows.forEach((r,i)=>{ ord[rkNorm(r[0])] = i; });
+    K.rows = K.rows
+      .map((r,i)=>({ r, a: ord[rkNorm(r.name)], i }))
+      .sort((x,y)=>{
+        const xa = x.a===undefined, ya = y.a===undefined;
+        if(xa !== ya) return xa ? 1 : -1;            /* 시트에 있는 줄이 먼저 */
+        return (xa ? x.i-y.i : x.a-y.a);
+      })
+      .map(o=>o.r);
+  });
+  rm.v2[RKX_IMP_FLAG] = 1;
+  try{ flashNote("구글 시트 일정을 가져왔습니다 — 줄 "+add+"개 추가 · 날짜 "+set+"건 반영"
+        + (miss.length ? " · 마일스톤 못 찾음 "+miss.length+"건" : "")); }catch(_){}
+  if(miss.length) try{ console.warn("[로드맵 가져오기] 마일스톤을 못 찾은 줄:", miss.join(", ")); }catch(_){}
+  return true;
+}
+
 function openRoadmap(){ if(!state.roadmap) state.roadmap=seedRoadmap();
   /* ⚠ 순서 주의 — 자동 배정을 **먼저** 돌려야 타겟 마일스톤이 공정표로 따라온다.
      거꾸로 하면 마이그레이션 시점에 item.msId 가 아직 undefined 라 전부 미지정이 된다. */
-  const _a = rmAutoAssignMs(), _b = rkEnsure();
-  if((_a||_b) && rmCanEdit()) save();
+  const _a = rmAutoAssignMs(), _b = rkEnsure(), _c = rkImpSheet();
+  if((_a||_b||_c) && rmCanEdit()) save();
   renderRoadmap(); roadmapModal.classList.add("show"); }
 
 /* --- 편집 팝오버 --- */
