@@ -2344,8 +2344,6 @@
        (대비 감사로 적발, 원래부터 있던 문제). **색은 앞의 점에만 남기고 글자는 먹색**으로 — D안 원칙 그대로.
        고른 탭(.on)은 색 바탕 + 흰 글씨라 그대로 둔다. */
   body.light .seg-group .trtab:not(.on)[data-track="개발"],
-  body.light .seg-group .trtab:not(.on)[data-track="아트"],
-  body.light .seg-group .trtab:not(.on)[data-track="전투"],
   body.light .seg-group .trtab:not(.on)[data-track="네러티브"],
   body.light .seg-group .trtab:not(.on)[data-track="멤버"]{ color:#4b5563; }
 
@@ -2542,14 +2540,10 @@
   /* 분류 탭 — 개발/아트 색 구분 */
   .trdot{ width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:middle; }
   .seg-group .trtab.on[data-track="개발"]{ background:linear-gradient(135deg,#3b82f6,#6366f1); box-shadow:0 2px 9px rgba(59,130,246,.45); }
-  .seg-group .trtab.on[data-track="아트"]{ background:linear-gradient(135deg,#ec4899,#a855f7); box-shadow:0 2px 9px rgba(236,72,153,.45); }
-  .seg-group .trtab.on[data-track="전투"]{ background:linear-gradient(135deg,#ef4444,#f97316); box-shadow:0 2px 9px rgba(239,68,68,.45); }
   .seg-group .trtab.on[data-track="네러티브"]{ background:linear-gradient(135deg,#14b8a6,#06b6d4); box-shadow:0 2px 9px rgba(20,184,166,.45); }
   .seg-group .trtab.on[data-track="멤버"]{ background:linear-gradient(135deg,#a78bfa,#6366f1); box-shadow:0 2px 9px rgba(167,139,250,.45); }
   .seg-group .trtab.on .trdot{ background:#fff !important; }
   .seg-group .trtab:not(.on)[data-track="개발"]{ color:#7ea8f0; }
-  .seg-group .trtab:not(.on)[data-track="아트"]{ color:#f08fc2; }
-  .seg-group .trtab:not(.on)[data-track="전투"]{ color:#f0a08f; }
   .seg-group .trtab:not(.on)[data-track="네러티브"]{ color:#7fd9cc; }
   .seg-group .trtab:not(.on)[data-track="멤버"]{ color:#c4b5fd; }
 
@@ -3124,7 +3118,7 @@ body.noassign #planModal [data-spitem],
     <div class="modal"><h3>새 Task 추가</h3><div class="msub">업무 단위와 소속 마일스톤을 정합니다.</div>
       <label>Task 이름</label><input id="taskInput" placeholder="예: 로그인 기능" />
       <label>마일스톤</label><select id="taskMs"></select>
-      <label>분류</label><select id="taskTrack"><option value="개발">개발</option><option value="아트">아트</option><option value="전투">전투</option><option value="네러티브">네러티브</option></select>
+      <label>분류</label><select id="taskTrack"><option value="개발">개발</option><option value="네러티브">네러티브</option></select>
       <label>기획서 링크 (선택)</label><input id="taskPlan" placeholder="https://... (비워도 됩니다)" />
       <label>Trello 링크 (선택)</label><input id="taskTrello" placeholder="https://... (비워도 됩니다)" />
       <div class="msub" style="margin:6px 0 0">다음 단계에서 부서를 지정하고, 부서별로 담당자를 배정합니다.</div>
@@ -3249,7 +3243,7 @@ body.noassign #planModal [data-spitem],
         <button type="button" class="color-pick" id="newDeptColorBtn"><span class="color-dot" id="newDeptColorDot" style="background:#8b5cf6"></span>색상</button>
         <input type="color" id="newDeptColor" value="#8b5cf6" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
         <input type="text" id="newDeptName" placeholder="새 부서명 (예: QA)">
-        <select id="newDeptTrack" class="meta-sel" style="margin:0"><option value="개발">개발</option><option value="아트">아트</option><option value="개발·아트">개발·아트 공용</option></select>
+        <select id="newDeptTrack" class="meta-sel" style="margin:0;display:none"><option value="개발">개발</option></select>
         <button class="meta-btn" id="deptAddNew">＋ 추가</button>
       </div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
@@ -3492,7 +3486,7 @@ const SUPABASE = { url:"", anonKey:"" };
     create policy "all" on milestones for all using (true) with check (true); */
 
 const DEFAULT_DEPARTMENTS = [
-  { key:"기획", color:"#6366f1", tracks:["개발","아트"] }, { key:"서버", color:"#10b981", tracks:["개발"] },
+  { key:"기획", color:"#6366f1", tracks:["개발","네러티브"] }, { key:"서버", color:"#10b981", tracks:["개발"] },
   { key:"UI", color:"#f59e0b", tracks:["개발"] }, { key:"엔진", color:"#ef4444", tracks:["개발"] },
   { key:"클라", color:"#3b82f6", tracks:["개발"] }, { key:"아트", color:"#ec4899", tracks:["개발"] },
   { key:"조립", color:"#14b8a6", tracks:["개발"] },
@@ -3541,14 +3535,17 @@ const DEFAULT_COMBAT_CATEGORIES = [
   { key:"전투시스템", color:"#ef4444" }, { key:"스킬", color:"#f97316" },
   { key:"몬스터AI", color:"#a855f7" }, { key:"밸런스", color:"#22d3ee" },
 ];
-const CATEGORY_TRACKS = ["아트","전투"];               // done을 t.done 플래그로 관리(종류)
+/* 종류 방식(done 을 t.done 플래그로 관리) 분류는 아트·전투뿐이었고 둘 다 2026-12-09 제거됐다.
+   빈 배열이라 isCatTrack 은 항상 false → 모든 분류가 '상태' 방식이다.
+   ⚠ 배열만 비운다. isCatTrack 을 쓰는 지점이 20곳이라 지우면 전부 손봐야 한다. */
+const CATEGORY_TRACKS = [];
 const isCatTrack = tr => CATEGORY_TRACKS.includes(tr);
 // 트랙별 편집 가능한 묶음 목록: 아트·전투=종류, 개발·네러티브=상태
-function listFor(track){ if(track==="아트") return state.artCategories||[]; if(track==="전투") return state.combatCategories||[]; return (state.trackStatuses&&state.trackStatuses[track])||[]; }
-function setList(track, arr){ if(track==="아트") state.artCategories=arr; else if(track==="전투") state.combatCategories=arr; else { if(!state.trackStatuses) state.trackStatuses={}; state.trackStatuses[track]=arr; } }
+function listFor(track){ return (state.trackStatuses&&state.trackStatuses[track])||[]; }
+function setList(track, arr){ if(!state.trackStatuses) state.trackStatuses={}; state.trackStatuses[track]=arr; }
 const catsFor = listFor, setCats = setList;   // 기존 이름 호환
 const statusesFor = track => listFor(track).map(c=>({k:c.key,color:c.color,done:c.done}));
-function allStatusDefs(){ let all=[]; ["개발","아트","전투","네러티브"].forEach(tr=>{ all=all.concat(listFor(tr).map(c=>({k:c.key,color:c.color}))); }); return all.filter((s,i,a)=>a.findIndex(x=>x.k===s.k)===i); }
+function allStatusDefs(){ let all=[]; ["개발","네러티브"].forEach(tr=>{ all=all.concat(listFor(tr).map(c=>({k:c.key,color:c.color}))); }); return all.filter((s,i,a)=>a.findIndex(x=>x.k===s.k)===i); }
 const tsOf = k => allStatusDefs().find(x=>x.k===k) || { k, color:"#64748b" };
 const isDone = t => { if(isCatTrack(t.track)) return !!t.done; const s=listFor(t.track).find(x=>x.key===t.status); return !!(s&&s.done); };
 /* 진행 게이지에 덧붙일 'QA 검증 중' 단계.
@@ -3564,8 +3561,8 @@ function qaStageOf(track){
 const qaLabelOf = st => /qa/i.test(st.key) ? "QA" : (st.key.length>6 ? st.key.slice(0,6) : st.key);
 // 전투 종류 중 아트에서 미러된(아트 종류와 같은 이름) 것인지
 const catIsArtMirror = key => (state.artCategories||[]).some(c=>c.key===key);
-const TRACKS = ["개발","아트","전투","네러티브"];   // 분류 탭 ('콘텐츠'는 2026-08-21 제거)
-const TRACK_COLORS = { "개발":"#3b82f6", "아트":"#ec4899", "전투":"#ef4444", "네러티브":"#14b8a6" };   // 분류 구분 색
+const TRACKS = ["개발","네러티브"];   // 분류 탭 ('콘텐츠' 2026-08-21 · '전투'·'아트' 2026-12-09 제거)
+const TRACK_COLORS = { "개발":"#3b82f6", "네러티브":"#14b8a6" };   // 분류 구분 색
 TRACK_COLORS["멤버"]="#a78bfa";   // 분류 탭에 붙는 뷰(트랙이 아니다 — TRACKS 에는 넣지 말 것)
 const FREE_MS="__free";   // 자유(마일스톤 미지정) 버킷 — 네러티브에서만 노출
 const trackAllowsFree = track => track==="네러티브";
@@ -3850,8 +3847,8 @@ function migrate(){
   if(!Array.isArray(state.notifyEmails)) state.notifyEmails = [];
   if(!state.notice || typeof state.notice!=="object") state.notice = { text:"", updatedAt:"" };
   if(!state.departments || !state.departments.length) state.departments = DEFAULT_DEPARTMENTS.concat(ART_DEPARTMENTS).map(d=>({...d}));
-  state.departments.forEach(d=>{ if(!Array.isArray(d.owners)) d.owners=[]; if(!Array.isArray(d.tracks)||!d.tracks.length) d.tracks = (d.key==="기획")?["개발","아트","전투","네러티브"]:["개발"]; if(!Array.isArray(d.subgroups)) d.subgroups=[]; if(!d.memberGroup||typeof d.memberGroup!=="object") d.memberGroup={}; });
-  { const plan=state.departments.find(d=>d.key==="기획"); if(plan) ["아트","전투","네러티브"].forEach(tr=>{ if(!plan.tracks.includes(tr)) plan.tracks.push(tr); }); }
+  state.departments.forEach(d=>{ if(!Array.isArray(d.owners)) d.owners=[]; if(!Array.isArray(d.tracks)||!d.tracks.length) d.tracks = (d.key==="기획")?["개발","네러티브"]:["개발"]; if(!Array.isArray(d.subgroups)) d.subgroups=[]; if(!d.memberGroup||typeof d.memberGroup!=="object") d.memberGroup={}; });
+  { const plan=state.departments.find(d=>d.key==="기획"); if(plan) ["네러티브"].forEach(tr=>{ if(!plan.tracks.includes(tr)) plan.tracks.push(tr); }); }
   // 아트 전용 부서 1회 시드(기존 데이터에 추가)
   if(!state.artSeeded){ ART_DEPARTMENTS.forEach(ad=>{ if(!state.departments.some(d=>d.key===ad.key)) state.departments.push({...ad, owners:[]}); }); state.artSeeded=true; }
   // 이전에 '클라이언트'로 추가됐던 경우 '스킬 개발'로 이름 정정(배포 전 임시 데이터 대비)
@@ -3929,6 +3926,31 @@ function migrate(){
       const ss=statusesFor("개발"); if(ss.length && !ss.some(x=>x.k===t.status)) t.status=(ss[0]&&ss[0].k)||"대기";
       if(t.milestoneId===FREE_MS && rm) t.milestoneId=rm.id;   // 개발엔 '자유' 버킷이 없음
     }); }
+  /* 분류 '전투' 제거(2026-12-09) — [stated] "분류에서 전투를 제거해주세요."
+     전투는 **아트 Task 의 미러 트랙**이었다. 두 종류가 섞여 있다:
+       ① mirrorOf 가 있는 미러 — 아트 원본의 그림자. 지워도 아트는 그대로. → 삭제
+       ② 전투에서 직접 만든 Task — 진짜 데이터. → '개발'로 이관(콘텐츠 제거와 같은 방식)
+     ⚠ **1회 플래그를 쓰지 않는다**('콘텐츠' 제거와 같은 방식). 해당 Task 가 없으면 아무것도 안 바꾸니
+        공짜이고, 무엇보다 **구버전 탭이 되살려 넣어도 다음 로드에서 다시 지워진다**. 플래그를 쓰면
+        한 번 되살아난 것이 영구히 남는다(APP_MIN_BUILD 가 구버전을 막지 않으므로 실제로 생길 수 있다).
+     ⚠ state.combatCategories 는 **지우지 않고 남긴다** — 롤백 대비('콘텐츠' 때와 같은 방침). */
+  { state.tasks = (state.tasks||[]).filter(t => !(t && t.mirrorOf));   // ① 미러 전부 제거
+    const rm2=state.milestones.find(m=>!m.free), ss2=statusesFor("개발");
+    (state.tasks||[]).forEach(t=>{ if(t.track!=="전투") return;        // ② 미러 아닌 전투 → 개발
+      t.track="개발";
+      if(ss2.length && !ss2.some(x=>x.k===t.status)){
+        const dn = t.done && ss2.find(x=>x.done);
+        t.status = (dn && dn.k) || (ss2[0]&&ss2[0].k) || "대기";
+      }
+      if(t.milestoneId===FREE_MS && rm2) t.milestoneId=rm2.id;         // 개발엔 '자유' 버킷이 없음
+    }); }
+  /* 분류 '아트' 제거(2026-12-09) — [stated] "분류의 아트도 필요없어졌습니다. 발주 로드맵으로 별도 관리하고 있습니다."
+     [stated] 기존 아트 Task 는 **삭제**(사용자 선택 A). 발주 로드맵이 기준이 됐으므로 보드에 같은 일감을 남기지 않는다.
+     ⚠ 보드에서 Task 를 지워도 **트렐로 카드는 지우지 않는다**(상시 규칙) — 여기서도 trelloCardId 만 함께 사라진다.
+     ⚠ 남기는 것: 아트 전용 부서 10개(담당자 명단이 거기 있어 지우면 복구 불가) · state.artCategories(롤백 대비).
+        아트 분류가 없으니 둘 다 화면에 안 나온다.
+     ⚠ 1회 플래그를 쓰지 않는다 — 바로 위 전투 블록과 같은 이유다(구버전 탭이 되살려도 다시 지워진다). */
+  state.tasks = (state.tasks||[]).filter(t => !(t && t.track === "아트"));
   const firstMs=state.milestones[0].id;
   state.tasks.forEach(t=>{ if(!t.kickoff) t.kickoff = t.status && KICKOFFS.some(k=>k.k===t.status) ? t.status : "예정";
     if(!t.track) t.track="개발";   // 미지정만 기본값. 모르는 분류(신버전)라도 덮어쓰지 않음(데이터 보존)
@@ -3978,9 +4000,9 @@ function migrate(){
   reconcileMirrors("init");
 }
 
-/* ===== 아트 → 전투 미러링 (아트가 원본, 단방향) =====
- *  아트 Task마다 전투에 짝 미러를 생성. 아트를 수정하면 미러에 이름·마일스톤·링크·킥오프·완료·기획일정을 전부 덮어씀.
- *  종류(전투 종류)만 전투 소유(아트엔 대응값이 없어서). 아트 삭제 시 미러도 삭제. 전투에서 만든 Task는 미러 아님. */
+/* ===== (폐지) 아트 → 전투 미러링 — 분류 '전투' 제거(2026-12-09)로 생성은 멈췄다 =====
+ *  ensureCombatCat / ensureMirror / syncMirror 는 **호출되지 않는다**. 롤백 참고용으로만 남긴다.
+ *  실제로 도는 것은 아래 reconcileMirrors 하나뿐이고, 그것은 이제 '미러 청소' 전용이다. */
 let mirrorSnap = {};
 function artSig(t){ return JSON.stringify({ n:t.name, m:t.milestoneId, l:t.links||{}, k:t.kickoff, d:!!t.done, s:t.status, g:t.depts||null }); }
 // 아트 종류를 전투 종류 목록에도 보장(없으면 아트 색으로 추가) — 미러가 같은 종류로 묶이게
@@ -4006,16 +4028,18 @@ function syncMirror(art){
   mir.status = art.status;            // 종류도 미러링(아트 종류 그대로)
   ensureCombatCat(art.status);
 }
+/* ===== 분류 「전투」 제거 (2026-12-09, build 2026120908) ==================================
+   [stated] "분류에서 전투를 제거해주세요."
+   전투는 **아트 Task 의 미러 트랙**이었다 — 탭만 지우면 save() 마다 미러가 다시 생긴다.
+   그래서 이 함수를 **청소 전용**으로 바꾼다(호출 지점 2곳은 그대로 둔다).
+   ⚠ 미러는 아트 원본의 그림자라 지워도 아트 쪽은 그대로다. 되살리려면 git 이력에서
+     ensureMirror/syncMirror 를 쓰던 옛 본체를 꺼내고 TRACKS 에 "전투"를 다시 넣으면 된다. */
 function reconcileMirrors(mode){
-  const arts=state.tasks.filter(t=>t.track==="아트");
-  const artIds=new Set(arts.map(a=>a.id));
-  state.tasks = state.tasks.filter(t=> !t.mirrorOf || artIds.has(t.mirrorOf));   // 원본 사라진 미러 제거
-  if(mode==="init"){
-    arts.forEach(a=>{ syncMirror(a); mirrorSnap[a.id]=artSig(a); });   // 로드 시 미러를 아트 원본으로 전체 재동기화(부서 포함)
-  } else {
-    arts.forEach(a=>{ const sig=artSig(a); if(mirrorSnap[a.id]!==sig){ syncMirror(a); mirrorSnap[a.id]=sig; } else { ensureMirror(a); } });
-  }
-  Object.keys(mirrorSnap).forEach(id=>{ if(!artIds.has(id)) delete mirrorSnap[id]; });
+  if(!Array.isArray(state.tasks)) return 0;
+  const n = state.tasks.length;
+  state.tasks = state.tasks.filter(t => !(t && t.mirrorOf));
+  mirrorSnap = {};
+  return n - state.tasks.length;
 }
 /* ===== 동시 편집 안전 병합 (3-way) — 공통 기준 대비 내가 바꾼 Task만 내 것, 상대가 바꾼 Task는 보존 ===== */
 function _clone(o){ return o==null?o:JSON.parse(JSON.stringify(o)); }
@@ -5869,7 +5893,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
-let catMgrTrack="아트", catEditKey=null;
+let catMgrTrack="개발", catEditKey=null;
 function openCatMgr(){ catMgrTrack = headTrack(); catEditKey=null; const h=catMgrModal.querySelector("h3"); if(h) h.textContent=`${catMgrTrack} ${isCatTrack(catMgrTrack)?'종류':'상태'} 관리`; renderCatMgr(); catMgrModal.classList.add("show"); }
 function renderCatMgr(){
   const list=catsFor(catMgrTrack);
@@ -6176,7 +6200,7 @@ document.getElementById("deptAddNew").onclick=()=>{ const name=document.getEleme
   if(!name){ alert("부서명을 입력하세요."); return; }
   if(state.departments.some(d=>d.key===name)){ alert("이미 있는 부서명입니다."); return; }
   const trSel=(document.getElementById("newDeptTrack")||{}).value||"개발";
-  const tracks = trSel==="개발·아트" ? ["개발","아트"] : [trSel];
+  const tracks = [trSel];   /* 「개발·아트 공용」은 아트 분류 제거(2026-12-09)로 없어졌다 */
   state.departments.push({key:name,color,owners:[],tracks}); document.getElementById("newDeptName").value=""; save(); render(); renderDeptMgr(); };
 
 /* 부서별 담당자 헬퍼 */
