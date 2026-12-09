@@ -437,6 +437,72 @@
   .dp-warn{color:#fbbf24;}
   body.light .dp-btn.off{color:#b91c1c;}
   body.light .dp-warn{color:#a16207;}
+  .day-pop{min-width:300px;}
+  .dp-ck{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;color:var(--muted);
+     padding:0 9px 7px;cursor:pointer;}
+  .dp-ck input{width:13px;height:13px;cursor:pointer;}
+  .dp-br{display:inline-flex;gap:11px;margin-top:3px;font-size:11px;font-weight:800;}
+  .dp-today{color:#fbbf24;} .dp-over{color:#f87171;}
+  .dp-btn.send{flex:1 1 auto;background:rgba(99,102,241,.16);border-color:var(--accent);color:#a5b4fc;}
+  body.light .dp-today{color:#a16207;} body.light .dp-over{color:#b91c1c;}
+  body.light .dp-btn.send{background:rgba(99,102,241,.1);color:#4338ca;}
+  /* 📅 날짜별 알림 보내기 (2026-12-09) */
+  /* ⚠ 이 블록은 `.modal{width:380px}` 보다 **위**에 있다 → 같은 특정도면 뒤가 이긴다.
+     그래서 폭은 `.modal.dn-modal` 로 특정도를 올려 둔다. 옮기지 말고 이 형태를 지킬 것. */
+  .modal.dn-modal{width:780px;}
+  .dn-sub2{opacity:.72;}
+  .dn-tools{display:flex;align-items:center;gap:6px;margin:2px 0 10px;flex-wrap:wrap;}
+  .dn-tb{font-size:11.5px;padding:6px 11px;border-radius:8px;background:var(--panel2);
+     border:1px solid var(--line);color:var(--muted);font-weight:700;cursor:pointer;font-family:inherit;}
+  .dn-tb:hover{border-color:var(--accent);color:var(--text);}
+  .dn-sp{flex:1 1 auto;}
+  .dn-note{font-size:10.5px;color:var(--dim);font-weight:700;}
+  .dn-list{border:1px solid var(--line);border-radius:11px;overflow:auto;max-height:46vh;}
+  .dn-row{display:flex;align-items:center;gap:9px;padding:7px 11px;border-bottom:1px solid var(--grid);font-size:12.5px;}
+  .dn-row:last-child{border-bottom:0;}
+  .dn-row.off{opacity:.45;}
+  .dn-ck{margin:0 !important;flex:0 0 auto;display:flex;}
+  .dn-ck input{width:14px !important;height:14px;cursor:pointer;}
+  .dn-d{flex:0 0 64px;text-align:center;font-size:10.5px;font-weight:800;padding:3px 0;border-radius:6px;}
+  .dn-d.over{color:#f87171;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);}
+  .dn-d.tod{color:#fbbf24;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);}
+  .dn-nm{flex:1 1 0;min-width:0;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .dn-dep{flex:0 0 46px;font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;background:var(--panel2);border-radius:6px;padding:3px 0;}
+  .dn-to{flex:0 0 250px;display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
+  .dn-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(99,102,241,.14);
+     border:1px solid rgba(99,102,241,.42);color:#c7d2fe;white-space:nowrap;}
+  .dn-chip.bad{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.45);color:#fbbf24;}
+  .dn-chip b{opacity:.55;margin-left:3px;cursor:pointer;}
+  .dn-chip b:hover{opacity:1;}
+  .dn-add{width:23px;height:23px;border-radius:7px;border:1px dashed var(--line);background:none;
+     color:var(--dim);cursor:pointer;font-size:12px;font-family:inherit;line-height:1;}
+  .dn-add:hover{border-color:var(--accent);color:var(--accent);}
+  .dn-foot{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:11px;font-size:11.5px;color:var(--muted);font-weight:700;}
+  .dn-wc{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 11px;}
+  .dn-wc b{color:var(--text);}
+  .dn-wc.warn{color:#fbbf24;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08);}
+  .dn-msg{font-size:11.5px;font-weight:700;margin-top:9px;line-height:1.6;min-height:0;}
+  .dn-msg.warn{color:#fbbf24;} .dn-msg.err{color:#f87171;} .dn-msg.ok{color:#34d399;}
+  .modal.dn-pv{width:540px;}
+  .pv-box{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px 16px;
+     font-size:12px;line-height:1.7;color:var(--text);max-height:48vh;overflow:auto;}
+  .pv-box hr{border:0;border-top:1px solid var(--line);margin:8px 0;}
+  .pv-g{margin-top:8px;font-size:12px;}
+  .pv-g.over b{color:#f87171;} .pv-g.tod b{color:#fbbf24;}
+  .pv-l{color:var(--text);font-size:11.5px;padding-left:2px;}
+  .pv-l i{font-style:normal;color:var(--muted);font-weight:700;}
+  .pv-l em{font-style:italic;color:#f87171;font-weight:700;}
+  .pv-u{color:var(--accent);font-size:10.5px;padding-left:12px;}
+  .pv-nav{display:flex;justify-content:space-between;align-items:center;margin-top:11px;font-size:11.5px;font-weight:700;color:var(--muted);}
+  .pv-b{background:none;border:0;color:var(--muted);font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 6px;}
+  .pv-b:hover{color:var(--text);}
+  body.light .dn-chip{background:#eef2ff;border-color:#c7d2fe;color:#4338ca;}
+  body.light .dn-chip.bad{background:#fffbeb;border-color:#fcd34d;color:#92400e;}
+  body.light .dn-d.over{color:#b91c1c;background:#fef2f2;border-color:#fecaca;}
+  body.light .dn-d.tod{color:#92400e;background:#fffbeb;border-color:#fde68a;}
+  body.light .dn-msg.warn{color:#a16207;} body.light .dn-msg.err{color:#b91c1c;} body.light .dn-msg.ok{color:#047857;}
+  body.light .pv-l em{color:#b91c1c;}
+
   .kf-pop .kf-hd{font-size:10px;font-weight:800;color:var(--muted);padding:4px 9px 6px;letter-spacing:.2px;}
   .kf-pop .kf-opt{display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;text-align:left;}
   .kf-pop .kf-opt:hover{background:var(--panel2);}
@@ -3038,6 +3104,34 @@
         <button class="linkrow" id="schedRemove" title="이 Task에서 이 부서를 아예 빼냅니다 (일정·담당자도 함께 사라집니다)">✕ 이 Task에서 부서 빼기</button>
         <div class="right"><button class="btn ghost" data-close>취소</button><button class="btn ghost" id="schedUnset" title="부서는 그대로 두고 날짜만 비워 둡니다 (목록에 ‘일정 미정’으로 표시)">일정 미정</button><button class="btn" id="schedSaveOk">저장</button></div></div></div>
   </div>
+  <!-- 📅 날짜별 알림 보내기 (2026-12-09) — 줄마다 받는 사람을 지정한다 -->
+  <div class="modal-bg" id="dnModal">
+    <div class="modal dn-modal"><h3>🔔 날짜별 알림 보내기</h3>
+      <div class="msub" id="dnSub"></div>
+      <div class="dn-tools">
+        <button type="button" class="dn-tb" id="dnAll">전체 선택</button>
+        <button type="button" class="dn-tb" id="dnNone">전체 해제</button>
+        <button type="button" class="dn-tb" id="dnReset" title="받는 사람을 그 부서 담당자로 되돌립니다">담당자로 다시 채우기</button>
+        <span class="dn-sp"></span>
+        <span class="dn-note">받는 사람은 저장되지 않습니다 — 창을 닫으면 사라집니다</span>
+      </div>
+      <div class="dn-list" id="dnList"></div>
+      <div class="dn-foot" id="dnFoot"></div>
+      <div class="dn-msg" id="dnMsg"></div>
+      <div class="modal-actions">
+        <button class="linkrow" id="dnPrevBtn" title="사람마다 받게 될 내용을 그대로 봅니다">👁 미리보기</button>
+        <div class="right"><button class="btn ghost" data-close>닫기</button>
+        <button class="btn" id="dnSendBtn">보내기</button></div></div></div>
+  </div>
+  <div class="modal-bg" id="dnPvModal">
+    <div class="modal dn-pv"><h3 id="dnPvTitle">👁 미리보기</h3>
+      <div class="msub">사람마다 <b>자기 일감만</b> 묶어서 DM 한 통이 갑니다</div>
+      <div class="pv-box" id="dnPvBox"></div>
+      <div class="pv-nav"><button type="button" class="pv-b" id="dnPvL">◀ 이전</button>
+        <span id="dnPvPos"></span><button type="button" class="pv-b" id="dnPvR">다음 ▶</button></div>
+      <div class="modal-actions"><div class="right"><button class="btn ghost" data-close>닫기</button>
+        <button class="btn" id="dnPvSend">이대로 보내기</button></div></div></div>
+  </div>
   <!-- 회사 명부(조직도) 선택 — 회의실 예약의 「참석자 초대」를 그대로 옮겼다 (2026-11-16) -->
   <div class="pick" id="pickModal"><div class="pk">
     <div class="pk-h"><b>담당자 선택</b>
@@ -3595,13 +3689,30 @@ let searchQuery="";   // 필터 텍스트 검색(제목·담당자)
      "일감이 전부 사라졌다"가 된다([[silent-failures]] 계열). 새로고침하면 그냥 풀린다. */
 const DAY_DEPTS=["기획","조립"];
 let dayFilter="";                       // "" = 끔, 아니면 YYYY-MM-DD
+let dayOverOnly=false;                  // 「지난 것만 보기」 — 뷰 상태, 저장 안 함
 const dayCanUse = () => !window.APP_ROLE || window.APP_ROLE==="master";
 const segEndYmd = seg => (seg && (seg.ed || (N ? ymd(dateOf(seg.end)) : ""))) || "";
+/* [stated] 2026-12-09: "금일까지 완료되어야하지만 이미 마감일이 지난 티켓도 함께 분류해주세요."
+   → 매칭이 `=== day` 에서 **`<= day`** 로 바뀌었다. 뜻도 「그날 마감」이 아니라
+     **「그날까지 끝났어야 하는데 아직 안 끝난 것」** 이다. 그래서 옛날 마감이 남아 있으면 매일 걸린다(의도).
+   완료 체크(✓, seg.done)·일정 미정은 그대로 제외한다. */
 function dayHitDepts(t, d){ const day=d||dayFilter; if(!day || !t || !t.depts) return [];
-  /* 완료 체크(✓, seg.done)된 칸은 센다 쳐도 데일리에 띄울 이유가 없다 — 2026-11-25 사용자 지시 */
-  return DAY_DEPTS.filter(k=>{ const g=t.depts[k]; return !!(g && g.on && !g.done && hasSched(g) && segEndYmd(g)===day); }); }
+  return DAY_DEPTS.filter(k=>{ const g=t.depts[k];
+    if(!(g && g.on && !g.done && hasSched(g))) return false;
+    const e=segEndYmd(g); if(!e || e>day) return false;
+    if(dayOverOnly && dayOverOf(g, day)<=0) return false;   /* 「지난 것만 보기」 */
+    return true; }); }
+/* 그 칸이 며칠 지났나 — 0 이면 그날 마감.
+   ⚠ **영업일**로 센다. 보드의 「지연 N일」 칩(taskLateDays)이 영업일 인덱스 차이라서,
+     달력일로 세면 같은 일감에 「지연 2일」과 「3일 지남」이 같이 떠 서로 싸운다.
+     워커(/api/daynotify)도 같은 셈법으로 맞춰 뒀다 — 한쪽만 고치지 말 것. */
+function dayOverOf(g, d){ const day=d||dayFilter, e=segEndYmd(g);
+  if(!day || !e || e>=day || !N) return 0;
+  return Math.max(0, nearestWorkdayIndex(day) - nearestWorkdayIndex(e)); }
+function dayOverMax(t){ let m=0; dayHitDepts(t).forEach(k=>{ const n=dayOverOf(t.depts[k]); if(n>m) m=n; }); return m; }
 function setDayFilter(v){
   dayFilter = v || "";
+  if(!dayFilter) dayOverOnly=false;      /* 해제하면 하위 옵션도 같이 꺼 둔다 */
   /* 기획·조립은 「개발」 분류의 부서다. 아트 탭에서 켜면 0건이 떠 고장처럼 보인다. */
   if(dayFilter && headTrack()!=="개발") trackFilter="개발";
   render();
@@ -4168,7 +4279,7 @@ function noticeRestoredView(){
 }
 function clearAllFilters(){
   deptFilter.clear(); statusFilter.clear(); msFilter.clear(); assigneeFilter.clear();
-  kfFilter.clear(); labelFilter.clear(); prioFilter.clear(); volFilter.clear(); searchQuery=""; lateOnly=false; noteOnly=false; auditOnly=false; dayFilter="";
+  kfFilter.clear(); labelFilter.clear(); prioFilter.clear(); volFilter.clear(); searchQuery=""; lateOnly=false; noteOnly=false; auditOnly=false; dayFilter=""; dayOverOnly=false;
   setFocusDept("__all"); render();
 }
 /* ===== 일감 이름 자동 맞춤 (2026-12-02, build 2026120201) ================================
@@ -4918,19 +5029,24 @@ function dayPopEl(){
   if(p) return p;
   p=document.createElement("div"); p.id="dayPop"; p.className="kf-pop day-pop"; document.body.appendChild(p);
   p.innerHTML =
-    `<div class="kf-hd">날짜별 — 기획·조립 <b>마감일</b>이 그날인 일감만</div>`+
+    `<div class="kf-hd">날짜별 — 기획·조립 마감이 <b>그날까지</b>인 미완료</div>`+
     `<div class="dp-row"><button type="button" class="dp-nav" data-dayshift="-1" title="하루 전(주말 건너뜀)">◀</button>`+
     `<input type="date" id="dayInput"><button type="button" class="dp-nav" data-dayshift="1" title="하루 뒤(주말 건너뜀)">▶</button>`+
     `<button type="button" class="dp-btn" id="dayToday">오늘</button></div>`+
     `<div class="dp-sum" id="daySum"></div>`+
+    `<label class="dp-ck"><input type="checkbox" id="dayOverCk"><span>지난 것만 보기</span></label>`+
     `<div class="dp-row2"><button type="button" class="dp-btn wide" id="dayCopy" title="그날 목록을 클립보드로 — 카카오워크에 그대로 붙여넣으세요">📋 목록 복사</button>`+
-    `<button type="button" class="dp-btn off" id="dayClear">✕ 해제</button></div>`;
+    `<button type="button" class="dp-btn off" id="dayClear">✕ 해제</button></div>`+
+    `<div class="dp-row2"><button type="button" class="dp-btn send" id="dayNotifyBtn" title="일감마다 받는 사람을 골라 카카오워크로 보냅니다">🔔 알림 보내기</button></div>`;
   p.addEventListener("click", ev=>{
     const sh=ev.target.closest("[data-dayshift]");
     if(sh){ ev.stopPropagation(); dayShift(Number(sh.dataset.dayshift)); return; }
     if(ev.target.closest("#dayToday")){ ev.stopPropagation(); setDayFilter(ymd(stripTime(new Date()))); return; }
     if(ev.target.closest("#dayClear")){ ev.stopPropagation(); setDayFilter(""); closeDayPop(); return; }
     if(ev.target.closest("#dayCopy")){ ev.stopPropagation(); copyDayList(); return; }
+    if(ev.target.closest("#dayNotifyBtn")){ ev.stopPropagation(); openDayNotify(); return; }
+    const ck=ev.target.closest("#dayOverCk");
+    if(ck){ ev.stopPropagation(); dayOverOnly=!!ck.checked; render(); return; }
   });
   p.querySelector("#dayInput").addEventListener("change", ev=>{
     const v=ev.target.value;
@@ -4944,12 +5060,15 @@ function renderDayPop(){
   const inp=p.querySelector("#dayInput");
   if(inp && document.activeElement!==inp) inp.value=dayFilter;
   const sum=p.querySelector("#daySum"); if(!sum) return;
-  if(!dayFilter){ sum.innerHTML="날짜를 넣으면 그날 마감인 기획·조립 일감만 남습니다."; return; }
+  const ck=p.querySelector("#dayOverCk"); if(ck) ck.checked=dayOverOnly;
+  if(!dayFilter){ sum.innerHTML="날짜를 넣으면 그날까지 마감인 기획·조립 미완료만 남습니다."; return; }
   const vis=dayVisible();
   const n=k=>vis.filter(t=>dayHitDepts(t).includes(k)).length;
+  const over=vis.filter(t=>dayOverMax(t)>0).length;
   const d=parseYmd(dayFilter);
-  sum.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 마감 · 기획 <b>${n("기획")}</b> · 조립 <b>${n("조립")}</b> · 합 <b>${vis.length}</b>건`
-    + (vis.length?"":`<br><span class="dp-warn">그날 마감인 일감이 없습니다.</span>`);
+  sum.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · 기획 <b>${n("기획")}</b> · 조립 <b>${n("조립")}</b> · 합 <b>${vis.length}</b>건`
+    + (vis.length?`<br><span class="dp-br"><span class="dp-today">● 오늘 마감 ${vis.length-over}</span><span class="dp-over">⚠ 지남 ${over}</span></span>`
+                 : `<br><span class="dp-warn">그날까지 마감인 미완료 일감이 없습니다.</span>`);
 }
 function openDayPop(anchor){
   const p=dayPopEl();
@@ -4970,21 +5089,215 @@ document.addEventListener("click", e=>{ if(!e.target.closest("#dayPop") && !e.ta
 function copyDayList(){
   if(!dayFilter){ flashNote("먼저 날짜를 넣어 주세요."); return; }
   const vis=dayVisible(), d=parseYmd(dayFilter);
-  const head=`📅 ${dayFilter}(${DOW[d.getDay()]}) 마감 · ${vis.length}건`;
-  if(!vis.length){ flashNote("그날 마감인 일감이 없습니다."); return; }
+  if(!vis.length){ flashNote("그날까지 마감인 미완료 일감이 없습니다."); return; }
+  const overN=vis.filter(t=>dayOverMax(t)>0).length;
+  const head=`📅 ${dayFilter}(${DOW[d.getDay()]}) 기준 · ${vis.length}건 (오늘 ${vis.length-overN} · 지남 ${overN})`;
+  /* 부서로 묶는 건 그대로 두고(받는 사람이 다르다) 안에서 **지남이 많은 순**으로 세운다 */
   const blocks=DAY_DEPTS.map(k=>{
-    const rows=vis.filter(t=>dayHitDepts(t).includes(k));
+    const rows=vis.filter(t=>dayHitDepts(t).includes(k))
+                  .map(t=>({ t, over:dayOverOf(t.depts[k]) }))
+                  .sort((a,b)=>b.over-a.over);
     if(!rows.length) return "";
-    return `[${k}] ${rows.length}건\n` + rows.map(t=>{
+    return `[${k}] ${rows.length}건\n` + rows.map(({t,over})=>{
       const g=t.depts[k]||{}, who=(g.assignees||[]).join(", ");
       const url=trelloUrlOf(t);
-      return `· ${t.name||""}${who?" — "+who:""}` + (url?`\n  ${url}`:"");
+      return `· ${t.name||""}${who?" — "+who:""}${over?` (지연 ${over}일)`:""}` + (url?`\n  ${url}`:"");
     }).join("\n");
   }).filter(Boolean).join("\n\n");
   const text=head+"\n\n"+blocks;
   const done=()=>flashNote(`그날 목록 ${vis.length}건을 복사했습니다.`);
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopyText(text,done));
   else fallbackCopyText(text,done);
+}
+
+/* ===== 📅 날짜별 알림 보내기 (2026-12-09, build 2026120901) ================================
+   [stated] "날짜별의 일감들을 나열하고 각 일감별로 직접 고른 사용자에게 알림이 나갈겁니다."
+   [stated] "해당 담당자는 해당 일감의 내용만 알림을 받아야합니다." → 사람별로 **자기 줄만** 묶어 DM 1통.
+   [stated] 자동 발송 없음 — **버튼을 누를 때만** 나간다.
+   · 줄 하나 = **일감 × 부서**. 기획·조립 둘 다 걸리면 두 줄이다(받는 사람이 다르다).
+   · 받는 사람 기본값 = 그 부서 담당자. ＋ 로 회사 명부에서 바꾼다(pickModal mode "dayn").
+   · ⚠ 받는 사람 지정은 **저장하지 않는다** — dayFilter 와 같은 이유. 어제 지정이 남아 오늘 나가면 사고다.
+   · 서버로는 **「누구에게」만** 보낸다. 내용은 /api/daynotify 가 state 를 다시 읽어 만든다. */
+let dn={ rows:[], on:new Set(), to:{}, pv:0, pvNames:[], pvBy:{} };
+let dnOrgMap=null;                        /* 표시명·이름 → 이메일 (ORG 를 한 번만 훑는다) */
+function dnOrgIndex(){
+  if(dnOrgMap || !ORG) return dnOrgMap;
+  dnOrgMap={};
+  Object.keys(ORG.users).forEach(k=>{ const u=ORG.users[k];
+    const e=String(u.email||"").trim(); if(!e) return;
+    dnOrgMap[ORG.disp(u)]=e;
+    if(!dnOrgMap[u.name]) dnOrgMap[u.name]=e; });   /* 동명이인이면 표시명 쪽이 이긴다 */
+  return dnOrgMap;
+}
+const dnMailOf = n => (dnOrgIndex()||{})[n] || "";
+function dnNameOf(mail){
+  const m=dnOrgIndex()||{}; const lo=String(mail||"").toLowerCase();
+  const hit=Object.keys(m).find(k=>String(m[k]).toLowerCase()===lo);
+  return hit || mail;
+}
+const DN_REASON={ "no-user":"명부에 없는 계정", "no-conv":"대화방 열기 실패", "send":"발송 거부",
+                  "fetch":"호출 실패", "no-key":"봇 키 없음" };
+/* 보이는 줄 = 일감 × 부서. 지남이 많은 순. */
+function dnRowsOf(){
+  const out=[];
+  dayVisible().forEach(t=>dayHitDepts(t).forEach(k=>{
+    const g=t.depts[k]; if(!g) return;
+    out.push({ key:t.id+"|"+k, t, k, g, over:dayOverOf(g) }); }));
+  out.sort((a,b)=> b.over-a.over || String(a.t.name||"").localeCompare(String(b.t.name||"")));
+  return out;
+}
+function dnFill(){
+  dn.to={}; dn.on=new Set();
+  dn.rows.forEach(r=>{ const as=(r.g.assignees||[]).slice();
+    dn.to[r.key]=as; if(as.length) dn.on.add(r.key); });
+}
+function dnMsg(t, cls){ const el=document.getElementById("dnMsg"); if(!el) return;
+  el.className="dn-msg "+(cls||""); el.innerHTML=t||""; }
+function openDayNotify(){
+  if(!dayCanUse()) return;
+  if(!dayFilter){ flashNote("먼저 날짜를 넣어 주세요."); return; }
+  const rows=dnRowsOf();
+  if(!rows.length){ flashNote("그날까지 마감인 미완료 일감이 없습니다."); return; }
+  dn={ rows, on:new Set(), to:{}, pv:0, pvNames:[], pvBy:{} };
+  dnFill();
+  closeDayPop();
+  dnMsg("");
+  dnModal.classList.add("show");
+  renderDn();
+  /* 이름 → 이메일을 확인하려면 조직도가 필요하다. 지연 로딩이라 여기서 한 번 받는다. */
+  orgLoad().then(()=>renderDn()).catch(()=>{ renderDn(); dnMsg("조직도를 읽지 못해 이메일을 확인할 수 없습니다 — "+escapeHtml(orgErr||""),"err"); });
+}
+function dnRowHtml(r, i){
+  const on=dn.on.has(r.key), to=dn.to[r.key]||[];
+  const mark = r.over>0 ? `<span class="dn-d over">지연 ${r.over}일</span>`
+                        : `<span class="dn-d tod">오늘</span>`;
+  const chips = to.map((n,j)=>{
+    const bad = !!ORG && !dnMailOf(n);
+    return `<span class="dn-chip ${bad?'bad':''}" title="${bad?'명부에 이메일이 없어 못 보냅니다':escapeHtml(n)}">`
+      + `${escapeHtml(n)}<b data-dndrop="${i}" data-dnj="${j}" title="빼기">✕</b></span>`;
+  }).join("");
+  return `<div class="dn-row ${on?'':'off'}">`
+    + `<label class="dn-ck"><input type="checkbox" ${on?'checked':''} data-dnck="${i}"></label>`
+    + mark
+    + `<span class="dn-nm" title="${escapeHtml(r.t.name||'')}">${escapeHtml(r.t.name||'')}</span>`
+    + `<span class="dn-dep">${escapeHtml(r.k)}</span>`
+    + `<span class="dn-to">${chips}<button type="button" class="dn-add" data-dnadd="${i}" title="받는 사람 고르기 — 회사 명부">＋</button></span>`
+    + `</div>`;
+}
+function renderDn(){
+  if(!dnModal.classList.contains("show")) return;
+  const d=parseYmd(dayFilter);
+  const over=dn.rows.filter(r=>r.over>0).length;
+  const sub=document.getElementById("dnSub");
+  if(sub) sub.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · 기획·조립 <b>${dn.rows.length}</b>건 `
+    + `<span class="dn-sub2">(오늘 ${dn.rows.length-over} · 지남 ${over})</span>`;
+  const list=document.getElementById("dnList");
+  if(list) list.innerHTML=dn.rows.map(dnRowHtml).join("");
+  /* 받는 사람별 집계 — 체크된 줄만 */
+  const cnt={}, noMail=new Set();
+  dn.rows.forEach(r=>{ if(!dn.on.has(r.key)) return;
+    (dn.to[r.key]||[]).forEach(n=>{ if(ORG && !dnMailOf(n)){ noMail.add(n); return; } cnt[n]=(cnt[n]||0)+1; }); });
+  const names=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+  const foot=document.getElementById("dnFoot");
+  if(foot) foot.innerHTML = `<b>받는 사람별</b>`
+    + (names.length ? names.map(n=>`<span class="dn-wc">${escapeHtml(n)} <b>${cnt[n]}건</b></span>`).join("")
+                    : `<span class="dn-wc warn">아직 없습니다</span>`)
+    + [...noMail].map(n=>`<span class="dn-wc warn">${escapeHtml(n)} — 이메일 없음, 안 보냄</span>`).join("");
+  const btn=document.getElementById("dnSendBtn");
+  if(btn && !btn.disabled) btn.textContent = names.length ? `보내기 · ${names.length}명` : "보내기";
+}
+/* 사람 → 그 사람 줄. 미리보기와 발송이 **같은 함수**를 쓴다(보이는 것과 가는 것이 달라지면 안 된다). */
+function dnGroups(){
+  const by={};
+  dn.rows.forEach(r=>{ if(!dn.on.has(r.key)) return;
+    (dn.to[r.key]||[]).forEach(n=>{ if(ORG && !dnMailOf(n)) return; (by[n]=by[n]||[]).push(r); }); });
+  return by;
+}
+dnModal.addEventListener("click", ev=>{
+  const ck=ev.target.closest("[data-dnck]");
+  if(ck){ const r=dn.rows[Number(ck.dataset.dnck)]; if(r){ if(ck.checked) dn.on.add(r.key); else dn.on.delete(r.key); renderDn(); } return; }
+  const dp=ev.target.closest("[data-dndrop]");
+  if(dp){ const r=dn.rows[Number(dp.dataset.dndrop)], j=Number(dp.dataset.dnj);
+    if(r && dn.to[r.key]){ dn.to[r.key].splice(j,1); if(!dn.to[r.key].length) dn.on.delete(r.key); renderDn(); } return; }
+  const ad=ev.target.closest("[data-dnadd]");
+  if(ad){ const r=dn.rows[Number(ad.dataset.dnadd)]; if(r) openPickDayn(r.key); return; }
+  if(ev.target.closest("#dnAll")){ dn.rows.forEach(r=>{ if((dn.to[r.key]||[]).length) dn.on.add(r.key); }); renderDn(); return; }
+  if(ev.target.closest("#dnNone")){ dn.on.clear(); renderDn(); return; }
+  if(ev.target.closest("#dnReset")){ dnFill(); renderDn(); return; }
+  if(ev.target.closest("#dnPrevBtn")){ openDnPreview(); return; }
+  if(ev.target.closest("#dnSendBtn")){ dnSend(); return; }
+});
+/* ===== 미리보기 — 워커의 dayNotifyBody 와 **같은 모양**으로 그린다 ===== */
+function dnPvHtml(name){
+  const rows=(dn.pvBy[name]||[]);
+  const d=parseYmd(dayFilter);
+  const over=rows.filter(r=>r.over>0).sort((a,b)=>b.over-a.over), tod=rows.filter(r=>!r.over);
+  const ln=(r,dot)=>`<div class="pv-l">${dot} <b>${escapeHtml(r.t.name||"(제목 없음)")}</b> <i>— ${escapeHtml(r.k)}</i>`
+      + (r.over?` <em>(지연 ${r.over}일)</em>`:``) + `</div>`
+      + (trelloUrlOf(r.t)?`<div class="pv-u">📋 Trello [LINK]</div>`:``)
+      + `<div class="pv-u">🔗 [바로가기]</div>`;
+  return `<div>⏰ <b>【마감】 내 일감 ${rows.length}건</b> · ${fmt(d)}(${DOW[d.getDay()]}) 기준</div><hr>`
+    + (over.length?`<div class="pv-g over">🔴 <b>지남 ${over.length}건</b></div>`+over.map(r=>ln(r,"🔴")).join(""):"")
+    + (tod.length?`<div class="pv-g tod">🟡 <b>오늘 마감 ${tod.length}건</b></div>`+tod.map(r=>ln(r,"🟡")).join(""):"");
+}
+function renderDnPv(){
+  const names=dn.pvNames; if(!names.length) return;
+  if(dn.pv<0) dn.pv=names.length-1;
+  if(dn.pv>=names.length) dn.pv=0;
+  const n=names[dn.pv];
+  const t=document.getElementById("dnPvTitle"); if(t) t.textContent=`👁 미리보기 — ${n} 님이 받는 내용`;
+  const b=document.getElementById("dnPvBox"); if(b) b.innerHTML=dnPvHtml(n);
+  const po=document.getElementById("dnPvPos"); if(po) po.textContent=`${dn.pv+1} / ${names.length}`;
+  const sb=document.getElementById("dnPvSend"); if(sb) sb.textContent=`이대로 보내기 · ${names.length}명`;
+}
+function openDnPreview(){
+  const by=dnGroups(), names=Object.keys(by).sort((a,b)=>by[b].length-by[a].length);
+  if(!names.length){ dnMsg("보낼 대상이 없습니다 — 받는 사람을 먼저 지정해 주세요.","warn"); return; }
+  dn.pvBy=by; dn.pvNames=names; dn.pv=0;
+  dnPvModal.classList.add("show"); renderDnPv();
+}
+dnPvModal.addEventListener("click", ev=>{
+  if(ev.target.closest("#dnPvL")){ dn.pv--; renderDnPv(); return; }
+  if(ev.target.closest("#dnPvR")){ dn.pv++; renderDnPv(); return; }
+  if(ev.target.closest("#dnPvSend")){ dnPvModal.classList.remove("show"); dnSend(); return; }
+});
+/* ===== 발송 — 서버에는 「누구에게」만 보낸다 ===== */
+async function dnSend(){
+  const bad=new Set(), items=[];
+  dn.rows.forEach(r=>{
+    if(!dn.on.has(r.key)) return;
+    const [tid,dep]=splitIdKey(r.key,"|");
+    const em=[];
+    (dn.to[r.key]||[]).forEach(n=>{ const e=dnMailOf(n);
+      if(!e){ bad.add(n); return; }
+      if(!em.some(x=>x.toLowerCase()===e.toLowerCase())) em.push(e); });
+    if(em.length) items.push({ taskId:tid, dept:dep, emails:em });
+  });
+  const tailBad = bad.size ? ` · 이메일이 없어 뺀 사람: ${[...bad].join(", ")}` : "";
+  if(!items.length){ dnMsg("보낼 대상이 없습니다."+escapeHtml(tailBad), "warn"); return; }
+  const btn=document.getElementById("dnSendBtn");
+  const old=btn?btn.textContent:"";
+  if(btn){ btn.disabled=true; btn.textContent="보내는 중…"; }
+  dnMsg("보내는 중입니다…");
+  try{
+    const r=await fetch("/api/daynotify", { method:"POST", credentials:"same-origin",
+      headers:{ "content-type":"application/json" },
+      body: JSON.stringify({ date:dayFilter, items }) });
+    let j={}; try{ j=await r.json(); }catch(_){}
+    if(!r.ok || !j.ok){ dnMsg("보내지 못했습니다 — "+escapeHtml(j.error||("응답 "+r.status)), "err"); return; }
+    const ok=(j.sent||[]).map(x=>`${escapeHtml(dnNameOf(x.email))} ${x.n}건`);
+    const ng=(j.failed||[]).map(x=>`${escapeHtml(dnNameOf(x.email))}(${DN_REASON[x.reason]||x.reason})`);
+    if(ng.length || bad.size){
+      const w=[]; if(ng.length) w.push(`실패: ${ng.join(", ")}`);
+      if(bad.size) w.push(`이메일이 없어 뺀 사람: ${escapeHtml([...bad].join(", "))}`);
+      dnMsg(`✅ 보냈습니다 — ${ok.join(" · ")||"0명"}<br>⚠ ${w.join(" · ")}`, "warn");
+    }else{
+      dnMsg(`✅ 보냈습니다 — ${ok.join(" · ")}`, "ok");
+      flashNote(`카카오워크 알림을 ${(j.sent||[]).length}명에게 보냈습니다.`);
+      setTimeout(()=>{ dnModal.classList.remove("show"); }, 1400);
+    }
+  }catch(e){ dnMsg("보내지 못했습니다 — "+escapeHtml(String(e&&e.message||e)), "err"); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent=old||"보내기"; } renderDn(); }
 }
 window.addEventListener("resize", closeMsPop);
 
@@ -5402,9 +5715,9 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
-[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
+[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
 let catMgrTrack="아트", catEditKey=null;
@@ -5937,6 +6250,7 @@ function pkSetDept(id, on){
 /* 확인 — 고른 사람을 이 부서 담당자로 넣고, 부서 명단(owners)에 없으면 같이 넣는다 */
 function pkApply(){
   if(pk.mode==="notify"){ pkApplyNotify(); return; }     /* 알림 멤버 고르기 (2026-12-02) */
+  if(pk.mode==="dayn"){ pkApplyDayn(); return; }         /* 날짜별 알림 받는 사람 (2026-12-09) */
   if(!asgCanEdit()){ noticeAsgLock(); return; }
   const t=findTask(pk.tid); if(!t||!pk.dep){ pickModal.classList.remove("show"); return; }
   const seg=t.depts[pk.dep]; if(!seg){ pickModal.classList.remove("show"); return; }
@@ -5963,6 +6277,30 @@ function pkApply(){
    (카카오워크 DM 은 이메일로 사람을 찾는다 — [[kakao-notify]]).
    ⚠ 조직도(org.json)에 없는 사람을 이메일로 직접 넣어 둔 경우가 있다 → **그 사람은 지우지 않는다.**
       조직도에 있는 사람만 이번 선택으로 갈아끼운다. */
+/* ===== 날짜별 알림 — 줄 하나의 받는 사람 고르기 (2026-12-09) =====
+   담당자 피커를 `mode:"dayn"` 으로 빌려 쓴다. 담당자 모드와 달리 **state 를 건드리지 않는다** —
+   고른 결과는 dn.to 에만 들어가고 창을 닫으면 사라진다(저장하지 않기로 한 값). */
+function openPickDayn(key){
+  const r=dn.rows.find(x=>x.key===key); if(!r) return;
+  pk={ tid:"", dep:"", node:"", q:"", sel:new Set(dn.to[key]||[]), exp:new Set(), mode:"dayn", dnKey:key };
+  const q=document.getElementById("pkQ"); if(q) q.value="";
+  const h=pickModal.querySelector(".pk-h b");
+  if(h) h.textContent=`받는 사람 — ${r.t.name||""} · ${r.k}`;
+  pickModal.classList.add("show");
+  renderPick();
+  orgLoad().then(()=>{
+    pk.node=ORG.root; pk.exp=new Set([ORG.root]);
+    (ORG.kids[ORG.root]||[]).forEach(k=>pk.exp.add(k.id));
+    renderPick(); if(q) q.focus();
+  }).catch(()=>renderPick());
+}
+function pkApplyDayn(){
+  const key=pk.dnKey;
+  if(key){ dn.to[key]=[...pk.sel];
+    if(dn.to[key].length) dn.on.add(key); else dn.on.delete(key); }
+  pickModal.classList.remove("show");
+  renderDn();
+}
 function openPickNotify(){
   pk={ tid:"", dep:"", node:"", q:"", sel:new Set(), exp:new Set(), mode:"notify" };
   const q=document.getElementById("pkQ"); if(q) q.value="";

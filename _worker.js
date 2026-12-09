@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120824;
+const APP_BUILD = 2026120901;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -242,6 +242,84 @@ async function adminEmailsOf(env){
   }catch(_){}
   return [...out];
 }
+/* ===== 날짜별 알림 — 한 사람에게 보내고 **결과를 돌려준다** (2026-12-09, build 2026120901) ==========
+   [stated] "제가 지정한 일감의 해당 담당자에게 보내지고, 해당 담당자는 해당 일감의 내용만 알림을 받아야합니다."
+   ⚠ dmKakaoList 는 실패를 **조용히 삼킨다** — 자동 알림이라 그래도 됐다. 이건 사람이 버튼을 눌러 보내는
+     기능이라 "누구에게 갔고 누가 실패했는지"를 돌려줘야 한다. 그래서 따로 짰다.
+     **dmKakaoList 는 건드리지 않는다** — 신규·완료·기획문의 알림이 전부 그걸 쓰고 있다. */
+async function dmKakaoOne(env, email, text, blocks){
+  const key = env.KAKAO_BOT_KEY;
+  if(!key) return { ok:false, reason:"no-key" };
+  const H = { Authorization:"Bearer " + key, "content-type":"application/json" };
+  try{
+    const ur = await fetch("https://api.kakaowork.com/v1/users.find_by_email?email=" + encodeURIComponent(email), { headers:{ Authorization:"Bearer " + key } });
+    const uj = await ur.json(); const uid = uj && uj.user && uj.user.id;
+    if(!uid) return { ok:false, reason:"no-user" };
+    const cr = await fetch("https://api.kakaowork.com/v1/conversations.open", { method:"POST", headers:H, body: JSON.stringify({ user_id: uid }) });
+    const cj = await cr.json(); const cid = cj && cj.conversation && cj.conversation.id;
+    if(!cid) return { ok:false, reason:"no-conv" };
+    const sr = await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:H, body: JSON.stringify({ conversation_id: cid, text, blocks }) });
+    let ok = sr && sr.ok;
+    if(ok){ try{ const sj = await sr.json(); if(sj && sj.success === false) ok = false; }catch(_){} }
+    if(ok) return { ok:true };
+    /* 블록이 거부됐을 수 있다 → **글자만으로 한 번 더** (dmKakaoList 와 같은 안전망) */
+    const r2 = await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:H, body: JSON.stringify({ conversation_id: cid, text }) });
+    let ok2 = r2 && r2.ok;
+    if(ok2){ try{ const j2 = await r2.json(); if(j2 && j2.success === false) ok2 = false; }catch(_){} }
+    return ok2 ? { ok:true, plain:true } : { ok:false, reason:"send" };
+  }catch(e){ return { ok:false, reason:"fetch" }; }
+}
+const DN_DOW = ["일","월","화","수","목","금","토"];
+/* ⚠ 지남 일수는 **영업일**로 센다 — 보드의 「지연 N일」 칩(taskLateDays)이 영업일 인덱스 차이라서
+   달력일로 세면 같은 일감에 두 숫자가 따로 뜬다. 클라이언트 dayOverOf 와 같은 셈법이다.
+   보드의 WORKDAYS 는 **월~금**만 담는다(공휴일은 빼지 않는다 — 표시만 한다).
+   주말 날짜는 가까운 평일로 당긴다(토→금, 일→월) — nearestWorkdayIndex 와 같은 결과. */
+function dnSnapWd(ymd){
+  const t = Date.parse(ymd + "T00:00:00Z"); const w = new Date(t).getUTCDay();
+  if(w === 6) return t - 86400000;        /* 토 → 금 */
+  if(w === 0) return t + 86400000;        /* 일 → 월 */
+  return t;
+}
+/* 1970-01-01(목) 부터 그날까지(포함) 평일 수 */
+function dnWdIndex(ms){
+  const d = Math.floor(ms / 86400000), wk = Math.floor(d / 7), rem = ((d % 7) + 7) % 7;
+  return wk * 5 + [1,2,2,2,3,4,5][rem];   /* rem 0..6 = 목,금,토,일,월,화,수 */
+}
+function dnOverDays(ed, date){
+  if(ed >= date) return 0;
+  return Math.max(0, dnWdIndex(dnSnapWd(date)) - dnWdIndex(dnSnapWd(ed)));
+}
+/* 한 사람이 받는 본문. rows 는 **그 사람 줄만** 들어온다 — 남의 일감은 섞이지 않는다. */
+function dayNotifyBody(date, rows, origin){
+  const d = new Date(date + "T00:00:00Z");
+  const dd = (d.getUTCMonth()+1) + "/" + d.getUTCDate() + "(" + DN_DOW[d.getUTCDay()] + ")";
+  const over  = rows.filter(r => r.over > 0).sort((a,b) => b.over - a.over);
+  const today = rows.filter(r => r.over <= 0);
+  const head = `⏰ 【마감】 내 일감 ${rows.length}건 · ${dd} 기준`;
+  const blocks = [ textBlock([{ text:head, bold:true }]), { type:"divider" } ];
+  const preview = [head];
+  const push = (title, list, dot, red) => {
+    if(!list.length) return;
+    const h = [{ text:title, bold:true }]; if(red) h[0].color = "red";
+    blocks.push(textBlock(h)); preview.push(title);
+    list.forEach(r=>{
+      const segs = [ { text:`${dot} ` },
+                     { text:r.name, bold:true },
+                     { text:` — ${r.dep}`, italic:true, color:"grey" } ];
+      if(r.over > 0) segs.push({ text:` (지연 ${r.over}일)`, bold:true, color:"red" });
+      if(r.trello){ segs.push({ text:`\n📋 Trello `, italic:true, color:"grey" });
+                    segs.push({ text:"[LINK]", url:r.trello }); }
+      if(origin){ segs.push({ text:`\n🔗 `, italic:true, color:"grey" });
+                  segs.push({ text:"[바로가기]", url:`${origin}/?task=${encodeURIComponent(r.id)}` }); }
+      blocks.push(textBlock(segs)); preview.push(segs.map(x=>x.text).join(""));
+    });
+    blocks.push({ type:"divider" });
+  };
+  push(`🔴 지남 ${over.length}건`, over, "🔴", true);
+  push(`🟡 오늘 마감 ${today.length}건`, today, "🟡", false);
+  if(blocks[blocks.length-1].type === "divider") blocks.pop();
+  return { text:preview.join("\n"), blocks };
+}
 /* 세그먼트 배열 → 카카오워크 Text Block(inlines). url 있으면 link(짧은 라벨), 없으면 styled.
    styled 인라인은 bold·italic·strike·color(blue|default|grey|red) 를 받는다 (2026-12-08, build 2026120816).
    [stated] "볼드랑 기울임도 추가해주세요."
@@ -265,7 +343,9 @@ function textBlock(segs){
    · 보드에서 ＋Task 로 만든 것   → 저장(/api/state) 경로의 notifyNewTasks
    · 트렐로에 새 카드가 올라온 것 → 웹훅 createCard 경로에서 sendNewTaskMail 직접 호출
    ⚠ 되살릴 일이 생기면 git 이력의 notifyStatusChanges 를 꺼내 쓸 것. */
-const NEW_TASK_MAX_NOTIFY = 20;   // 이보다 많이 한 번에 늘면 복원·일괄가져오기로 보고 알리지 않는다
+const NEW_TASK_MAX_NOTIFY = 20;
+/* 날짜별 알림 상한 — 한 번에 쏟아지지 않게 (2026-12-09). 사람 수 · 줄 수 · 한 사람이 받는 항목 수. */
+const DN_MAX_PEOPLE = 30, DN_MAX_ITEMS = 200, DN_MAX_ROWS = 30;   // 이보다 많이 한 번에 늘면 복원·일괄가져오기로 보고 알리지 않는다
 async function notifyNewTasks(env, oldStr, newStr, who, origin){
   if(!env.KAKAO_BOT_KEY && !env.KAKAO_WEBHOOK_URL) return;
   let o, n; try{ o=JSON.parse(oldStr||"{}"); n=JSON.parse(newStr||"{}"); }catch(_){ return; }
@@ -1017,6 +1097,58 @@ async function handleApi(request, env, url, ctx){
     return json({ ok:true, json: out,
       stat:{ users: users.length, before: (prev.users||[]).length, depts: out.depts.length,
              added, gone, moved, newDepts, prevAt: prev.at || "" } });
+  }
+  /* ===== 📅 날짜별 알림 보내기 (2026-12-09, build 2026120901) ============================
+     [stated] "날짜별의 일감들을 나열하고 각 일감별로 직접 고른 사용자에게 알림이 나갈겁니다."
+     [stated] "해당 담당자는 해당 일감의 내용만 알림을 받아야합니다." → 사람별로 **자기 줄만** 묶어서 DM 1통.
+     ⚠ 클라이언트가 보내는 건 **「누구에게」뿐**이다(`items[].emails`). 일감 이름·마감일·지남일수·카드 주소
+       같은 **내용은 서버가 state 를 다시 읽어 만든다** — 보낸 내용을 믿을 수 있게 하는 안전선이다.
+     ⚠ 마스터 전용 · 봇 키가 없으면 거절한다(웹훅으로 떨어지면 단톡방에 뿌려져 개인 알림이 아니게 된다). */
+  if(p === "/api/daynotify" && request.method === "POST"){
+    if(!isMaster(await effectiveRole(env, user.email))) return json({ error:"마스터만 보낼 수 있습니다.", reason:"master-only" }, 403);
+    if(!env.KAKAO_BOT_KEY) return json({ error:"KAKAO_BOT_KEY 가 없어 개인 DM 을 보낼 수 없습니다.", reason:"no-key" }, 400);
+    let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const date = String((b && b.date) || "").slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error:"날짜가 올바르지 않습니다.", reason:"bad-date" }, 400);
+    const items = Array.isArray(b.items) ? b.items.slice(0, DN_MAX_ITEMS) : [];
+    if(!items.length) return json({ error:"보낼 내용이 없습니다.", reason:"empty" }, 400);
+
+    const row = await env.DB.prepare("SELECT data FROM app_state WHERE id='main'").first();
+    let st = {}; try{ st = JSON.parse((row && row.data) || "{}"); }catch(_){}
+    const byId = {}; (st.tasks || []).forEach(t => { if(t && t.id) byId[t.id] = t; });
+    const origin = new URL(request.url).origin;
+
+    const byMail = new Map();
+    let skipped = 0;
+    items.forEach(it => {
+      const t = byId[String((it && it.taskId) || "")];
+      const dep = String((it && it.dept) || "");
+      if(!t || !dep){ skipped++; return; }
+      const g = t.depts && t.depts[dep];
+      /* 서버에서 한 번 더 거른다 — 클라이언트가 본 사이에 완료됐거나 일정이 빠졌을 수 있다 */
+      if(!g || !g.on || g.done || g.sched === false){ skipped++; return; }
+      const ed = String(g.ed || "");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(ed) || ed > date){ skipped++; return; }
+      const over = dnOverDays(ed, date);   /* 영업일. 0 이면 그날 마감 */
+      (Array.isArray(it.emails) ? it.emails : []).forEach(e0 => {
+        const e = String(e0 || "").trim().toLowerCase();
+        if(!e || e.indexOf("@") < 0) return;
+        if(!byMail.has(e)) byMail.set(e, []);
+        const arr = byMail.get(e);
+        if(arr.length < DN_MAX_ROWS) arr.push({ id:t.id, name:t.name || "(제목 없음)", dep, over, trello:(t.links && t.links.trello) || "" });
+      });
+    });
+    if(!byMail.size) return json({ error:"보낼 대상이 없습니다.", reason:"empty", skipped }, 400);
+    if(byMail.size > DN_MAX_PEOPLE) return json({ error:`한 번에 ${DN_MAX_PEOPLE}명까지만 보낼 수 있습니다.`, reason:"too-many" }, 400);
+
+    const sent = [], failed = [];
+    for(const [email, rows] of byMail){
+      const body = dayNotifyBody(date, rows, origin);
+      const r = await dmKakaoOne(env, email, body.text, body.blocks);
+      if(r.ok) sent.push({ email, n:rows.length, plain:!!r.plain });
+      else failed.push({ email, n:rows.length, reason:r.reason || "send" });
+    }
+    return json({ ok:true, date, sent, failed, skipped });
   }
   if(p === "/api/grant" && request.method === "POST"){
     const me = await effectiveRole(env, user.email);
