@@ -400,7 +400,11 @@
     const s = document.createElement("style"); s.id = "ro-style";
     s.textContent =
       `body.readonly #addTaskBtn,body.readonly #importBtn,body.readonly #titleEditBtn,body.readonly #historyBtn,body.readonly #notifyBtn,body.readonly #noticeBtn{display:none!important;}
-       body.readonly .kf-chip,body.readonly .st-sel,body.readonly .done-chip,body.readonly .task-del,body.readonly .drag-handle,body.readonly .meta-row,body.readonly .legend-edit,body.readonly .grp.clickable{pointer-events:none!important;opacity:.5;}
+       body.readonly .kf-chip,body.readonly .kf-col,body.readonly .st-sel,body.readonly .prio-sel,body.readonly .vol-wrap,body.readonly .mx,body.readonly .done-chip,body.readonly .task-del,body.readonly .drag-handle,body.readonly .meta-row,body.readonly .legend-edit,body.readonly .grp.clickable{pointer-events:none!important;opacity:.5;}
+       /* ⚠ 2026-12-09: .kf-chip 은 **킥오프 선택 팝업**의 칩이고 행의 킥오프는 .kf-col 이다 —
+          클래스가 바뀐 뒤에도 이 줄이 안 따라와서 읽기 전용인데 킥오프·우선순위·담당자 칸이 눌렸다.
+          화면만 바뀌고 저장은 안 돼(서버 403) 새로고침에 사라지는 「조용한 실패」였다.
+          행에 새 입력 컨트롤을 붙이면 **여기에도 반드시 추가할 것.** */
        body.readonly .bar{pointer-events:none!important;}`;
     document.head.appendChild(s);
   }

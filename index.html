@@ -2584,6 +2584,46 @@
   body.noassign .dnb{ opacity:.28; cursor:default; }
   body.noassign .bar[data-bar], body.noassign .mbar[data-mbar]{ cursor:pointer; }
   body.noassign .bar[data-bar] .handle, body.noassign .mbar[data-mbar] .handle{ display:none; }
+  /* ===== 매니저 미만: 발주 로드맵·서비스 플랜은 **보기 전용** (2026-12-09, build 2026120907) =====
+     [stated] "일정 관리 영역이 필요한 사람만 편집 권한을 줄려고 합니다."
+     Task 의 부서 일정(t.depts)은 전부터 매니저 전용이었는데 **이 두 화면은 무방비**였다.
+     서버(`PUT /api/state`)가 roadmap·plan 을 저장본으로 되돌리고, 여기서는 **눌리지 않게** 한다 —
+     되돌림만 있으면 고쳐지는 줄 알았다가 새로고침에 사라지는 「조용한 실패」가 된다([[silent_failures]]).
+     ⚠ 보기용(종류 탭 data-rkk · 마일스톤 레일 data-rkms · 링크 복사 data-rklink)은 **막지 않는다.** */
+body.noassign #roadmapModal .rkx-v,
+  body.noassign #roadmapModal [data-rkd],
+  body.noassign #roadmapModal [data-rkke],
+  body.noassign #roadmapModal [data-rkkv],
+  body.noassign #roadmapModal [data-rkm],
+  body.noassign #roadmapModal [data-rkmc],
+  body.noassign #roadmapModal [data-rkmv],
+  body.noassign #roadmapModal [data-rknew],
+  body.noassign #roadmapModal [data-rknote],
+  body.noassign #roadmapModal [data-rkp],
+  body.noassign #roadmapModal [data-rkre],
+  body.noassign #roadmapModal [data-rkrnew],
+  body.noassign #roadmapModal [data-rkrv],
+  body.noassign #roadmapModal [data-rkse],
+  body.noassign #roadmapModal [data-rksnew]{ pointer-events:none; opacity:.55; }
+body.noassign #planModal [data-spitem],
+  body.noassign #planModal [data-spp],
+  body.noassign #planModal [data-sprow],
+  body.noassign #planModal [data-sprowadd],
+  body.noassign #planModal [data-sprowdrag],
+  body.noassign #planModal [data-sprowedit],
+  body.noassign #planModal [data-spsec],
+  body.noassign #planModal [data-spsecedit]{ pointer-events:none; opacity:.55; }
+  /* ⚠ 드래그 속성(data-rkdrag 줄 · data-rkkdrag 탭)은 **pointer-events 로 막지 말 것** —
+     종류 탭에 data-rkkdrag 가 같이 붙어 있어서 탭 전환까지 죽는다(실제로 밟았다).
+     끌기만 막고 클릭은 살린다. 손잡이(⠿)는 숨긴다. */
+  body.noassign #roadmapModal [data-rkdrag],
+  body.noassign #roadmapModal [data-rkkdrag]{ -webkit-user-drag:none; user-drag:none; }
+  body.noassign #roadmapModal .rkx-gr{ display:none; }
+  .rk-lock{ display:none; }
+  body.noassign .rk-lock{ display:block; font-size:11.5px; font-weight:700; color:#fbbf24;
+     background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.35);
+     border-radius:9px; padding:7px 11px; margin:2px 0 9px; }
+  body.light.noassign .rk-lock{ color:#92400e; background:#fffbeb; border-color:#fde68a; }
   .ctx-ms{ background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:9px;
      padding:7px 10px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;
      display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; max-width:230px; }
@@ -3281,6 +3321,7 @@
   <div class="modal-bg" id="planModal">
     <div class="modal sp-modal"><div class="hub-head"><span class="hub-tabs"><button type="button" class="hub-tab on" data-hubtab="sp">📅 서비스 플랜</button><button type="button" class="hub-tab " data-hubtab="ms">⚙ 마일스톤</button><button type="button" class="hub-tab " data-hubtab="rm">🗺 발주 로드맵</button><button type="button" class="hub-tab " data-hubtab="uf">📦 업데이트 폴더</button></span><button type="button" class="hub-x" data-close>✕ 닫기</button></div>
       <div class="msub" id="spSub">런칭 이후 라이브 운영 일정입니다. 행 = 운영 트랙, 열 = 런칭 기준 주차.</div>
+      <div class="rk-lock">🔒 서비스 플랜 일정은 「매니저」 이상만 고칠 수 있습니다 — 보기 전용입니다.</div>
       <div class="sp-guide" id="spGuide"></div>
       <div class="sp-scroll scrollbar"><div class="sp-grid" id="spGrid"></div></div>
       <div class="modal-actions">
@@ -3378,6 +3419,7 @@
     <div class="modal rm-modal"><div class="hub-head"><span class="hub-tabs"><button type="button" class="hub-tab " data-hubtab="sp">📅 서비스 플랜</button><button type="button" class="hub-tab " data-hubtab="ms">⚙ 마일스톤</button><button type="button" class="hub-tab on" data-hubtab="rm">🗺 발주 로드맵</button><button type="button" class="hub-tab " data-hubtab="uf">📦 업데이트 폴더</button></span><button type="button" class="hub-x" data-close>✕ 닫기</button></div>
       <div class="msub" id="rmSub">월별로 무엇이 발주·킥오프되는지 한눈에 봅니다.</div>
       <div class="rm-notes" id="rmNotes"></div>
+      <div class="rk-lock">🔒 발주 로드맵 일정은 「매니저」 이상만 고칠 수 있습니다 — 보기 전용입니다.</div>
       <div class="rm-filter" id="rmFilter"></div>
       <div class="rm-msbar" id="rmMsBar"></div>
       <div class="rm-scroll scrollbar"><div class="rm-grid" id="rmGrid"></div></div>

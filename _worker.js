@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120906;
+const APP_BUILD = 2026120907;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1281,6 +1281,11 @@ async function handleApi(request, env, url, ctx){
            클라이언트 주석은 이 가드가 있다고 적어 뒀는데 **실제로는 빠져 있었다** — 버튼만 잠겨 있고
            서버는 무방비였다. ufolders 와 같은 덮어쓰기 패턴. */
         if(!isManager(role) && prev) incoming = { ...incoming, dpEdit: prev.dpEdit };
+        /* 「발주 로드맵」(state.roadmap) · 「서비스 플랜」(state.plan) = **매니저 이상만** (2026-12-09).
+           [stated] "일정 관리 영역이 필요한 사람만 편집 권한을 줄려고 합니다."
+           Task 의 부서 일정(t.depts)은 전부터 매니저 전용이었는데 이 두 화면만 무방비였다.
+           ufolders 와 같은 덮어쓰기 패턴 — 거부하면 구버전 클라이언트가 저장 불가로 갇힌다. */
+        if(!isManager(role) && prev) incoming = { ...incoming, roadmap: prev.roadmap, plan: prev.plan };
         if(!isManager(role) && prev && Array.isArray(prev.tasks) && Array.isArray(incoming.tasks)){
           const pm = new Map(prev.tasks.filter(t=>t&&t.id).map(t=>[t.id,t]));
           incoming = { ...incoming, tasks: incoming.tasks.map(t=>{
