@@ -540,11 +540,19 @@
   .meta-rows{display:none;}
   .task.open .meta-rows{display:block;}
   .meta-row{height:var(--meta-h);display:flex;align-items:center;gap:6px;padding:0 12px 0 34px;border-top:1px solid var(--grid);}
+  /* 펼친 Task 를 메인 행과 **분리**한다 (2026-12-09) — 펼침 내용이 메인 행의 부서 칸 영역까지
+     가로질러 오른쪽 끝에 붙던 것을 매트릭스가 시작되는 지점에서 끊는다.
+     `--exp-w` 는 syncExpandWidth() 가 실측해서 넣는다(열 수·--mxw·분할폭이 전부 변수라 CSS로는 못 구한다).
+     값이 없으면 `none` 이라 예전처럼 전체 폭을 쓴다 — 좁은 화면의 안전장치다. */
+  .dept-row, .meta-row{ max-width: var(--exp-w, none); }
   .meta-btn{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;text-decoration:none;white-space:nowrap;}
   .meta-btn:hover{border-color:var(--accent);}
   .meta-btn.dim{color:var(--muted);border-style:dashed;}
   .meta-btn.set{border-color:#2f6b53;color:#7fe3c0;}
-  .meta-sel{font-size:11px;border:1px solid var(--line);border-radius:7px;padding:4px 4px;background:var(--panel2);color:var(--text);margin-left:auto;}
+  /* ⚠ margin-left:auto 를 **첫 번째에만** 건다. 둘 다 걸면 남는 공간이 반씩 쪼개져
+     분류 select 가 화면 한가운데에 혼자 뜬다(2026-12-09 수정). */
+  .meta-sel{font-size:11px;border:1px solid var(--line);border-radius:7px;padding:4px 4px;background:var(--panel2);color:var(--text);}
+  .meta-row .meta-sel:first-of-type{margin-left:auto;}
 
   .tl-head-inner{position:relative;height:var(--head-h);display:flex;flex-direction:column;justify-content:flex-end;}
   .ms-lane{height:24px;position:relative;border-bottom:1px solid var(--line);}
@@ -2731,12 +2739,15 @@
   .pstep.on .pcnt{ background:rgba(255,255,255,.18); }
 
   /* 아트 완료 토글 + 우측 영역 폭 확대 */
-  .th-right-spacer{ width:140px; }
+  /* 2026-12-09: 킥오프가 별도 열(.kf-col)로 빠진 뒤에도 140px 이 남아 있어
+     매트릭스 끝과 상태 select 사이에 50px 이 죽어 있었다. 실측 내용 폭은 개발 101px.
+     ⚠ 숫자가 아니라 **`.th-right{width:auto}`** 가 겹침을 막는다(2026-09-16 사고) — auto 를 지울 것. */
+  .th-right-spacer{ width:104px; }
   /* .th-right 는 고정폭이 아니라 '최소폭'이다. 내용(킥오프+상태+삭제=123px)이 140px 안이라
      평소엔 정확히 140px 로 고정돼 상태 select 열 정렬이 유지되고, 혹시 넘치는 값이 들어와도
      칸이 스스로 늘어나며 그 압력을 .task-info(flex:1 1 0, 말줄임)가 흡수한다.
      width 고정으로 되돌리면 넘칠 때 justify-content:flex-end 때문에 왼쪽 부서 칩 위로 겹쳐 그려진다. */
-  .th-right{ width:auto; min-width:140px; }
+  .th-right{ width:auto; min-width:104px; }
   .done-chip{ width:19px; height:19px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; border-radius:50%; border:1px solid var(--line); color:var(--muted); background:var(--panel2); cursor:pointer; user-select:none; }
   .done-chip.on{ background:#10b981; border-color:#10b981; color:#fff; }
   .task.tdone .task-name{ text-decoration:line-through; color:var(--muted); }
@@ -4338,7 +4349,39 @@ function clearAllFilters(){
    줄은 그대로 잘린다(시안으로 비교해 B안 채택). 최소 10px(사용자 선택).
    ⚠ 읽기/쓰기를 단계별로 묶어야 한다. 한 줄씩 지우고-재면 행 수만큼 리플로가 난다(90행 420ms 실측). */
 const NAME_MIN_FS = 10, NAME_BASE_FS = 13;
+/* 펼친 Task 영역의 최대 폭 — 메인 행에서 **매트릭스가 시작되는 지점**까지.
+   ⚠ fitTaskNames() 안에서 같이 돈다. 그래야 render()·resize·구분선 드래그·간트 접기
+     네 군데를 따로 챙길 필요가 없다([[task_row_layout]] 재호출 지점과 동일). */
+function syncExpandWidth(){
+  const h = document.querySelector(".task-head");
+  const row = h && (h.querySelector(".dept-inline") || h.querySelector(".dept-grid"));
+  const t = h && h.closest(".task");
+  /* 매트릭스가 없는 화면(아트 + 부서 색상 접음)은 예전처럼 전체 폭을 쓴다 */
+  if(!h || !row || !t || !row.getBoundingClientRect().width){
+    document.documentElement.style.removeProperty("--exp-w"); return; }
+  const w = Math.round(row.getBoundingClientRect().left - t.getBoundingClientRect().left) - 6;
+  /* ⚠ **먼저 풀고 잰다.** 이미 max-width 가 걸려 있으면 내용이 넘친 상태라
+     "들어간다"고 오판해서 펼침 내용이 매트릭스를 침범한다(1440px 이하에서 실제로 밟았다). */
+  document.documentElement.style.removeProperty("--exp-w");
+  /* ⚠ `scrollWidth` 는 못 쓴다 — flex 컨테이너라 **박스 폭**을 돌려주지 내용 폭이 아니다.
+     자식 폭을 직접 더한다. `margin-left:auto` 는 자식 폭에 안 들어가므로 이게 진짜 내용 폭이다.
+     재는 건 **버튼 줄(.meta-row)만** — 부서 줄은 글자라 좁아지면 알아서 왼쪽으로 붙는다. */
+  let need = 0;
+  document.querySelectorAll(".task.open .meta-row").forEach(r=>{
+    const cs = getComputedStyle(r);
+    const gap = parseFloat(cs.columnGap || cs.gap) || 0;
+    const kids = [...r.children].filter(e=>getComputedStyle(e).display !== "none");
+    let n = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0)
+          + gap * Math.max(0, kids.length - 1);
+    kids.forEach(e=>{ n += e.getBoundingClientRect().width; });
+    if(n > need) need = n;
+  });
+  /* 버튼 줄이 안 들어가면 **예전처럼 전체 폭**을 쓴다 — 잘리느니 가로지르는 쪽이 낫다 */
+  if(w < Math.max(need + 2, 320)) return;
+  document.documentElement.style.setProperty("--exp-w", w + "px");
+}
 function fitTaskNames(){
+  syncExpandWidth();
   const els = document.querySelectorAll(".task-name");
   if(!els.length) return;
   els.forEach(el=>{ if(el.style.fontSize) el.style.fontSize=""; });          // ① 쓰기: 전부 기본값으로
