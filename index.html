@@ -5236,7 +5236,12 @@ function dnPvHtml(name){
       + (r.over?` <em>(지연 ${r.over}일)</em>`:``) + `</div>`
       + (trelloUrlOf(r.t)?`<div class="pv-u">📋 Trello [LINK]</div>`:``)
       + `<div class="pv-u">🔗 [바로가기]</div>`;
-  return `<div>⏰ <b>【마감】 내 일감 ${rows.length}건</b> · ${fmt(d)}(${DOW[d.getDay()]}) 기준</div><hr>`
+  /* 머리글은 워커 dayNotifyBody 와 **같은 규칙**이다 — 한쪽만 고치면 미리보기가 거짓말을 한다 */
+  const dd=`${fmt(d)}(${DOW[d.getDay()]})`;
+  const head = (over.length && tod.length) ? `🔴 <b>【지남 ${over.length} · 오늘 ${tod.length}】</b> ${escapeHtml(name)} 님 · ${dd} 기준`
+             : over.length                 ? `🔴 <b>【지남】</b> ${escapeHtml(name)} 님 · ${over.length}건 · ${dd} 기준`
+             :                               `🟡 <b>【오늘 마감】</b> ${escapeHtml(name)} 님 · ${tod.length}건 · ${dd} 기준`;
+  return `<div>${head}</div><hr>`
     + (over.length?`<div class="pv-g over">🔴 <b>지남 ${over.length}건</b></div>`+over.map(r=>ln(r,"🔴")).join(""):"")
     + (tod.length?`<div class="pv-g tod">🟡 <b>오늘 마감 ${tod.length}건</b></div>`+tod.map(r=>ln(r,"🟡")).join(""):"");
 }

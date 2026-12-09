@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120901;
+const APP_BUILD = 2026120902;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -247,7 +247,7 @@ async function adminEmailsOf(env){
    ⚠ dmKakaoList 는 실패를 **조용히 삼킨다** — 자동 알림이라 그래도 됐다. 이건 사람이 버튼을 눌러 보내는
      기능이라 "누구에게 갔고 누가 실패했는지"를 돌려줘야 한다. 그래서 따로 짰다.
      **dmKakaoList 는 건드리지 않는다** — 신규·완료·기획문의 알림이 전부 그걸 쓰고 있다. */
-async function dmKakaoOne(env, email, text, blocks){
+async function dmKakaoOne(env, email, make){
   const key = env.KAKAO_BOT_KEY;
   if(!key) return { ok:false, reason:"no-key" };
   const H = { Authorization:"Bearer " + key, "content-type":"application/json" };
@@ -255,18 +255,23 @@ async function dmKakaoOne(env, email, text, blocks){
     const ur = await fetch("https://api.kakaowork.com/v1/users.find_by_email?email=" + encodeURIComponent(email), { headers:{ Authorization:"Bearer " + key } });
     const uj = await ur.json(); const uid = uj && uj.user && uj.user.id;
     if(!uid) return { ok:false, reason:"no-user" };
+    /* 받는 사람 이름은 **카카오워크가 준 값**을 쓴다 — 명부(org.json)가 오래됐어도 맞는다.
+       본문에 이름이 들어가므로 사람을 찾은 **뒤에** 만든다. */
+    const name = String((uj.user.display_name || uj.user.name || "")).trim() || String(email).split("@")[0];
+    const body = make(name);
+    const text = body.text, blocks = body.blocks;
     const cr = await fetch("https://api.kakaowork.com/v1/conversations.open", { method:"POST", headers:H, body: JSON.stringify({ user_id: uid }) });
     const cj = await cr.json(); const cid = cj && cj.conversation && cj.conversation.id;
     if(!cid) return { ok:false, reason:"no-conv" };
     const sr = await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:H, body: JSON.stringify({ conversation_id: cid, text, blocks }) });
     let ok = sr && sr.ok;
     if(ok){ try{ const sj = await sr.json(); if(sj && sj.success === false) ok = false; }catch(_){} }
-    if(ok) return { ok:true };
+    if(ok) return { ok:true, name };
     /* 블록이 거부됐을 수 있다 → **글자만으로 한 번 더** (dmKakaoList 와 같은 안전망) */
     const r2 = await fetch("https://api.kakaowork.com/v1/messages.send", { method:"POST", headers:H, body: JSON.stringify({ conversation_id: cid, text }) });
     let ok2 = r2 && r2.ok;
     if(ok2){ try{ const j2 = await r2.json(); if(j2 && j2.success === false) ok2 = false; }catch(_){} }
-    return ok2 ? { ok:true, plain:true } : { ok:false, reason:"send" };
+    return ok2 ? { ok:true, plain:true, name } : { ok:false, reason:"send", name };
   }catch(e){ return { ok:false, reason:"fetch" }; }
 }
 const DN_DOW = ["일","월","화","수","목","금","토"];
@@ -290,12 +295,18 @@ function dnOverDays(ed, date){
   return Math.max(0, dnWdIndex(dnSnapWd(date)) - dnWdIndex(dnSnapWd(ed)));
 }
 /* 한 사람이 받는 본문. rows 는 **그 사람 줄만** 들어온다 — 남의 일감은 섞이지 않는다. */
-function dayNotifyBody(date, rows, origin){
+function dayNotifyBody(date, rows, origin, who){
   const d = new Date(date + "T00:00:00Z");
   const dd = (d.getUTCMonth()+1) + "/" + d.getUTCDate() + "(" + DN_DOW[d.getUTCDay()] + ")";
   const over  = rows.filter(r => r.over > 0).sort((a,b) => b.over - a.over);
   const today = rows.filter(r => r.over <= 0);
-  const head = `⏰ 【마감】 내 일감 ${rows.length}건 · ${dd} 기준`;
+  /* 머리글 = **푸시 미리보기 첫 줄**이다. 여기서 「지남」과 「오늘 마감」이 갈려야
+     잠금화면만 보고도 급한 건지 안다. 둘 다 있으면 개수를 나란히 적는다. (2026-12-09)
+     받는 사람 이름을 넣는다 — 여러 봇 알림 중 '나한테 온 것'임이 바로 보이게. */
+  const nm = who ? `${who} 님 · ` : "";
+  const head = over.length && today.length ? `🔴 【지남 ${over.length} · 오늘 ${today.length}】 ${nm}${dd} 기준`
+             : over.length                 ? `🔴 【지남】 ${nm}${over.length}건 · ${dd} 기준`
+             :                               `🟡 【오늘 마감】 ${nm}${today.length}건 · ${dd} 기준`;
   const blocks = [ textBlock([{ text:head, bold:true }]), { type:"divider" } ];
   const preview = [head];
   const push = (title, list, dot, red) => {
@@ -1143,10 +1154,9 @@ async function handleApi(request, env, url, ctx){
 
     const sent = [], failed = [];
     for(const [email, rows] of byMail){
-      const body = dayNotifyBody(date, rows, origin);
-      const r = await dmKakaoOne(env, email, body.text, body.blocks);
-      if(r.ok) sent.push({ email, n:rows.length, plain:!!r.plain });
-      else failed.push({ email, n:rows.length, reason:r.reason || "send" });
+      const r = await dmKakaoOne(env, email, name => dayNotifyBody(date, rows, origin, name));
+      if(r.ok) sent.push({ email, name:r.name||"", n:rows.length, plain:!!r.plain });
+      else failed.push({ email, name:r.name||"", n:rows.length, reason:r.reason || "send" });
     }
     return json({ ok:true, date, sent, failed, skipped });
   }
