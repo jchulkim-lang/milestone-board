@@ -286,6 +286,13 @@
   .vol-wrap .vol-sel{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
      -webkit-appearance:none;appearance:none;border:0;padding:0;margin:0;background:transparent;}
   .vol-sel option{background:var(--panel);color:var(--text);}
+  /* ★ 볼륨 별 접기 (2026-12-09) — 별 모양은 그대로 두고 칸만 숨긴다 */
+  .vol-fold{font-size:11px;font-weight:800;padding:3px 9px;border-radius:7px;background:var(--panel2);
+     border:1px solid var(--line);color:var(--muted);cursor:pointer;font-family:inherit;line-height:1.5;flex:0 0 auto;}
+  .vol-fold:hover{border-color:var(--accent);color:var(--text);}
+  .vol-fold.on{color:#fde047;border-color:rgba(253,224,71,.45);}
+  body.vol-folded .vol-wrap{display:none !important;}
+  body.light .vol-fold.on{color:#a16207;border-color:#fcd34d;background:#fffbeb;}
   .ms-tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap;flex:0 0 auto;}
   .ms-tag .bd{width:7px;height:7px;border-radius:2px;}
   /* Task 라벨 (2026-10-12, 사용자 선택 B안 = 이름이 보이는 칩).
@@ -3564,7 +3571,12 @@ function buildTimeline(){
   const ends = state.milestones.filter(m=>m.end).map(m=>parseYmd(m.end));
   if(ends.length){ const maxEnd=new Date(Math.max(...ends.map(d=>d.getTime()))); let cnt=0,d=new Date(ORIGIN);
     while(d<=maxEnd){ if(d.getDay()!==0&&d.getDay()!==6) cnt++; d.setDate(d.getDate()+1); } len=Math.max(len,cnt+15); }
-  let maxSeg=0; state.tasks.forEach(t=>taskDeps(t).forEach(d=>{ const s=t.depts[d.key]; if(hasSched(s)) maxSeg=Math.max(maxSeg,s.end); }));
+  /* ⚠ `s.end` 가 숫자가 아니면(날짜만 있고 인덱스가 아직 없는 세그먼트) Math.max 가 **NaN** 이 되고
+       아래 `while(WORKDAYS.length<len)` 이 바로 거짓이 돼 **WORKDAYS 가 통째로 비어 버린다**(N=0).
+       그러면 dateOf() 가 undefined 를 돌려줘 화면 전체가 깨진다. 인덱스는 이 줄 뒤의
+       segSyncIndexes() 가 sd/ed 로부터 채우므로, 여기서는 숫자인 것만 센다. (2026-12-09) */
+  let maxSeg=0; state.tasks.forEach(t=>taskDeps(t).forEach(d=>{ const s=t.depts[d.key];
+    if(hasSched(s) && Number.isFinite(s.end)) maxSeg=Math.max(maxSeg,s.end); }));
   len=Math.max(len, maxSeg+6);
   WORKDAYS=[]; let d=new Date(ORIGIN);
   while(WORKDAYS.length<len){ const w=d.getDay(); if(w!==0&&w!==6) WORKDAYS.push(new Date(d)); d.setDate(d.getDate()+1); }
@@ -3687,7 +3699,8 @@ let searchQuery="";   // 필터 텍스트 검색(제목·담당자)
    둘 중 하나만 걸려도 보여 준다(OR). 종료일은 저장값 `seg.ed`(YYYY-MM-DD) 를 그대로 본다 — [[dept-schedule]].
    ⚠ 뷰 상태다. localStorage 에도 공유 링크에도 **넣지 않는다** — 어제 날짜가 남은 채 다음 날 열면
      "일감이 전부 사라졌다"가 된다([[silent-failures]] 계열). 새로고침하면 그냥 풀린다. */
-const DAY_DEPTS=["기획","조립"];
+const DAY_DEPTS=["기획","조립1","조립2"];   /* 2026-12-09 조립 → 조립1·조립2 분리 */
+const DAY_DEPT_LABEL = () => DAY_DEPTS.join("·");
 let dayFilter="";                       // "" = 끔, 아니면 YYYY-MM-DD
 let dayOverOnly=false;                  // 「지난 것만 보기」 — 뷰 상태, 저장 안 함
 const dayCanUse = () => !window.APP_ROLE || window.APP_ROLE==="master";
@@ -3730,6 +3743,24 @@ function loadOpen(){ try{ const r=localStorage.getItem(OPEN_KEY); if(r) openTask
 function saveOpen(){ try{ localStorage.setItem(OPEN_KEY, JSON.stringify([...openTasks])); }catch(_){}  }
 const isOpen=id=>openTasks.has(id);
 function setOpen(id,on){ if(on) openTasks.add(id); else openTasks.delete(id); saveOpen(); }
+/* ===== 볼륨 별 칸 접기 (2026-12-09, build 2026120904) ================================
+   [stated] "그냥 별은 유지하고 별을 접을 수 있는 기능을 만듭시다."
+   별 모양·4칸 고정은 **그대로 두고**, 행에서 칸만 숨긴다(53px → 0px → Task 이름이 그만큼 길어진다).
+   ⚠ 개인 화면 설정이다 — localStorage 에만 저장하고 **공유 링크에는 안 넣는다**([[local_view_state]]).
+   ⚠ 볼륨을 바꾸는 길은 이 칸의 select 하나뿐이다. 접으면 그 행에서 못 바꾼다(의도 — 펼쳤다 바꾸면 된다).
+      Task 메타 줄에 두 번째 입구를 만들지 않기로 했다(같은 값을 고치는 자리가 둘이 된다). */
+let volFolded=false;
+const VOLFOLD_KEY="ms_volfold";
+function loadVolFold(){ try{ volFolded = localStorage.getItem(VOLFOLD_KEY)==="1"; }catch(_){}  applyVolFoldClass(); }
+function applyVolFoldClass(){ document.body.classList.toggle("vol-folded", volFolded); }
+function setVolFold(on){
+  volFolded=!!on;
+  try{ localStorage.setItem(VOLFOLD_KEY, volFolded?"1":"0"); }catch(_){}
+  applyVolFoldClass();
+  renderFilter();                       /* 버튼 글자(▾/▸) 갱신 */
+  /* 칸이 사라지면 이름 칸 폭이 달라진다 — render() 가 안 도는 경로라 직접 부른다 ([[task_row_layout]]) */
+  try{ fitTaskNames(); }catch(_){}
+}
 /* 부서 색상 칸 표시 여부 — 개인 브라우저 저장, 기본 접힘 */
 let showDeptGrid=false;
 function loadDeptGrid(){ try{ showDeptGrid = localStorage.getItem("milestone_deptgrid_v1")==="1"; }catch(_){}  applyDeptGridClass(); }
@@ -3791,6 +3822,25 @@ function migrate(){
       if(_ci>=0) state.departments.splice(_ci+1,0,_nd); else state.departments.push(_nd);
     }
     state.cbDeptSeeded=true;
+  }
+  /* ===== 「조립」 → 「조립1」 + 「조립2」 1회 분리 (2026-12-09, build 2026120903) ==========
+     [stated] "조립1, 조립2로 분리해서 추가해줘 기존꺼는 조립1로 배정해줘"
+     ⚠ **부서 이름을 바꾸는 것**이라 Task 의 `depts` 키도 같이 옮긴다 — 안 옮기면 그 부서의
+       일정·담당자·완료체크가 통째로 사라진 것처럼 보인다. 2026-10-15 「클라이언트 → 스킬 개발」
+       과 같은 방식이다(바로 위 참조).
+     ⚠ **배열 순서 = 열 순서**이고 부서 순서 변경 UI 가 없다. 조립2 는 조립1 **바로 뒤**에
+       splice 한다 — push 하면 맨 끝에 붙는다.
+     ⚠ `DAY_DEPTS`(📅 날짜별·알림)도 같이 고쳤다. 한쪽만 바꾸면 날짜별이 0건이 된다. */
+  if(!state.asm2Seeded){
+    const _a=state.departments.find(d=>d.key==="조립");
+    if(_a){ _a.key="조립1";
+      (state.tasks||[]).forEach(t=>{ if(t.depts && t.depts["조립"]){ t.depts["조립1"]=t.depts["조립"]; delete t.depts["조립"]; } }); }
+    if(!state.departments.some(d=>d.key==="조립2")){
+      const _i=state.departments.findIndex(d=>d.key==="조립1");
+      const _n2={ key:"조립2", color:"#06b6d4", tracks:["개발"], owners:[], subgroups:[], memberGroup:{} };
+      if(_i>=0) state.departments.splice(_i+1,0,_n2); else state.departments.push(_n2);
+    }
+    state.asm2Seeded=true;
   }
   /* Task 라벨 1회 시드. t.labels 는 여기서 만들지 않는다 — 76개 Task 에 빈 배열을 심으면
      migrate 가 돌 때마다 state 가 달라져 불필요한 저장/병합이 생긴다. 읽는 쪽에서 (t.labels||[]) 로 받는다. */
@@ -4465,12 +4515,12 @@ function renderFilter(){
        <button class="filter-btn" id="toggleAllBtn" style="margin-left:auto" title="모두 펼침/접기 (개인 화면)">${_allOpen?'⊖ 모두 접기':'⊕ 모두 펼치기'}</button>
        <button class="filter-btn ${sortMode!=='manual'?'active':''}" id="sortBtn" title="정렬 (클릭: 수동 → 이름↑ → 이름↓ → 우선순위)${sortMode!=='manual'?' — 수동이 아니면 Task 순서를 드래그로 바꿀 수 없습니다':''}">${sortLabel()}</button>
        <button class="filter-btn ${cnt?'active':''}" id="filterBtn">필터${cnt?' ('+cnt+')':''} ▾</button>
-       ${dayCanUse()?`<button class="filter-btn ${dayFilter?'active':''}" id="dayBtn" title="기획·조립 부서의 마감일이 그날인 일감만 봅니다 — 데일리 일감 관리 (마스터 전용)">📅 ${dayFilter?escapeHtml(dayBtnLabel()):'날짜별'}</button>`:''}
+       ${dayCanUse()?`<button class="filter-btn ${dayFilter?'active':''}" id="dayBtn" title="${escapeHtml(DAY_DEPT_LABEL())} 부서의 마감이 그날까지인 미완료만 봅니다 — 데일리 일감 관리 (마스터 전용)">📅 ${dayFilter?escapeHtml(dayBtnLabel()):'날짜별'}</button>`:''}
        <button class="filter-btn" id="shareViewBtn" title="지금 보고 있는 조건(마일스톤 · 분류 · 필터 · 부서 포커스 · 정렬)을 링크로 복사합니다. 받는 사람도 로그인이 필요합니다.">🔗 링크</button>
      </div>
      <div class="lh-row dept-head-row">${ headTrack()==="개발"
-        ? `${slotTabsHtml()}${slotActive()?`<span class="slot-head">선택한 Task 1건 · 읽기 전용</span>`:""}<span class="th-spacer"></span><span class="kf-head ${(kfFilter.size===1&&kfFilter.has("미완료"))?'on':''}" data-kfhead="1" title="킥오프 — 클릭하면 ‘미완료’만 걸러 봅니다">킥오프</span><span class="mx-head">${depsFor("개발").map(d=>`<span class="h ${focusDept===d.key?'on':''}" data-deptfocus="${escapeHtml(d.key)}" style="border-bottom-color:${d.color}" title="${escapeHtml(d.key)}${(d.owners&&d.owners.length)?' · 부서원: '+escapeHtml(d.owners.join(', ')):''} — 클릭하면 이 부서만 보기">${escapeHtml(d.key)}</span>`).join("")}</span><span class="th-right-spacer"></span>`
-        : `${slotTabsHtml()}<button class="lh-label legend-edit" id="deptGridToggle" title="부서 체크 색상 표시/숨김" ${slotActive()?'style="display:none"':''}>부서 색상 ${showDeptGrid?'▾':'▸'}</button>${showDeptGrid?`<span class="th-spacer"></span><span class="dept-grid">${depsFor(headTrack()).map(d=>`<span class="dept-slot on" title="${escapeHtml(d.key)}${(d.owners&&d.owners.length)?' · 담당: '+escapeHtml(d.owners.join(', ')):''}"><i style="background:${d.color}"></i></span>`).join("")}</span><span class="th-right-spacer"></span>`:''}` }</div>
+        ? `${slotTabsHtml()}${volFoldBtnHtml()}${slotActive()?`<span class="slot-head">선택한 Task 1건 · 읽기 전용</span>`:""}<span class="th-spacer"></span><span class="kf-head ${(kfFilter.size===1&&kfFilter.has("미완료"))?'on':''}" data-kfhead="1" title="킥오프 — 클릭하면 ‘미완료’만 걸러 봅니다">킥오프</span><span class="mx-head">${depsFor("개발").map(d=>`<span class="h ${focusDept===d.key?'on':''}" data-deptfocus="${escapeHtml(d.key)}" style="border-bottom-color:${d.color}" title="${escapeHtml(d.key)}${(d.owners&&d.owners.length)?' · 부서원: '+escapeHtml(d.owners.join(', ')):''} — 클릭하면 이 부서만 보기">${escapeHtml(d.key)}</span>`).join("")}</span><span class="th-right-spacer"></span>`
+        : `${slotTabsHtml()}${volFoldBtnHtml()}<button class="lh-label legend-edit" id="deptGridToggle" title="부서 체크 색상 표시/숨김" ${slotActive()?'style="display:none"':''}>부서 색상 ${showDeptGrid?'▾':'▸'}</button>${showDeptGrid?`<span class="th-spacer"></span><span class="dept-grid">${depsFor(headTrack()).map(d=>`<span class="dept-slot on" title="${escapeHtml(d.key)}${(d.owners&&d.owners.length)?' · 담당: '+escapeHtml(d.owners.join(', ')):''}"><i style="background:${d.color}"></i></span>`).join("")}</span><span class="th-right-spacer"></span>`:''}` }</div>
      <div class="filter-pop ${filterOpen?'show':''}" id="filterPop">
        ${cnt?`<div class="fsec fsec-clear"><button class="meta-btn" id="filterClear" title="걸려 있는 필터를 전부 풉니다">✕ 필터 모두 해제 (${cnt})</button></div>`:""}
        <div class="fsec"><span class="lh-label">검색</span><input type="text" id="filterSearch" class="filter-search" placeholder="제목·담당자 단어 검색…" value="${escapeHtml(searchQuery)}"></div>
@@ -5021,6 +5071,12 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeMsPop(); });
    ⚠ <input type="date"> 가 들어 있어서 **innerHTML 을 다시 쓰면 입력 중인 연도가 날아간다**
      (2026-10-26 "2027 입력이 안 된다" 사고와 같은 함정). 그래서 틀은 한 번만 만들고,
      renderDayPop() 은 **요약 줄과 값만** 갱신한다. 값도 입력칸에 포커스가 있으면 건드리지 않는다. */
+/* ★ 볼륨 별 접기 토글 — 「부서 색상 ▾」와 같은 패턴 */
+function volFoldBtnHtml(){
+  return `<button type="button" class="lh-label legend-edit vol-fold${volFolded?' on':''}" id="volFoldBtn"`
+    + ` title="${volFolded?'볼륨 별 칸을 다시 폅니다':'행에서 볼륨 별 칸을 접습니다'} — 나한테만 적용됩니다"`
+    + `>★ ${volFolded?'▸':'▾'}</button>`;
+}
 function dayVisible(){ return state.tasks.filter(passFilter); }
 function dayBtnLabel(){ if(!dayFilter) return "날짜별";
   const d=parseYmd(dayFilter); return fmt(d)+" ("+dayVisible().length+")"; }
@@ -5029,7 +5085,7 @@ function dayPopEl(){
   if(p) return p;
   p=document.createElement("div"); p.id="dayPop"; p.className="kf-pop day-pop"; document.body.appendChild(p);
   p.innerHTML =
-    `<div class="kf-hd">날짜별 — 기획·조립 마감이 <b>그날까지</b>인 미완료</div>`+
+    `<div class="kf-hd">날짜별 — ${escapeHtml(DAY_DEPT_LABEL())} 마감이 <b>그날까지</b>인 미완료</div>`+
     `<div class="dp-row"><button type="button" class="dp-nav" data-dayshift="-1" title="하루 전(주말 건너뜀)">◀</button>`+
     `<input type="date" id="dayInput"><button type="button" class="dp-nav" data-dayshift="1" title="하루 뒤(주말 건너뜀)">▶</button>`+
     `<button type="button" class="dp-btn" id="dayToday">오늘</button></div>`+
@@ -5061,12 +5117,14 @@ function renderDayPop(){
   if(inp && document.activeElement!==inp) inp.value=dayFilter;
   const sum=p.querySelector("#daySum"); if(!sum) return;
   const ck=p.querySelector("#dayOverCk"); if(ck) ck.checked=dayOverOnly;
-  if(!dayFilter){ sum.innerHTML="날짜를 넣으면 그날까지 마감인 기획·조립 미완료만 남습니다."; return; }
+  if(!dayFilter){ sum.innerHTML=`날짜를 넣으면 그날까지 마감인 ${escapeHtml(DAY_DEPT_LABEL())} 미완료만 남습니다.`; return; }
   const vis=dayVisible();
   const n=k=>vis.filter(t=>dayHitDepts(t).includes(k)).length;
   const over=vis.filter(t=>dayOverMax(t)>0).length;
   const d=parseYmd(dayFilter);
-  sum.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · 기획 <b>${n("기획")}</b> · 조립 <b>${n("조립")}</b> · 합 <b>${vis.length}</b>건`
+  sum.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · `
+    + DAY_DEPTS.map(k=>`${escapeHtml(k)} <b>${n(k)}</b>`).join(" · ")
+    + ` · 합 <b>${vis.length}</b>건`
     + (vis.length?`<br><span class="dp-br"><span class="dp-today">● 오늘 마감 ${vis.length-over}</span><span class="dp-over">⚠ 지남 ${over}</span></span>`
                  : `<br><span class="dp-warn">그날까지 마감인 미완료 일감이 없습니다.</span>`);
 }
@@ -5189,7 +5247,7 @@ function renderDn(){
   const d=parseYmd(dayFilter);
   const over=dn.rows.filter(r=>r.over>0).length;
   const sub=document.getElementById("dnSub");
-  if(sub) sub.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · 기획·조립 <b>${dn.rows.length}</b>건 `
+  if(sub) sub.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · ${escapeHtml(DAY_DEPT_LABEL())} <b>${dn.rows.length}</b>건 `
     + `<span class="dn-sub2">(오늘 ${dn.rows.length-over} · 지남 ${over})</span>`;
   const list=document.getElementById("dnList");
   if(list) list.innerHTML=dn.rows.map(dnRowHtml).join("");
@@ -5495,6 +5553,7 @@ leftHead.addEventListener("click", e=>{
   if(e.target.closest("#toggleAllBtn")){ const vis=state.tasks.filter(passFilter); const allOpen=vis.length>0 && vis.every(t=>isOpen(t.id)); vis.forEach(t=>{ if(allOpen) openTasks.delete(t.id); else openTasks.add(t.id); }); saveOpen(); render(); return; }
   const mxh=e.target.closest("[data-deptfocus]");
   if(mxh){ const k=mxh.dataset.deptfocus; setFocusDept(focusDept===k?"__all":k); render(); return; }
+  if(e.target.closest("#volFoldBtn")){ setVolFold(!volFolded); return; }
   if(e.target.closest("#deptGridToggle")){ showDeptGrid=!showDeptGrid; try{localStorage.setItem("milestone_deptgrid_v1",showDeptGrid?"1":"0");}catch(_){}  applyDeptGridClass(); renderFilter(); return; }
   const tab=e.target.closest("[data-mstab]"); if(tab){ const k=tab.dataset.mstab; msFilter.clear(); if(k!=="__all") msFilter.add(k); render(); return; }
   const trk=e.target.closest("[data-track]"); if(trk){ trackFilter=trk.dataset.track; deptFilter.clear(); assigneeFilter.clear(); statusFilter.clear(); kfFilter.clear(); groupCollapsed.clear(); render();
@@ -13177,7 +13236,7 @@ function checkForceReload(){
 setInterval(checkForceReload,3000);
 const _frb=document.getElementById("forceReloadBtn"); if(_frb) _frb.onclick=triggerForceReload;
 
-loadOpen(); loadDeptGrid(); load();
+loadOpen(); loadDeptGrid(); loadVolFold(); load();
 const _shared = !!sharedParams();
 if(_shared) beginSharedView();    // **render() 보다 먼저** — 아래 주석 참조
 else loadView();                  // 공유 링크면 개인 화면을 먼저 그리지 않는다(깜빡임 방지)
