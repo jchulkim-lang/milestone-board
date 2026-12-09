@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120905;
+const APP_BUILD = 2026120906;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1166,13 +1166,22 @@ async function handleApi(request, env, url, ctx){
     const b = await request.json();
     const target = String(b.email||"").trim();
     if(!target) return json({ error:"bad request", reason:"no-email" }, 400);
-    const role = ["admin","manager","editor","viewer"].includes(b.role) ? b.role : "viewer";
+    /* `remove` = **명단에서 빼기**(2026-12-09). 퇴사자 정리용 — users 행을 지운다.
+       ⚠ 권한과 함께 **「내 일감」 트렐로 계정 연결(trello_id)도 같이 사라진다.**
+       ⚠ 차단이 아니다. 로그인할 수 있는 계정이면 다시 들어와 viewer 로 잡힌다
+         (퇴사자는 보통 회사 계정이 막혀 있어 못 들어온다). 접속 통계(visit_days)는 그대로 남는다. */
+    const remove = b.role === "remove";
+    const role = remove ? "" : (["admin","manager","editor","viewer"].includes(b.role) ? b.role : "viewer");
     /* 마스터는 환경변수로 정해지므로 DB 로 손댈 수 없다 — 자기 자신을 포함해 거절한다. */
     if(isMasterEmail(env, target)) return json({ error:"forbidden", reason:"master-immutable" }, 403);
     if(!isMaster(me)){
-      /* 부관리자는 **부관리자를 만들지도 내리지도 못한다.** 그건 마스터만. */
+      /* 부관리자는 **부관리자를 만들지도 내리지도 못한다.** 그건 마스터만. 제외도 같다. */
       if(role === "admin") return json({ error:"forbidden", reason:"master-only" }, 403);
       if((await effectiveRole(env, target)) === "admin") return json({ error:"forbidden", reason:"master-only" }, 403);
+    }
+    if(remove){
+      await env.DB.prepare("DELETE FROM users WHERE email=?").bind(target).run();
+      return json({ ok:true, removed:true });
     }
     await env.DB.prepare("INSERT INTO users (email,role,requested) VALUES (?,?,0) ON CONFLICT(email) DO UPDATE SET role=?, requested=0").bind(target, role, role).run();
     return json({ ok:true });

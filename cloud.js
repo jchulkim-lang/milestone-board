@@ -640,33 +640,120 @@
     setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   }
 
+  /* ===== 권한 관리 (2026-12-09, build 2026120906 개편) ====================================
+     [stated] "권한 관리 팝업 크게" · "제외하는 기능" · "승급/하락을 드랍다운으로" · "권한별로 어떤것을
+     할수있는지 툴팁으로". 제외는 **퇴사자 정리용** — users 행을 지운다([[roles]]).
+     ⚠ 등급 드롭다운에는 **내가 줄 수 있는 등급만** 넣는다. 서버(`/api/grant`)도 같은 규칙으로 막는다 —
+       버튼 숨김은 권한이 아니다. 한쪽만 고치지 말 것. */
+  const ROLE_NM = { master:"마스터 관리자", admin:"부관리자", manager:"매니저", editor:"편집 가능", viewer:"읽기 전용" };
+  const ROLE_DESC = {
+    master: "전부 할 수 있습니다. 되돌리기 · 트렐로 관리 · 강제 새로고침까지.\n환경변수로 정해져 이 화면에서는 바꿀 수 없습니다.",
+    admin:  "권한 관리 · 히스토리 열람 · 마일스톤 설정 · 매니저 임명을 할 수 있습니다.\n되돌리기와 트렐로 관리는 마스터만 됩니다.",
+    manager:"담당자 배정과 부서 일정 변경을 할 수 있는 유일한 등급입니다.\n그 밖에는 「편집 가능」과 같습니다.",
+    editor: "Task 생성 · 상태 · 메모 · 라벨을 고칠 수 있습니다.\n담당자와 일정은 건드리지 못합니다.",
+    viewer: "보드 전체를 볼 수만 있습니다. 편집 권한을 요청할 수 있습니다."
+  };
+  function accessCss(){
+    if(document.getElementById("acStyle")) return;
+    const st=document.createElement("style"); st.id="acStyle";
+    st.textContent = `
+#accessModal .modal{ width:min(980px,94vw); max-width:94vw; }
+.ac-legend{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px; }
+.ac-lg{ font-size:11px; font-weight:800; padding:5px 11px; border-radius:999px;
+  border:1px solid var(--line); background:var(--panel2); color:var(--muted); cursor:help; }
+.ac-lg.m{ color:#c4b5fd; border-color:rgba(167,139,250,.45); background:rgba(167,139,250,.1); }
+.ac-lg.a{ color:#93c5fd; border-color:rgba(147,197,253,.45); background:rgba(147,197,253,.1); }
+.ac-lg.g{ color:#6ee7b7; border-color:rgba(110,231,183,.45); background:rgba(110,231,183,.1); }
+.ac-lg.e{ color:#fcd34d; border-color:rgba(252,211,77,.45); background:rgba(252,211,77,.1); }
+.ac-lg.hint{ cursor:default; border-style:dashed; color:var(--dim); }
+.ac-head{ font-size:12px; font-weight:800; color:var(--muted); margin:14px 0 6px;
+  display:flex; align-items:center; gap:7px; }
+.ac-head .n{ font-size:11px; opacity:.75; }
+.ac-head .d{ font-size:10.5px; font-weight:700; color:var(--dim); }
+.ac-list{ max-height:58vh; overflow:auto; border:1px solid var(--line); border-radius:11px; padding:4px 10px 10px; }
+.ac-row{ display:flex; align-items:center; gap:10px; padding:7px 4px;
+  border-bottom:1px solid var(--grid); font-size:12.5px; }
+.ac-row:last-child{ border-bottom:0; }
+.ac-nm{ flex:0 0 96px; font-weight:800; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ac-em{ flex:1 1 0; min-width:0; font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ac-sel{ flex:0 0 132px; font-size:11.5px; font-weight:700; padding:5px 7px; border-radius:8px;
+  border:1px solid var(--line); background:var(--panel2); color:var(--text); cursor:pointer; font-family:inherit; }
+.ac-sel:hover{ border-color:var(--accent); }
+.ac-fix{ flex:0 0 132px; font-size:11px; font-weight:800; color:var(--dim); text-align:center; cursor:help; }
+.ac-rm{ flex:0 0 auto; font-size:11px; font-weight:700; padding:5px 10px; border-radius:8px;
+  border:1px solid var(--line); background:none; color:#f87171; cursor:pointer; font-family:inherit; }
+.ac-rm:hover:not([disabled]){ background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.5); }
+.ac-rm[disabled]{ opacity:.25; cursor:not-allowed; }
+.ac-rm.arm{ background:#ef4444; border-color:#ef4444; color:#fff; }
+.ac-empty{ font-size:11.5px; color:var(--dim); padding:8px 4px; }
+.ac-msg{ font-size:11.5px; font-weight:700; margin-top:9px; min-height:1px; }
+.ac-msg.err{ color:#f87171; } .ac-msg.ok{ color:#34d399; }
+body.light .ac-lg.m{ color:#6d28d9; } body.light .ac-lg.a{ color:#1d4ed8; }
+body.light .ac-lg.g{ color:#047857; } body.light .ac-lg.e{ color:#92400e; }
+body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } body.light .ac-msg.ok{ color:#047857; }`;
+    document.head.appendChild(st);
+  }
+  function acMsg(t,cls){ const e=document.getElementById("accessMsg"); if(!e) return;
+    e.className="ac-msg "+(cls||""); e.textContent=t||""; }
   function ensureAccessModal(){
     let m = document.getElementById("accessModal"); if(m) return m;
+    accessCss();
     m = document.createElement("div"); m.id="accessModal"; m.className="modal-bg";
-    m.innerHTML = `<div class="modal" style="width:500px"><h3>권한 관리 👥</h3>
+    m.innerHTML = `<div class="modal"><h3>권한 관리 👥</h3>
       <div class="msub" id="accessSub">불러오는 중…</div>
-      <input id="accessSearch" placeholder="이름·이메일 검색" style="width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 11px;font-size:13px;margin-bottom:8px">
-      <div id="accessResults" class="ms-list-wrap" style="max-height:360px"></div>
+      <div class="ac-legend" id="accessLegend"></div>
+      <input id="accessSearch" placeholder="🔍 이름·이메일 검색" style="width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 11px;font-size:13px;margin-bottom:10px">
+      <div id="accessResults" class="ac-list"></div>
+      <div class="ac-msg" id="accessMsg"></div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn" id="accessClose">닫기</button></div></div></div>`;
     document.body.appendChild(m);
     m.addEventListener("click", e=>{ if(e.target===m) m.classList.remove("show"); });
     m.querySelector("#accessClose").onclick = () => m.classList.remove("show");
     m.querySelector("#accessSearch").addEventListener("input", e=>{ accessQuery=e.target.value; drawAccess(); });
+    /* 등급 변경 — 드롭다운 */
+    m.querySelector("#accessResults").addEventListener("change", async e=>{
+      const sel = e.target.closest("[data-grant-sel]"); if(!sel) return;
+      sel.disabled = true; acMsg("바꾸는 중…");
+      await acGrant(sel.dataset.grantSel, sel.value, `${sel.dataset.who} → ${ROLE_NM[sel.value]||sel.value}`);
+    });
     m.querySelector("#accessResults").addEventListener("click", async e=>{
       const tg=e.target.closest("#viewersToggle"); if(tg){ viewersOpen=!viewersOpen; drawAccess(); return; }
-      const g = e.target.closest("[data-grant]"); if(!g) return; g.disabled=true;
-      try{ await fetch("/api/grant",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({email:g.dataset.email, role:g.dataset.grant})}); }catch(_){}
-      renderAccess();
+      const rm=e.target.closest("[data-remove]"); if(!rm) return;
+      /* 두 번 눌러야 나간다 — 한 번은 확인, 두 번째가 실행. (alert/confirm 은 쓰지 않는다) */
+      if(rm.dataset.arm !== "1"){
+        m.querySelectorAll("[data-remove]").forEach(b=>{ b.dataset.arm=""; b.classList.remove("arm"); b.textContent="제외"; });
+        rm.dataset.arm="1"; rm.classList.add("arm"); rm.textContent="정말 제외?";
+        acMsg(`${rm.dataset.who} 님을 명단에서 뺍니다. 권한과 트렐로 계정 연결이 지워집니다 — 한 번 더 누르면 실행됩니다.`, "err");
+        setTimeout(()=>{ if(rm.isConnected && rm.dataset.arm==="1"){ rm.dataset.arm=""; rm.classList.remove("arm"); rm.textContent="제외"; acMsg(""); } }, 6000);
+        return;
+      }
+      rm.disabled = true; acMsg("제외하는 중…");
+      await acGrant(rm.dataset.remove, "remove", `${rm.dataset.who} 님을 명단에서 뺐습니다`);
     });
     return m;
+  }
+  async function acGrant(email, role, okMsg){
+    try{
+      const r = await fetch("/api/grant",{method:"POST",credentials:"same-origin",
+        headers:{"content-type":"application/json"},body:JSON.stringify({ email, role })});
+      let j={}; try{ j = await r.json(); }catch(_){}
+      if(!r.ok || !j.ok){
+        const why = { "master-immutable":"마스터 관리자는 바꿀 수 없습니다.",
+                      "master-only":"부관리자 관련 변경은 마스터만 할 수 있습니다.",
+                      "no-email":"대상이 없습니다." }[j.reason] || (j.error||("응답 "+r.status));
+        acMsg("바꾸지 못했습니다 — "+why, "err"); renderAccess(); return;
+      }
+      acMsg(okMsg||"반영했습니다.", "ok");
+    }catch(e){ acMsg("바꾸지 못했습니다 — "+String(e&&e.message||e), "err"); }
+    renderAccess();
   }
   async function renderAccess(){
     const el = document.getElementById("accessResults"); el.innerHTML = "불러오는 중…";
     try{
       const r = await fetch("/api/access", { credentials:"same-origin" });
-      if(!r.ok){ el.innerHTML = '<div class="dm-empty">권한이 없습니다.</div>'; return; }
+      if(!r.ok){ el.innerHTML = '<div class="ac-empty">권한이 없습니다.</div>'; return; }
       const j = await r.json(); ACCESS_USERS = j.users || []; ACCESS_ME = j.me || ROLE; drawAccess();
-    }catch(_){ el.innerHTML = '<div class="dm-empty">불러오기 실패</div>'; }
+    }catch(_){ el.innerHTML = '<div class="ac-empty">불러오기 실패</div>'; }
   }
   function drawAccess(){
     const el = document.getElementById("accessResults"); if(!el) return;
@@ -678,35 +765,50 @@
     if(sub) sub.textContent = iAmMaster
       ? "마스터 관리자입니다. 부관리자·매니저 임명과 편집 권한 승인을 할 수 있습니다. 담당자 배정과 일정 변경은 매니저 이상만 됩니다."
       : "부관리자입니다. 매니저 임명과 편집 권한 승인을 할 수 있고, 부관리자 임명·해임은 마스터만 할 수 있습니다.";
+    const lgEl = document.getElementById("accessLegend");
+    if(lgEl) lgEl.innerHTML =
+        `<span class="ac-lg m" title="${esc(ROLE_DESC.master)}">👑 마스터 관리자</span>`
+      + `<span class="ac-lg a" title="${esc(ROLE_DESC.admin)}">부관리자</span>`
+      + `<span class="ac-lg g" title="${esc(ROLE_DESC.manager)}">🗂 매니저</span>`
+      + `<span class="ac-lg e" title="${esc(ROLE_DESC.editor)}">편집 가능</span>`
+      + `<span class="ac-lg" title="${esc(ROLE_DESC.viewer)}">읽기 전용</span>`
+      + `<span class="ac-lg hint">← 올려 보면 무엇을 할 수 있는지 나옵니다</span>`;
+    /* 내가 줄 수 있는 등급만. 부관리자는 admin 을 주지도 뺏지도 못한다(서버도 동일). */
+    const grantable = iAmMaster ? ["admin","manager","editor","viewer"] : ["manager","editor","viewer"];
+    const row = u => {
+      const nm = esc(u.name||u.email), em = esc(u.email);
+      if(u.role === "master") return `<div class="ac-row"><span class="ac-nm">${nm}</span>`
+        + `<span class="ac-em">${em}</span>`
+        + `<span class="ac-fix" title="${esc(ROLE_DESC.master)}">👑 마스터 (고정)</span>`
+        + `<button class="ac-rm" disabled title="마스터 관리자는 제외할 수 없습니다">제외</button></div>`;
+      /* 부관리자인 내가 상대 부관리자를 건드리는 건 서버가 막는다 — 화면에서도 잠근다 */
+      const locked = !iAmMaster && u.role === "admin";
+      const opts = grantable.map(r=>`<option value="${r}"${u.role===r?" selected":""}>${ROLE_NM[r]}</option>`).join("");
+      return `<div class="ac-row"><span class="ac-nm">${nm}</span><span class="ac-em">${em}</span>`
+        + (locked
+            ? `<span class="ac-fix" title="${esc(ROLE_DESC.admin)}">부관리자 (마스터만)</span>`
+            : `<select class="ac-sel" data-grant-sel="${em}" data-who="${nm}" title="${esc(ROLE_DESC[u.role]||"")}">${opts}</select>`)
+        + `<button class="ac-rm" ${locked?"disabled":""} data-remove="${em}" data-who="${nm}" title="${locked?"부관리자 제외는 마스터만 할 수 있습니다":"이 사람을 명단에서 빼고 권한을 지웁니다"}">제외</button></div>`;
+    };
+    const head = (t,n,d) => `<div class="ac-head">${t} <span class="n">(${n})</span>${d?`<span class="d">${d}</span>`:""}</div>`;
+    const empty = `<div class="ac-empty">없음</div>`;
     const masters  = us.filter(u=>u.role==="master");
     const pending  = us.filter(u=>!["editor","manager","admin","master"].includes(u.role) && u.requested);
     const admins   = us.filter(u=>u.role==="admin");
     const managers = us.filter(u=>u.role==="manager");
     const editors  = us.filter(u=>u.role==="editor");
-    const viewers = us.filter(u=>u.role==="viewer" && !u.requested);
-    const row = (u,btn) => `<div class="ms-item" style="cursor:default"><span class="ms-name">${esc(u.name||u.email)}</span><span class="ms-range">${esc(u.email)}</span>${btn||""}</div>`;
-    const approve = u => `<button class="meta-btn set" data-grant="editor" data-email="${esc(u.email)}">편집 승인</button>`;
-    const revoke  = u => `<button class="meta-btn" data-grant="viewer" data-email="${esc(u.email)}">읽기 전용으로</button>`;
-    /* 부관리자 임명·해임 버튼은 **마스터에게만** 그린다. 서버도 같은 규칙으로 막는다. */
-    const promote = u => iAmMaster ? `<button class="meta-btn set" data-grant="admin" data-email="${esc(u.email)}">부관리자로</button>` : "";
-    const demote  = u => iAmMaster ? `<button class="meta-btn" data-grant="manager" data-email="${esc(u.email)}">매니저로</button>` : "";
-    /* 매니저 임명·해임은 **마스터와 부관리자** 둘 다 (2026-10-30 사용자 선택) */
-    const toMgr   = u => `<button class="meta-btn set" data-grant="manager" data-email="${esc(u.email)}">매니저로</button>`;
-    const unMgr   = u => `<button class="meta-btn" data-grant="editor" data-email="${esc(u.email)}">편집 가능으로</button>`;
-    const head = t => `<div style="font-size:12px;font-weight:800;color:var(--muted);margin:12px 0 6px">${t}</div>`;
-    const empty = `<div class="dm-empty">없음</div>`;
+    const viewers  = us.filter(u=>u.role==="viewer" && !u.requested);
     let h = "";
-    h += head(`🔔 승인 대기 (${pending.length})`) + (pending.map(u=>row(u,approve(u))).join("") || empty);
-    h += head(`👑 마스터 관리자 (${masters.length})`) + (masters.map(u=>row(u,"")).join("") || empty);
-    h += head(`부관리자 (${admins.length})`) + (admins.map(u=>row(u,demote(u))).join("") || empty);
-    h += head(`🗂 매니저 (${managers.length}) — 담당자 배정·일정 변경 가능`)
-       + (managers.map(u=>row(u, unMgr(u)+promote(u))).join("") || empty);
-    h += head(`편집 가능 (${editors.length})`) + (editors.map(u=>row(u, revoke(u)+toMgr(u)+promote(u))).join("") || empty);
-    h += `<div id="viewersToggle" style="font-size:12px;font-weight:800;color:var(--muted);margin:12px 0 6px;cursor:pointer">읽기 전용 (${viewers.length}) ${viewersOpen?"▾":"▸"}</div>`;
-    if(viewersOpen) h += (viewers.map(u=>row(u,approve(u))).join("") || empty);
+    h += head("🔔 승인 대기", pending.length, "편집 권한을 요청한 사람") + (pending.map(row).join("") || empty);
+    h += head("👑 마스터 관리자", masters.length) + (masters.map(row).join("") || empty);
+    h += head("부관리자", admins.length) + (admins.map(row).join("") || empty);
+    h += head("🗂 매니저", managers.length, "담당자 배정·일정 변경 가능") + (managers.map(row).join("") || empty);
+    h += head("편집 가능", editors.length) + (editors.map(row).join("") || empty);
+    h += `<div id="viewersToggle" class="ac-head" style="cursor:pointer">읽기 전용 <span class="n">(${viewers.length})</span> ${viewersOpen?"▾":"▸"}</div>`;
+    if(viewersOpen) h += (viewers.map(row).join("") || empty);
     el.innerHTML = h;
   }
-  function openAccess(){ accessQuery=""; viewersOpen=false; ensureAccessModal().classList.add("show"); const si=document.getElementById("accessSearch"); if(si) si.value=""; renderAccess(); }
+  function openAccess(){ accessQuery=""; viewersOpen=false; ensureAccessModal().classList.add("show"); const si=document.getElementById("accessSearch"); if(si) si.value=""; acMsg(""); renderAccess(); }
 
   (async function(){
     const me = await getMe();
