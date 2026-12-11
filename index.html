@@ -3839,8 +3839,13 @@ let searchQuery="";   // 필터 텍스트 검색(제목·담당자)
    둘 중 하나만 걸려도 보여 준다(OR). 종료일은 저장값 `seg.ed`(YYYY-MM-DD) 를 그대로 본다 — [[dept-schedule]].
    ⚠ 뷰 상태다. localStorage 에도 공유 링크에도 **넣지 않는다** — 어제 날짜가 남은 채 다음 날 열면
      "일감이 전부 사라졌다"가 된다([[silent-failures]] 계열). 새로고침하면 그냥 풀린다. */
-const DAY_DEPTS=["기획","조립1","조립2"];   /* 2026-12-09 조립 → 조립1·조립2 분리 */
-const DAY_DEPT_LABEL = () => DAY_DEPTS.join("·");
+/* [stated] 2026-12-11 "이번에 기획 및 조립1,2에 작업한 것 모든 부서에 적용해줄래"
+   → 「📅 날짜별」·「🔔 알림」이 보는 부서를 **개발 분류 전 부서**로 넓혔다.
+   ⚠ **고정 배열이 아니라 그때그때 부서 목록을 읽는 함수다.** 예전엔 `["기획","조립"]` 하드코딩이라
+     2026-12-09 에 조립을 조립1·조립2 로 쪼갤 때 이 배열을 같이 못 고치면 날짜별이 0건이 되는
+     사고가 있었다. 이제 부서를 추가·개명해도 자동으로 따라온다. */
+const DAY_DEPTS = () => depsFor("개발").map(d=>d.key);
+const DAY_DEPT_LABEL = () => "전 부서";
 let dayFilter="";                       // "" = 끔, 아니면 YYYY-MM-DD
 let dayOverOnly=false;                  // 「지난 것만 보기」 — 뷰 상태, 저장 안 함
 const dayCanUse = () => !window.APP_ROLE || window.APP_ROLE==="master";
@@ -3868,7 +3873,7 @@ function dayHitAsg(t, k, d){ const day=d||dayFilter;
   return as.filter(n=>!asgDone(g,n) && keep(asgEndYmd(g,n)));
 }
 function dayHitDepts(t, d){ const day=d||dayFilter; if(!day || !t || !t.depts) return [];
-  return DAY_DEPTS.filter(k=>dayHitAsg(t,k,day).length); }
+  return DAY_DEPTS().filter(k=>dayHitAsg(t,k,day).length); }
 /* 그 칸이 며칠 지났나 — 0 이면 그날 마감.
    ⚠ **영업일**로 센다. 보드의 「지연 N일」 칩(taskLateDays)이 영업일 인덱스 차이라서,
      달력일로 세면 같은 일감에 「지연 2일」과 「3일 지남」이 같이 떠 서로 싸운다.
@@ -3879,7 +3884,7 @@ function dayOverYmd(e, d){ const day=d||dayFilter;
 const dayOverOf = (g, d) => dayOverYmd(segEndYmd(g), d);                 /* 부서 단위(옛 이름 유지) */
 const dayOverAsg = (g, n, d) => dayOverYmd(n ? asgEndYmd(g,n) : segEndYmd(g), d);   /* 사람 단위 */
 function dayOverMax(t){ let m=0;
-  DAY_DEPTS.forEach(k=>dayHitAsg(t,k).forEach(n=>{ const v=dayOverAsg(t.depts[k], n); if(v>m) m=v; }));
+  DAY_DEPTS().forEach(k=>dayHitAsg(t,k).forEach(n=>{ const v=dayOverAsg(t.depts[k], n); if(v>m) m=v; }));
   return m; }
 function setDayFilter(v){
   dayFilter = v || "";
@@ -5437,7 +5442,7 @@ function dayPopEl(){
   if(p) return p;
   p=document.createElement("div"); p.id="dayPop"; p.className="kf-pop day-pop"; document.body.appendChild(p);
   p.innerHTML =
-    `<div class="kf-hd">날짜별 — ${escapeHtml(DAY_DEPT_LABEL())} 마감이 <b>그날까지</b>인 미완료</div>`+
+    `<div class="kf-hd">날짜별 — <b>전 부서</b> 마감이 <b>그날까지</b>인 미완료</div>`+
     `<div class="dp-row"><button type="button" class="dp-nav" data-dayshift="-1" title="하루 전(주말 건너뜀)">◀</button>`+
     `<input type="date" id="dayInput"><button type="button" class="dp-nav" data-dayshift="1" title="하루 뒤(주말 건너뜀)">▶</button>`+
     `<button type="button" class="dp-btn" id="dayToday">오늘</button></div>`+
@@ -5474,9 +5479,12 @@ function renderDayPop(){
   const n=k=>vis.filter(t=>dayHitDepts(t).includes(k)).length;
   const over=vis.filter(t=>dayOverMax(t)>0).length;
   const d=parseYmd(dayFilter);
+  /* [stated] 사용자 선택 ① — **0건 부서는 빼고** 일이 있는 부서만 세운다.
+     전 부서로 넓히면서 9칸이 됐는데 대부분 0 이라, 다 쓰면 팝업 폭을 넘고 읽을 게 늘기만 한다. */
+  const hit=DAY_DEPTS().filter(k=>n(k)>0);
   sum.innerHTML=`<b>${fmt(d)}(${DOW[d.getDay()]})</b> 기준 · `
-    + DAY_DEPTS.map(k=>`${escapeHtml(k)} <b>${n(k)}</b>`).join(" · ")
-    + ` · 합 <b>${vis.length}</b>건`
+    + (hit.length ? hit.map(k=>`${escapeHtml(k)} <b>${n(k)}</b>`).join(" · ") + " · " : "")
+    + `합 <b>${vis.length}</b>건`
     + (vis.length?`<br><span class="dp-br"><span class="dp-today">● 오늘 마감 ${vis.length-over}</span><span class="dp-over">⚠ 지남 ${over}</span></span>`
                  : `<br><span class="dp-warn">그날까지 마감인 미완료 일감이 없습니다.</span>`);
 }
@@ -5503,7 +5511,7 @@ function copyDayList(){
   const overN=vis.filter(t=>dayOverMax(t)>0).length;
   const head=`📅 ${dayFilter}(${DOW[d.getDay()]}) 기준 · ${vis.length}건 (오늘 ${vis.length-overN} · 지남 ${overN})`;
   /* 부서로 묶는 건 그대로 두고(받는 사람이 다르다) 안에서 **지남이 많은 순**으로 세운다 */
-  const blocks=DAY_DEPTS.map(k=>{
+  const blocks=DAY_DEPTS().map(k=>{
     /* 줄 하나 = 일감 × 사람. 같은 부서라도 사람마다 마감이 다를 수 있다(2026-12-11) */
     const rows=[];
     vis.forEach(t=>dayHitAsg(t,k).forEach(n=>rows.push({ t, who:n, over:dayOverAsg(t.depts[k], n) })));
@@ -5553,7 +5561,7 @@ const DN_REASON={ "no-user":"명부에 없는 계정", "no-conv":"대화방 열�
 /* 보이는 줄 = 일감 × 부서. 지남이 많은 순. */
 function dnRowsOf(){
   const out=[];
-  dayVisible().forEach(t=>DAY_DEPTS.forEach(k=>{
+  dayVisible().forEach(t=>DAY_DEPTS().forEach(k=>{
     const g=t.depts[k]; if(!g) return;
     dayHitAsg(t,k).forEach(n=>{
       /* ⚠ key 를 되쪼개지 말 것 — 부서 이름에 '|' 가 들어갈 수 있다(2026-10-15 「클라:전투」 교훈).
@@ -7325,8 +7333,18 @@ function renderAsgSched(){
   const sec=document.getElementById("schedAsgSec"); if(!sec) return;
   const t=editing && findTask(editing.tid), seg=t && t.depts[editing.dep];
   const as=(seg&&seg.assignees)||[];
-  if(!seg || as.length<2 || !hasSched(seg)){ sec.style.display="none"; return; }
+  /* ⚠ 예전엔 `!hasSched(seg)` 면 블록을 숨겼다 — **주 흐름을 막았다.**
+     「없음」 칸으로 부서를 켜면 일정이 「미정」인 채 열리는데(2026-12-11 제보 화면이 그 상태),
+     거기서 담당자를 넣고 바로 개별 일정을 잡으려 해도 블록이 안 나왔다.
+     이제 담당자 2명 이상이면 **일정이 미정이어도** 나오고, 「⏱ 따로」를 누르는 순간
+     **위 입력칸 날짜로 부서 일정까지 함께 확정**한다(아래 토글 핸들러). */
+  if(!seg || as.length<2){ sec.style.display="none"; return; }
   sec.style.display="";
+  const noSched = !hasSched(seg);
+  { const h=sec.querySelector(".ph");
+    if(h) h.textContent = noSched
+      ? "개별 일정 — 「⏱ 따로」를 누르면 위 날짜로 부서 일정이 함께 정해집니다"
+      : "개별 일정 — 「⏱ 따로」를 누른 사람만 자기 날짜를 씁니다"; }
   const ro=!asgCanEdit(), dis=ro?' disabled':'';
   document.getElementById("schedAsgRows").innerHTML = as.map(n=>{
     const m=asgOwn(seg,n), nm=escapeHtml(n);
@@ -7338,7 +7356,8 @@ function renderAsgSched(){
           + `<input type="date" data-asge="${nm}" value="${ymd(dateOf(m.e))}"${dis}><span class="dur">${m.e-m.s+1}일</span>`
           /* 개별 일정을 가진 사람만 자기 몫 완료를 가질 수 있다([stated] 2026-12-11) */
           + `<button type="button" class="as-ok${m.done?' on':''}" data-asgok="${nm}"${dis} title="${m.done?'완료 해제 — 지금 이 사람 몫은 완료입니다':'이 사람 몫 완료로 표시'}">✓</button>`
-         : `<span class="fol">부서 일정 따름 · ${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} — 완료는 아래 「이 부서 작업 완료」로</span>`)
+         : `<span class="fol">${noSched ? "부서 일정 미정 — 아직 날짜가 없습니다"
+              : `부서 일정 따름 · ${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} — 완료는 아래 「이 부서 작업 완료」로`}</span>`)
       + `</div>`; }).join("");
 }
 document.getElementById("schedAsgRows").addEventListener("click", e=>{
@@ -7355,7 +7374,21 @@ document.getElementById("schedAsgRows").addEventListener("click", e=>{
   const n=b.dataset.asgtog;
   if(!seg.asgSched || typeof seg.asgSched!=="object") seg.asgSched={};
   if(seg.asgSched[n]) delete seg.asgSched[n];                 // 되돌리기 → 부서 일정 따름
-  else { const m={ s:seg.start, e:seg.end }; asgStamp(m); seg.asgSched[n]=m; }   // 떼기 → 부서 일정 복사
+  else {
+    /* 부서 일정이 아직 「미정」이면 **위 입력칸 날짜로 먼저 확정**한다.
+       개별 일정은 부서 기간을 기준으로 떼어내는 것이라 기준이 없으면 성립하지 않는다.
+       저장 버튼과 같은 범위 검사를 쓴다(타임라인 밖이면 아무것도 안 바꾸고 안내). */
+    if(!hasSched(seg)){
+      const sv=document.getElementById("schedStart").value, ev=document.getElementById("schedEnd").value;
+      let si=indexForDate(sv), ei=indexForDate(ev);
+      if(si===null || ei===null){ flashNote(`${ymd(WORKDAYS[0])} 보다 앞선 날짜는 쓸 수 없습니다. 마일스톤 시작일을 앞당겨 주세요.`); return; }
+      if(ei<si){ const _t=si; si=ei; ei=_t; }
+      seg.start=si; seg.end=ei; segStamp(seg); seg.sched=true;
+      if(editing) editing.justOn=false;
+      buildTimeline();
+    }
+    const m={ s:seg.start, e:seg.end }; asgStamp(m); seg.asgSched[n]=m;   // 떼기 → 부서 일정 복사
+  }
   asgPrune(seg); segStamp(seg); save(); renderAsgSched(); render();
 });
 document.getElementById("schedAsgRows").addEventListener("change", e=>{
