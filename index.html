@@ -474,7 +474,9 @@
   .dn-d.over{color:#f87171;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);}
   .dn-d.tod{color:#fbbf24;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);}
   .dn-nm{flex:1 1 0;min-width:0;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .dn-dep{flex:0 0 46px;font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;background:var(--panel2);border-radius:6px;padding:3px 0;}
+  /* 2026-12-11 사람별 판정으로 「조립1 · 조동욱」이 들어가면서 46px 로는 두 줄로 접혔다 → 넓히고 줄바꿈 금지 */
+  .dn-dep{flex:0 0 118px;font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;background:var(--panel2);border-radius:6px;padding:3px 6px;
+     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .dn-to{flex:0 0 250px;display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
   .dn-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(99,102,241,.14);
      border:1px solid rgba(99,102,241,.42);color:#c7d2fe;white-space:nowrap;}
@@ -528,6 +530,19 @@
   .dept-chip .swatch{width:9px;height:9px;border-radius:50%;}
   .dept-chip.on{color:#fff;border-color:transparent;background:var(--accent);}
   .dept-dates{flex:1;text-align:right;font-size:11px;color:var(--muted);}
+  /* --- 펼친 부서 행의 담당자별 하위 줄 (2026-12-11) — 사용자 선택 Ⓐ ---
+     [stated] "두번째 원은 늘어나도 상관 없습니다."
+     ⚠ **높이는 반드시 var(--row-h)** — 좌측 .dept-row 와 우측 간트 .tl-dept-lane 이 1:1 로
+       줄을 맞춰야 한다. 여기서 5px 만 줄여도 아래 Task 전부가 좌우로 어긋난다. */
+  .dept-row.sum .dept-owner, .dept-row.sum .dept-dates{ opacity:.6; }
+  .asg-row-sub{ height:var(--row-h); display:flex; align-items:center; gap:8px;
+     padding:0 12px 0 64px; border-top:1px dashed rgba(255,255,255,.08); max-width:var(--exp-w,none); }
+  .asg-row-sub .an{ font-size:11px; font-weight:700; color:var(--muted); }
+  .asg-row-sub .ad{ flex:1; text-align:right; font-size:10.5px; color:var(--muted); }
+  .asg-row-sub .ad b{ color:#cfd8ea; font-weight:700; }
+  .asg-row-sub .afol{ opacity:.7; }
+  body.light .asg-row-sub{ border-top-color:rgba(0,0,0,.09); }
+  body.light .asg-row-sub .ad b{ color:#1f2937; }
   /* 일정 미정(부서만 켜진 상태) */
   /* '일정 미정'도 색은 일정 배정된 것과 동일하게. 구분은 색이 아니라 문구(일정 미정 / ＋ 일정 지정)로 한다 */
   .dept-dates.nosched{color:var(--muted);}
@@ -607,6 +622,12 @@
   .tl-dl .d.over i{ box-shadow:0 0 0 2px rgba(239,68,68,.35); }
   body.light .tl-dl{ background:rgba(255,255,255,.92); }
   .tl-dept-lane{height:var(--row-h);position:relative;border-top:1px solid var(--grid);}
+  /* 담당자별 막대 레인 — 좌측 .asg-row-sub 와 **같은 높이**여야 줄이 맞는다. 보기 전용(끌 수 없음). */
+  .tl-asg-lane{height:var(--row-h);position:relative;border-top:1px dashed rgba(255,255,255,.08);}
+  body.light .tl-asg-lane{border-top-color:rgba(0,0,0,.09);}
+  .tl-asg-lane .bar{cursor:default;height:calc(var(--row-h) - 16px);top:8px;filter:saturate(.6) brightness(.92);}
+  .tl-dept-lane.sum .bar{opacity:.42;}
+  .tl-dept-lane.sum .bar .lbl-r{display:none;}
   .tl-meta-lane{height:var(--meta-h);border-top:1px solid var(--grid);}
   /* ===== 담당자 매트릭스 (2026-10-07) =====
      부서 이름 칩 → 부서별 '담당자 이름' 7칸 고정 매트릭스.
@@ -669,6 +690,17 @@
      box-shadow:none; padding-left:4px; }
   .mx.dn::before{ display:none; }
   .mx.dn:hover{ background:rgba(52,211,153,.15); }
+  /* --- 담당자별 일정이 갈린 칸 (2026-12-11) — 사용자 선택 ③ 「바닥 미니 띠」 ---
+     [stated] "첫번째 원은 두꺼워지면 안됩니다 현 라인 크기를 유지한채 보강되어야 합니다."
+     그래서 **칸 높이(22px)·폭(--mxw)을 그대로 두고** 바닥 3px 자리만 빌린다.
+     색은 무채색 하나 — 칸 왼쪽의 부서색 바와 싸우지 않게(2026-10-07 「여러 색 위에는 무채색」). */
+  .mx.spread{ padding-bottom:4px; }
+  .mx .strip{ position:absolute; left:8px; right:4px; bottom:1.5px; height:3px; z-index:2; pointer-events:none; }
+  .mx.dn .strip{ left:4px; }
+  .mx .strip i{ position:absolute; top:0; bottom:0; border-radius:2px; background:#9aa6bd;
+     box-shadow:0 0 0 1px rgba(10,14,24,.85); }
+  .mx.dn .strip i{ background:#34d399; }
+  body.light .mx .strip i{ background:#64748b; box-shadow:0 0 0 1px rgba(255,255,255,.9); }
   .mx.dn.focus{ box-shadow:inset 0 0 0 2px rgba(52,211,153,.45); }
   .mx.dn .dt{ color:rgba(255,255,255,.9); }
   /* ✓ 는 이름 왼쪽의 '인라인 슬롯'. 모서리에 absolute 로 띄웠더니 옆 칸·패널 끝에서 잘렸다(2026-10-07 재작업).
@@ -817,6 +849,25 @@
   .asg-count{ font-weight:700; color:var(--dim); font-size:10.5px; margin-left:2px; }
   .pickgrid .dept-chip.hit b{ color:#fff; font-weight:900; }
   .asg-none{ font-size:12px; color:var(--muted); padding:4px 2px; }
+  /* --- 일정 팝업의 「개별 일정」 (2026-12-11) ---
+     [stated] "기본적으로 부서 일정으로 하되 2명 이상일 경우에는 별도로 추가 지정하겠습니다."
+     그래서 **담당자가 2명 이상일 때만** 이 블록이 나온다. 1명짜리 일감은 지금과 완전히 똑같다. */
+  #schedAsgSec{ margin-top:10px; }
+  #schedAsgSec .ph{ font-size:11px; font-weight:800; color:var(--dim); margin:0 0 6px; }
+  .as-row{ display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px;
+     background:rgba(255,255,255,.045); margin-bottom:6px; }
+  .as-row.off{ opacity:.6; }
+  .as-row .an{ font-size:12.5px; font-weight:700; min-width:62px; flex:0 0 auto; }
+  .as-row input[type=date]{ margin:0; padding:5px 8px; font-size:12px; flex:1; min-width:0; }
+  .as-row .til{ color:var(--dim); font-size:12px; flex:0 0 auto; }
+  .as-row .dur{ font-size:11px; font-weight:700; color:var(--dim); min-width:44px; text-align:right; flex:0 0 auto; margin:0; }
+  .as-row .fol{ flex:1; font-size:11.5px; color:var(--dim); }
+  .as-tog{ font-size:10.5px; font-weight:800; border:1px solid var(--line); background:transparent;
+     color:var(--dim); border-radius:999px; padding:3px 9px; cursor:pointer; flex:0 0 auto; }
+  .as-tog.on{ background:var(--accent); border-color:transparent; color:#fff; }
+  .as-tog:disabled{ cursor:default; opacity:.5; }
+  #schedAsgSec .pnote{ font-size:11px; color:var(--dim); margin-top:2px; line-height:1.5; }
+  body.light .as-row{ background:rgba(0,0,0,.04); }
   .linkrow{color:#ff7a7a;background:none;border:0;font-size:12px;cursor:pointer;}
   .linkrow.neutral{color:var(--muted);}
   .linkrow.neutral:hover{color:var(--text);}
@@ -3151,6 +3202,11 @@ body.noassign #planModal [data-spitem],
         <button type="button" class="dirbtn" id="schedDirBtn" title="카카오워크 조직도에서 고릅니다 — 이 부서 명단에 없는 사람도 넣을 수 있습니다">🏢 회사 명부</button>
       </div>
       <div class="pickgrid" id="schedAssignees"></div>
+      <div id="schedAsgSec" style="display:none">
+        <div class="ph">개별 일정 — 「⏱ 따로」를 누른 사람만 자기 날짜를 씁니다</div>
+        <div id="schedAsgRows"></div>
+        <div class="pnote">아무도 떼지 않으면 전원이 위의 부서 일정을 그대로 따릅니다. 개별 일정은 <b>누르는 즉시 저장</b>됩니다.</div>
+      </div>
       <label class="sd-done" id="schedDoneRow"><input type="checkbox" id="schedDone" /><span>이 부서 작업 완료</span><i id="schedDoneHint"></i></label>
       <div class="modal-actions">
         <button class="linkrow" id="schedRemove" title="이 Task에서 이 부서를 아예 빼냅니다 (일정·담당자도 함께 사라집니다)">✕ 이 Task에서 부서 빼기</button>
@@ -3643,7 +3699,11 @@ function buildTimeline(){
   { let last=null;                    // 날짜가 타임라인 끝을 넘으면 늘린다
     (state.tasks||[]).forEach(t=>{ const D=t&&t.depts; if(!D) return;
       Object.keys(D).forEach(k=>{ const g=D[k]; if(!g||!g.on||g.sched===false) return;
-        const e=g.ed||g.sd; if(!e) return; const dt=parseYmd(e);
+        let e=g.ed||g.sd;
+        /* 개별 일정이 부서 마감보다 뒤면 그쪽이 타임라인 끝을 정한다 (2026-12-11) */
+        const A=g.asgSched; if(A && typeof A==="object") Object.keys(A).forEach(n=>{ const m=A[n];
+          const x=m && m.ed; if(x && (!e || x>e)) e=x; });
+        if(!e) return; const dt=parseYmd(e);
         if(!isNaN(dt) && (!last || dt>last)) last=dt; }); });
     if(last && N && last>stripTime(WORKDAYS[N-1])){ const pad=new Date(last); pad.setDate(pad.getDate()+10); extendWorkdaysTo(pad); } }
   segSyncIndexes();                   // 날짜 → 인덱스 (매번)
@@ -3655,7 +3715,12 @@ function segBackfillDates(){
   (state.tasks||[]).forEach(t=>{ const D=t&&t.depts; if(!D) return;
     Object.keys(D).forEach(k=>{ const g=D[k]; if(!g) return;
       if(!g.sd && Number.isFinite(g.start)) g.sd=ymd(dateOf(g.start));
-      if(!g.ed && Number.isFinite(g.end))   g.ed=ymd(dateOf(g.end)); }); });
+      if(!g.ed && Number.isFinite(g.end))   g.ed=ymd(dateOf(g.end));
+      /* 담당자별 개별 일정(2026-12-11). build 2026121101 이 인덱스만 저장했으므로 여기서 날짜를 채운다. */
+      const A=g.asgSched; if(A && typeof A==="object") Object.keys(A).forEach(n=>{ const m=A[n]; if(!m) return;
+        if(!m.sd && Number.isFinite(m.s)) m.sd=ymd(dateOf(m.s));
+        if(!m.ed && Number.isFinite(m.e)) m.ed=ymd(dateOf(m.e)); });
+    }); });
 }
 /* 날짜 → 인덱스. 간트·막대·정렬이 전부 인덱스를 쓰므로 그릴 수 있게 맞춰 준다. */
 function segSyncIndexes(){
@@ -3665,7 +3730,13 @@ function segSyncIndexes(){
       if(g.sd){ const i=nearestWorkdayIndex(g.sd); if(i>=0) g.start=i; }
       if(g.ed){ const i=nearestWorkdayIndex(g.ed); if(i>=0) g.end=i; }
       if(!Number.isFinite(g.start)) g.start=0;
-      if(!Number.isFinite(g.end) || g.end<g.start) g.end=g.start; }); });
+      if(!Number.isFinite(g.end) || g.end<g.start) g.end=g.start;
+      const A=g.asgSched; if(A && typeof A==="object") Object.keys(A).forEach(n=>{ const m=A[n]; if(!m) return;
+        if(m.sd){ const i=nearestWorkdayIndex(m.sd); if(i>=0) m.s=i; }
+        if(m.ed){ const i=nearestWorkdayIndex(m.ed); if(i>=0) m.e=i; }
+        if(!Number.isFinite(m.s)) m.s=g.start;
+        if(!Number.isFinite(m.e) || m.e<m.s) m.e=m.s; });
+    }); });
 }
 /* 인덱스를 바꿨으면 날짜도 같이 남긴다 — 저장되는 값은 날짜 쪽이다. */
 function segStamp(seg){ if(!seg||!N) return;
@@ -3759,20 +3830,36 @@ const segEndYmd = seg => (seg && (seg.ed || (N ? ymd(dateOf(seg.end)) : ""))) ||
    → 매칭이 `=== day` 에서 **`<= day`** 로 바뀌었다. 뜻도 「그날 마감」이 아니라
      **「그날까지 끝났어야 하는데 아직 안 끝난 것」** 이다. 그래서 옛날 마감이 남아 있으면 매일 걸린다(의도).
    완료 체크(✓, seg.done)·일정 미정은 그대로 제외한다. */
+/* [stated] 2026-12-11: "날짜별은 사람별 판정으로 바꿔주시고, 사람별이 없으면 부서별로도 판단해주세요."
+   → 판정 단위가 **부서 칸**에서 **부서 칸 × 담당자**로 내려갔다.
+     · 담당자가 개별 일정을 가졌으면 그 사람의 마감일로 본다
+     · 개별이 없으면 **부서 마감일**로 본다(지금까지와 같음)
+     · 담당자가 아예 없는 칸(미정)은 부서 마감일로 보고 이름 자리에 "" 를 돌려준다
+   ⚠ 워커 /api/daynotify 도 같은 규칙이다(dnAsgEnd). 한쪽만 고치지 말 것. */
+function dayHitAsg(t, k, d){ const day=d||dayFilter;
+  const g = t && t.depts && t.depts[k];
+  if(!day || !(g && g.on && !g.done && hasSched(g))) return [];
+  const keep = e => { if(!e || e>day) return false;
+    if(dayOverOnly && dayOverYmd(e, day)<=0) return false;   /* 「지난 것만 보기」 */
+    return true; };
+  const as=(g.assignees||[]);
+  if(!as.length) return keep(segEndYmd(g)) ? [""] : [];      // 담당자 미정 → 부서 단위 한 줄
+  return as.filter(n=>keep(asgEndYmd(g,n)));
+}
 function dayHitDepts(t, d){ const day=d||dayFilter; if(!day || !t || !t.depts) return [];
-  return DAY_DEPTS.filter(k=>{ const g=t.depts[k];
-    if(!(g && g.on && !g.done && hasSched(g))) return false;
-    const e=segEndYmd(g); if(!e || e>day) return false;
-    if(dayOverOnly && dayOverOf(g, day)<=0) return false;   /* 「지난 것만 보기」 */
-    return true; }); }
+  return DAY_DEPTS.filter(k=>dayHitAsg(t,k,day).length); }
 /* 그 칸이 며칠 지났나 — 0 이면 그날 마감.
    ⚠ **영업일**로 센다. 보드의 「지연 N일」 칩(taskLateDays)이 영업일 인덱스 차이라서,
      달력일로 세면 같은 일감에 「지연 2일」과 「3일 지남」이 같이 떠 서로 싸운다.
      워커(/api/daynotify)도 같은 셈법으로 맞춰 뒀다 — 한쪽만 고치지 말 것. */
-function dayOverOf(g, d){ const day=d||dayFilter, e=segEndYmd(g);
+function dayOverYmd(e, d){ const day=d||dayFilter;
   if(!day || !e || e>=day || !N) return 0;
   return Math.max(0, nearestWorkdayIndex(day) - nearestWorkdayIndex(e)); }
-function dayOverMax(t){ let m=0; dayHitDepts(t).forEach(k=>{ const n=dayOverOf(t.depts[k]); if(n>m) m=n; }); return m; }
+const dayOverOf = (g, d) => dayOverYmd(segEndYmd(g), d);                 /* 부서 단위(옛 이름 유지) */
+const dayOverAsg = (g, n, d) => dayOverYmd(n ? asgEndYmd(g,n) : segEndYmd(g), d);   /* 사람 단위 */
+function dayOverMax(t){ let m=0;
+  DAY_DEPTS.forEach(k=>dayHitAsg(t,k).forEach(n=>{ const v=dayOverAsg(t.depts[k], n); if(v>m) m=v; }));
+  return m; }
 function setDayFilter(v){
   dayFilter = v || "";
   if(!dayFilter) dayOverOnly=false;      /* 해제하면 하위 옵션도 같이 꺼 둔다 */
@@ -3956,7 +4043,7 @@ function migrate(){
     if(!t.track) t.track="개발";   // 미지정만 기본값. 모르는 분류(신버전)라도 덮어쓰지 않음(데이터 보존)
     const _ss=statusesFor(t.track); if(_ss.length && (!t.status || !_ss.some(s=>s.k===t.status))) t.status=(_ss[0]&&_ss[0].k)||"대기";   // 아는 분류일 때만 상태 보정(모르는 분류 보존)
     if(typeof t.done!=="boolean") t.done = (!isCatTrack(t.track) && t.status==="완료");
-    if(!t.links) t.links={plan:"",trello:""}; if(t.depts) Object.values(t.depts).forEach(s=>{ if(s && !Array.isArray(s.assignees)) s.assignees=[]; }); if(!t.milestoneId || !findMs(t.milestoneId)) t.milestoneId=firstMs; if("open" in t) delete t.open; });   // 펼침은 개인 로컬로 이동
+    if(!t.links) t.links={plan:"",trello:""}; if(t.depts) Object.values(t.depts).forEach(s=>{ if(s && !Array.isArray(s.assignees)) s.assignees=[]; asgPrune(s); }); if(!t.milestoneId || !findMs(t.milestoneId)) t.milestoneId=firstMs; if("open" in t) delete t.open; });   // 펼침은 개인 로컬로 이동
   /* 발주 로드맵 1회 시드 (BR 일정 시트 「임시」 탭 기준). 삭제 후 재생성 방지 위해 플래그 사용 */
   if(!state.roadmapSeeded){ if(!state.roadmap) state.roadmap=seedRoadmap(); state.roadmapSeeded=true; }
   /* 기본 표시 기간 5개월 → 10개월 (2026-10-20 사용자 요청: "2026년 12월 이후도").
@@ -4117,6 +4204,62 @@ const taskDeps=t=>t.mirrorOf ? DEPARTMENTS : depsFor(t.track||"개발");
 const activeDepts=t=>taskDeps(t).filter(d=>t.depts[d.key]&&t.depts[d.key].on);
 /* 일정이 실제로 박힌 부서인지. seg.sched===false 면 '일정 미정'(부서만 켜진 상태) */
 const hasSched = seg => !!(seg && seg.on && seg.sched!==false);
+/* ===== 담당자별 일정 (2026-12-11, build 2026121101) ==================================
+   [stated] "마일스톤에서 조립쪽 인원을 여러명 적용시킬때 인원별로 일정을 다르게 설정하고 싶은데"
+   [stated] 선택: "기본적으로 부서 일정으로 하되 2명 이상일 경우에는 별도로 추가 지정하겠습니다."
+   ⚠ **seg.assignees 배열의 모양은 건드리지 않는다.** 이름 목록으로 읽는 곳이 20곳이라
+     (담당자 필터 · 멤버 뷰 · 날짜별 · 알림 · NC 제출 · 간트 라벨 …) 객체 배열로 바꾸면 전부 손봐야 한다.
+     개별 일정은 **옆 필드**에 따로 담는다:  seg.asgSched = { "조동욱":{s:10,e:16}, … }
+       · 여기 없는 사람 = 부서 일정을 따른다(기본값, 지금까지와 동일)
+       · s/e 는 날짜 문자열이 아니라 seg.start/end 와 같은 **WORKDAYS 인덱스**다
+   ⚠ 부서 start/end 는 **사용자가 넣은 그대로 둔다.** 개별이 그 밖으로 나가도 자동으로 안 늘린다 —
+     늘려 버리면 부서 일정을 다시 좁힐 수가 없다. 넓힌 범위가 필요한 곳(매트릭스 띠)은 segSpan() 을 쓴다. */
+/* ⚠ **개별 일정도 진짜 값은 날짜(sd/ed)다.** s/e 는 WORKDAYS 인덱스라 ORIGIN(가장 이른 마일스톤
+     시작일)이 바뀌면 통째로 밀린다 — 2026-11-05 "일정이 맘대로 변경되는데" 사고와 같은 구조.
+     부서 일정(seg.sd/ed)과 똑같이 날짜를 저장값으로 두고 인덱스는 매번 다시 계산한다. */
+const ASG_YMD = /^\d{4}-\d{2}-\d{2}$/;
+function asgOwn(seg, name){
+  const m = seg && seg.asgSched && seg.asgSched[name];
+  if(!m || !ASG_YMD.test(m.sd||"") || !ASG_YMD.test(m.ed||"")) return null;
+  if(!Number.isFinite(m.s) || !Number.isFinite(m.e)){        // 인덱스가 아직이면 그 자리에서 맞춘다
+    if(!N) return null;
+    const i=nearestWorkdayIndex(m.sd), j=nearestWorkdayIndex(m.ed);
+    if(i<0 || j<0) return null;
+    m.s=i; m.e=Math.max(i,j);
+  }
+  return m; }
+/* 인덱스를 바꿨으면 날짜도 같이 남긴다 — segStamp 와 같은 규칙 */
+function asgStamp(m){ if(!m||!N) return; m.sd=ymd(dateOf(m.s)); m.ed=ymd(dateOf(m.e)); }
+/* 그 사람의 마감일(YYYY-MM-DD). 개별이 없으면 **부서 마감일**로 떨어진다.
+   [stated] "사람별이 없으면 부서별로도 판단해주세요." */
+function asgEndYmd(seg, name){ const m=asgOwn(seg,name); return (m && m.ed) || segEndYmd(seg); }
+function asgRange(seg, name){ const m = asgOwn(seg, name);
+  return m ? { s:m.s, e:m.e, own:true } : { s:seg.start, e:seg.end, own:false }; }
+/* 「사람마다 일정이 갈렸다」 — 2명 이상이고 그중 누군가 개별 일정을 가졌을 때만 참 */
+function asgSpread(seg){ const as=(seg&&seg.assignees)||[];
+  return as.length>1 && as.some(n=>asgOwn(seg,n)); }
+/* 부서 일정 + 개별 일정을 모두 덮는 범위 (그릴 때만 쓴다) */
+function segSpan(seg){ let s=seg.start, e=seg.end;
+  ((seg.assignees)||[]).forEach(n=>{ const m=asgOwn(seg,n); if(!m) return; if(m.s<s)s=m.s; if(m.e>e)e=m.e; });
+  return { s, e }; }
+/* 담당자에서 빠진 사람의 개별 일정은 남겨 두지 않는다(유령 데이터 방지) */
+function asgPrune(seg){ if(!seg || !seg.asgSched || typeof seg.asgSched!=="object"){ if(seg) delete seg.asgSched; return; }
+  const keep=new Set(seg.assignees||[]);
+  Object.keys(seg.asgSched).forEach(n=>{ const m=seg.asgSched[n];
+    const okDate = m && ASG_YMD.test(m.sd||"") && ASG_YMD.test(m.ed||"");
+    const okIdx  = m && Number.isFinite(m.s) && Number.isFinite(m.e);   // 옛 데이터(인덱스만)는 살려 둔다 → backfill 이 날짜를 채운다
+    if(!keep.has(n) || !(okDate || okIdx)) delete seg.asgSched[n]; });
+  if(!Object.keys(seg.asgSched).length) delete seg.asgSched; }
+/* 매트릭스 칸 바닥의 사람별 구간 띠 (사용자 선택 ③). 칸 높이는 건드리지 않는다. */
+function asgStripHtml(seg){
+  const sp=segSpan(seg), tot=Math.max(1, sp.e-sp.s+1);
+  const bars=(seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
+    const l=(r.s-sp.s)/tot*100, w=(r.e-r.s+1)/tot*100;
+    return `<i style="left:${l.toFixed(1)}%;width:${Math.max(4,w).toFixed(1)}%"></i>`; }).join("");
+  return `<span class="strip">${bars}</span>`; }
+/* 툴팁·목록에 쓸 '이름 12/8~12/11' 한 줄들 */
+function asgLines(seg){ return (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
+  return `${n} ${fmt(dateOf(r.s))}~${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}`; }); }
 const deptSched = (t,k) => hasSched(t&&t.depts&&t.depts[k]);
 /* 부서 포커스 중이면 대상 부서 행만 렌더(나머지는 아예 표시하지 않음 — 세로 공간 확보) */
 const visibleDepts = t => activeDepts(t).filter(d => focusDept==="__all" || d.key===focusDept);
@@ -4766,10 +4909,15 @@ function deptChipsInline(t){
     if(!as.length) return `<span class="mx und" data-setsched="${t.id}|${dk}" title="${dk} · 담당자 미할당${ns?' · 일정 미정':''} — 클릭하면 담당자·일정 지정">미정${dt}</span>`;
     const more=as.length>1?`<span class="pl">+${as.length-1}</span>`:'';
     const dn=!!seg.done;
-    return `<span class="mx has ${dn?'dn':''} ${focusDept===d.key?'focus':''}" data-setsched="${t.id}|${dk}" style="--dc:${d.color}"`+
-      ` title="${dk} · ${escapeHtml(as.join(', '))}${dn?' · 작업 완료':''}${ns?' · 일정 미정':' · 마감 '+fmt(dateOf(seg.end))}${urg==="over"?' (기한 지남)':urg==="soon"?` (D-${diff})`:''} — 클릭하면 담당자·일정 변경">`+
+    /* 사람마다 일정이 갈렸으면 **칸 크기는 그대로** 둔 채 바닥 3px 에 구간 띠만 얹는다(사용자 선택 ③).
+       숫자(마감일)는 지금처럼 **부서 전체 마감**이다 — 뜻이 바뀌지 않아야 기존 사용자가 안 헷갈린다. */
+    const spread = !ns && asgSpread(seg);
+    const strip = spread ? asgStripHtml(seg) : '';
+    const tipA = spread ? '\n' + asgLines(seg).join('\n') : '';
+    return `<span class="mx has ${dn?'dn':''} ${spread?'spread':''} ${focusDept===d.key?'focus':''}" data-setsched="${t.id}|${dk}" style="--dc:${d.color}"`+
+      ` title="${dk} · ${escapeHtml(as.join(', '))}${dn?' · 작업 완료':''}${ns?' · 일정 미정':' · 마감 '+fmt(dateOf(seg.end))}${urg==="over"?' (기한 지남)':urg==="soon"?` (D-${diff})`:''}${escapeHtml(tipA)} — 클릭하면 담당자·일정 변경">`+
       `<span class="dnb" data-dntoggle="${t.id}|${dk}" title="${dn?'완료 해제':'이 부서 작업 완료로 표시'}">✓</span>`+
-      `<span class="nm">${escapeHtml(as[0])}</span>${more}${dt}</span>`;
+      `<span class="nm">${escapeHtml(as[0])}</span>${more}${dt}${strip}</span>`;
   }).join("");
   return `<span class="dept-inline">${cells}</span>`;
 }
@@ -5072,7 +5220,18 @@ function renderLeft(){
             const sa=(seg.assignees&&seg.assignees.length)?seg.assignees:[];
             const ow=sa.length?`<span class="dept-owner" title="담당: ${escapeHtml(sa.join(', '))}">👤 ${escapeHtml(sa.join(', '))}</span>`:'<span class="dept-owner" style="opacity:.6">담당 미정</span>';
             if(!_ok) return `<div class="dept-row nosched" data-setsched="${t.id}|${escapeHtml(d.key)}" title="클릭하여 일정 지정"><span class="dept-chip on" style="background:${d.color}"><span class="swatch" style="background:#fff"></span>${d.key}</span>${ow}<span class="dept-dates nosched">일정 미정</span><button class="set-sched" data-setsched="${t.id}|${escapeHtml(d.key)}">＋ 일정 지정</button></div>`;
-            return `<div class="dept-row"><span class="dept-chip on" style="background:${d.color}"><span class="swatch" style="background:#fff"></span>${d.key}</span>${ow}<span class="dept-dates">${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} · ${seg.end-seg.start+1}영업일</span></div>`; }).join("");
+            /* 사람마다 일정이 갈리면 **합계 줄을 흐리게** 두고 그 아래 담당자 줄을 깐다(사용자 선택 Ⓐ).
+               ⚠ 여기서 추가한 줄 수만큼 **우측 간트에도 레인을 더해야** 좌우 줄이 맞는다(아래 lanes 참조). */
+            const sp2=asgSpread(seg);
+            const head=`<div class="dept-row${sp2?' sum':''}"><span class="dept-chip on" style="background:${d.color}"><span class="swatch" style="background:#fff"></span>${d.key}</span>`
+              + (sp2?`<span class="dept-owner" title="담당: ${escapeHtml(sa.join(', '))}">👤 ${sa.length}명</span>`:ow)
+              + `<span class="dept-dates">${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} · ${seg.end-seg.start+1}영업일</span></div>`;
+            if(!sp2) return head;
+            return head + sa.map(n=>{ const r=asgRange(seg,n);
+              return `<div class="asg-row-sub"><span class="an">${escapeHtml(n)}</span>`
+                + `<span class="ad"><b>${fmt(dateOf(r.s))} ~ ${fmt(dateOf(r.e))}</b> · ${r.e-r.s+1}영업일`
+                + (r.own?'':' <span class="afol">(부서 일정)</span>') + `</span></div>`; }).join("");
+          }).join("");
           inner=`<div class="dept-list">${deptRows}</div>`;
         }
         const msOpts=msFor(t.track).map(m=>`<option value="${m.id}" ${m.id===t.milestoneId?'selected':''}>${escapeHtml(m.name)}</option>`).join("");
@@ -5106,7 +5265,16 @@ function renderBody(){
             const ok=hasSched(seg);
             if(!ok) return `<div class="tl-dept-lane nosched"><span class="tl-nosched">${escapeHtml(d.key)} · 일정 미정</span></div>`;
             const kfm = d.key==="기획" ? `<span class="kf" style="left:${Math.max(0,seg.start*DAY_W-7)}px;top:50%;background:${kf.color}">${kf.icon}</span>` : "";
-            return `<div class="tl-dept-lane">${kfm}<div class="bar ${seg.done?'segdone':''}" data-bar="${t.id}:${d.key}" style="left:${seg.start*DAY_W}px;width:${(seg.end-seg.start+1)*DAY_W}px;background:${d.color}"><div class="handle l"></div><span class="lbl">${d.key} · ${seg.end-seg.start+1}일</span><span class="lbl-r">${(seg.assignees&&seg.assignees.length)?escapeHtml(seg.assignees.join(', ')):'미정'}</span><div class="handle r"></div></div></div>`; }).join("");
+            /* ⚠ 합계 막대는 **seg.start~seg.end 그대로** 그린다. segSpan 으로 넓혀 그리면 막대 왼쪽 끝과
+                 실제 seg.start 가 어긋나 드래그가 점프한다. 개별 일정이 부서 범위를 벗어나면
+                 아래 담당자 막대가 삐져나오는데, 그게 오히려 "부서 일정을 벗어났다"는 신호가 된다. */
+            const sp3=asgSpread(seg);
+            const main=`<div class="tl-dept-lane${sp3?' sum':''}">${kfm}<div class="bar ${seg.done?'segdone':''}" data-bar="${t.id}:${d.key}" style="left:${seg.start*DAY_W}px;width:${(seg.end-seg.start+1)*DAY_W}px;background:${d.color}"><div class="handle l"></div><span class="lbl">${d.key} · ${seg.end-seg.start+1}일</span><span class="lbl-r">${(seg.assignees&&seg.assignees.length)?escapeHtml(seg.assignees.join(', ')):'미정'}</span><div class="handle r"></div></div></div>`;
+            if(!sp3) return main;
+            /* 좌측 .asg-row-sub 와 **개수·순서·높이가 같아야 한다** */
+            return main + (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
+              return `<div class="tl-asg-lane"><div class="bar" style="left:${r.s*DAY_W}px;width:${(r.e-r.s+1)*DAY_W}px;background:${d.color}" title="${escapeHtml(n)} · ${fmt(dateOf(r.s))} ~ ${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}"><span class="lbl">${escapeHtml(n)} · ${r.e-r.s+1}일</span></div></div>`; }).join("");
+          }).join("");
           rows+=`<div class="tl-task ${skip}"><div class="tl-task-head">${msDeadlineHtml(t)}</div>${lanes}<div class="tl-meta-lane"></div></div>`;
         } else {
           let merged="";
@@ -5261,14 +5429,14 @@ function copyDayList(){
   const head=`📅 ${dayFilter}(${DOW[d.getDay()]}) 기준 · ${vis.length}건 (오늘 ${vis.length-overN} · 지남 ${overN})`;
   /* 부서로 묶는 건 그대로 두고(받는 사람이 다르다) 안에서 **지남이 많은 순**으로 세운다 */
   const blocks=DAY_DEPTS.map(k=>{
-    const rows=vis.filter(t=>dayHitDepts(t).includes(k))
-                  .map(t=>({ t, over:dayOverOf(t.depts[k]) }))
-                  .sort((a,b)=>b.over-a.over);
+    /* 줄 하나 = 일감 × 사람. 같은 부서라도 사람마다 마감이 다를 수 있다(2026-12-11) */
+    const rows=[];
+    vis.forEach(t=>dayHitAsg(t,k).forEach(n=>rows.push({ t, who:n, over:dayOverAsg(t.depts[k], n) })));
+    rows.sort((a,b)=>b.over-a.over || String(a.t.name||"").localeCompare(String(b.t.name||"")));
     if(!rows.length) return "";
-    return `[${k}] ${rows.length}건\n` + rows.map(({t,over})=>{
-      const g=t.depts[k]||{}, who=(g.assignees||[]).join(", ");
+    return `[${k}] ${rows.length}건\n` + rows.map(({t,who,over})=>{
       const url=trelloUrlOf(t);
-      return `· ${t.name||""}${who?" — "+who:""}${over?` (지연 ${over}일)`:""}` + (url?`\n  ${url}`:"");
+      return `· ${t.name||""}${who?" — "+who:" — 담당 미정"}${over?` (지연 ${over}일)`:""}` + (url?`\n  ${url}`:"");
     }).join("\n");
   }).filter(Boolean).join("\n\n");
   const text=head+"\n\n"+blocks;
@@ -5281,8 +5449,11 @@ function copyDayList(){
    [stated] "날짜별의 일감들을 나열하고 각 일감별로 직접 고른 사용자에게 알림이 나갈겁니다."
    [stated] "해당 담당자는 해당 일감의 내용만 알림을 받아야합니다." → 사람별로 **자기 줄만** 묶어 DM 1통.
    [stated] 자동 발송 없음 — **버튼을 누를 때만** 나간다.
-   · 줄 하나 = **일감 × 부서**. 기획·조립 둘 다 걸리면 두 줄이다(받는 사람이 다르다).
-   · 받는 사람 기본값 = 그 부서 담당자. ＋ 로 회사 명부에서 바꾼다(pickModal mode "dayn").
+   · 줄 하나 = **일감 × 부서 × 담당자** (2026-12-11 사람별 판정으로 내려감).
+     같은 조립1 이라도 조동욱은 12/16 마감이고 강현우는 12/18 이면 **조동욱 줄만** 걸린다.
+     담당자가 없는 칸은 부서 마감일로 보고 한 줄만 만든다.
+   · 받는 사람 기본값 = **그 줄의 담당자 한 명**(담당 미정이면 그 부서 담당자 전원).
+     ＋ 로 회사 명부에서 바꾼다(pickModal mode "dayn").
    · ⚠ 받는 사람 지정은 **저장하지 않는다** — dayFilter 와 같은 이유. 어제 지정이 남아 오늘 나가면 사고다.
    · 서버로는 **「누구에게」만** 보낸다. 내용은 /api/daynotify 가 state 를 다시 읽어 만든다. */
 let dn={ rows:[], on:new Set(), to:{}, pv:0, pvNames:[], pvBy:{} };
@@ -5307,15 +5478,18 @@ const DN_REASON={ "no-user":"명부에 없는 계정", "no-conv":"대화방 열�
 /* 보이는 줄 = 일감 × 부서. 지남이 많은 순. */
 function dnRowsOf(){
   const out=[];
-  dayVisible().forEach(t=>dayHitDepts(t).forEach(k=>{
+  dayVisible().forEach(t=>DAY_DEPTS.forEach(k=>{
     const g=t.depts[k]; if(!g) return;
-    out.push({ key:t.id+"|"+k, t, k, g, over:dayOverOf(g) }); }));
+    dayHitAsg(t,k).forEach(n=>{
+      /* ⚠ key 를 되쪼개지 말 것 — 부서 이름에 '|' 가 들어갈 수 있다(2026-10-15 「클라:전투」 교훈).
+         필요한 값은 전부 row 객체에 들고 다닌다. */
+      out.push({ key:t.id+"|"+k+"|"+n, t, k, g, who:n, over:dayOverAsg(g, n) }); }); }));
   out.sort((a,b)=> b.over-a.over || String(a.t.name||"").localeCompare(String(b.t.name||"")));
   return out;
 }
 function dnFill(){
   dn.to={}; dn.on=new Set();
-  dn.rows.forEach(r=>{ const as=(r.g.assignees||[]).slice();
+  dn.rows.forEach(r=>{ const as = r.who ? [r.who] : (r.g.assignees||[]).slice();
     dn.to[r.key]=as; if(as.length) dn.on.add(r.key); });
 }
 function dnMsg(t, cls){ const el=document.getElementById("dnMsg"); if(!el) return;
@@ -5347,7 +5521,7 @@ function dnRowHtml(r, i){
     + `<label class="dn-ck"><input type="checkbox" ${on?'checked':''} data-dnck="${i}"></label>`
     + mark
     + `<span class="dn-nm" title="${escapeHtml(r.t.name||'')}">${escapeHtml(r.t.name||'')}</span>`
-    + `<span class="dn-dep">${escapeHtml(r.k)}</span>`
+    + `<span class="dn-dep" title="${escapeHtml(r.k)}${r.who?' · '+escapeHtml(r.who)+' 마감 '+escapeHtml(asgEndYmd(r.g,r.who)):''}">${escapeHtml(r.k)}${r.who?` · ${escapeHtml(r.who)}`:` · 담당 미정`}</span>`
     + `<span class="dn-to">${chips}<button type="button" class="dn-add" data-dnadd="${i}" title="받는 사람 고르기 — 회사 명부">＋</button></span>`
     + `</div>`;
 }
@@ -5438,12 +5612,12 @@ async function dnSend(){
   const bad=new Set(), items=[];
   dn.rows.forEach(r=>{
     if(!dn.on.has(r.key)) return;
-    const [tid,dep]=splitIdKey(r.key,"|");
     const em=[];
     (dn.to[r.key]||[]).forEach(n=>{ const e=dnMailOf(n);
       if(!e){ bad.add(n); return; }
       if(!em.some(x=>x.toLowerCase()===e.toLowerCase())) em.push(e); });
-    if(em.length) items.push({ taskId:tid, dept:dep, emails:em });
+    /* key 를 쪼개지 않고 row 가 들고 있는 값을 그대로 보낸다. who 로 **사람별 마감**을 서버가 다시 잰다. */
+    if(em.length) items.push({ taskId:r.t.id, dept:r.k, who:r.who||"", emails:em });
   });
   const tailBad = bad.size ? ` · 이메일이 없어 뺀 사람: ${[...bad].join(", ")}` : "";
   if(!items.length){ dnMsg("보낼 대상이 없습니다."+escapeHtml(tailBad), "warn"); return; }
@@ -6432,12 +6606,13 @@ function pkApply(){
   if(d){ if(!Array.isArray(d.owners)) d.owners=[];
     names.forEach(n=>{ if(d.owners.indexOf(n)<0) d.owners.push(n); }); }
   seg.assignees = names;
+  asgPrune(seg);                 /* 명부에서 빼면 그 사람의 개별 일정도 같이 사라진다 (2026-12-11) */
   save();
   pickModal.classList.remove("show");
   /* 열려 있던 모달을 그 자리에서 다시 그린다 */
   const sa=document.getElementById("schedAssignees");
   if(schedModal.classList.contains("show") && sa && editing && editing.dep===pk.dep){
-    sa.innerHTML=deptAssigneeChips(t, pk.dep); syncAsgCount(pk.dep); syncSchedDone();
+    sa.innerHTML=deptAssigneeChips(t, pk.dep); syncAsgCount(pk.dep); syncSchedDone(); renderAsgSched();
   }
   const da=document.getElementById("deptAssignArea");
   if(deptModal.classList.contains("show") && da) da.innerHTML=deptAssignAreaHtml(t);
@@ -7034,7 +7209,53 @@ function openSchedModal(tid,dep,justOn){ editing={tid,dep,justOn:!!justOn}; cons
   document.getElementById("schedAssignees").innerHTML=deptAssigneeChips(t,dep);
   syncAsgCount(dep);
   syncSchedDone();
+  renderAsgSched();
   updateSchedDur(); schedModal.classList.add("show"); }
+/* ===== 「개별 일정」 블록 — 담당자가 2명 이상일 때만 나온다 (2026-12-11) =====
+   [stated] "기본적으로 부서 일정으로 하되 2명 이상일 경우에는 별도로 추가 지정하겠습니다."
+   ⚠ 1명짜리 일감은 이 블록이 아예 안 나오므로 **지금까지와 화면이 똑같다.**
+   ⚠ 여기서 바꾼 값은 담당자 칩과 마찬가지로 **즉시 저장**된다(저장 버튼은 부서 일정용). */
+function renderAsgSched(){
+  const sec=document.getElementById("schedAsgSec"); if(!sec) return;
+  const t=editing && findTask(editing.tid), seg=t && t.depts[editing.dep];
+  const as=(seg&&seg.assignees)||[];
+  if(!seg || as.length<2 || !hasSched(seg)){ sec.style.display="none"; return; }
+  sec.style.display="";
+  const ro=!asgCanEdit(), dis=ro?' disabled':'';
+  document.getElementById("schedAsgRows").innerHTML = as.map(n=>{
+    const m=asgOwn(seg,n), nm=escapeHtml(n);
+    return `<div class="as-row${m?'':' off'}">`
+      + `<span class="an">${nm}</span>`
+      + `<button type="button" class="as-tog${m?' on':''}" data-asgtog="${nm}"${dis} title="${m?'부서 일정으로 되돌립니다':'이 사람만 따로 날짜를 씁니다'}">⏱ 따로</button>`
+      + (m
+         ? `<input type="date" data-asgs="${nm}" value="${ymd(dateOf(m.s))}"${dis}><span class="til">~</span>`
+          + `<input type="date" data-asge="${nm}" value="${ymd(dateOf(m.e))}"${dis}><span class="dur">${m.e-m.s+1}일</span>`
+         : `<span class="fol">부서 일정 따름 · ${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))}</span>`)
+      + `</div>`; }).join("");
+}
+document.getElementById("schedAsgRows").addEventListener("click", e=>{
+  const b=e.target.closest("[data-asgtog]"); if(!b) return;
+  if(!asgCanEdit()){ noticeAsgLock(); return; }
+  const t=findTask(editing.tid), seg=t&&t.depts[editing.dep]; if(!seg) return;
+  const n=b.dataset.asgtog;
+  if(!seg.asgSched || typeof seg.asgSched!=="object") seg.asgSched={};
+  if(seg.asgSched[n]) delete seg.asgSched[n];                 // 되돌리기 → 부서 일정 따름
+  else { const m={ s:seg.start, e:seg.end }; asgStamp(m); seg.asgSched[n]=m; }   // 떼기 → 부서 일정 복사
+  asgPrune(seg); segStamp(seg); save(); renderAsgSched(); render();
+});
+document.getElementById("schedAsgRows").addEventListener("change", e=>{
+  const inp=e.target.closest("input[type=date]"); if(!inp) return;
+  if(!asgCanEdit()){ noticeAsgLock(); renderAsgSched(); return; }
+  const n=inp.dataset.asgs||inp.dataset.asge; if(!n) return;
+  const t=findTask(editing.tid), seg=t&&t.depts[editing.dep];
+  const m=seg && seg.asgSched && seg.asgSched[n]; if(!m){ renderAsgSched(); return; }
+  /* 타임라인 밖 날짜는 되돌린다 — 부서 일정 저장과 같은 규칙(indexForDate 가 null) */
+  const i=indexForDate(inp.value);
+  if(i===null){ flashNote(`${ymd(WORKDAYS[0])} 보다 앞선 날짜는 쓸 수 없습니다. 마일스톤 시작일을 앞당겨 주세요.`); renderAsgSched(); return; }
+  if(inp.dataset.asgs){ m.s=i; if(m.e<m.s) m.e=m.s; } else { m.e=i; if(m.e<m.s) m.s=m.e; }
+  asgStamp(m);                       /* ⚠ 날짜가 저장값이다 — 인덱스만 바꾸면 ORIGIN 이 움직일 때 밀린다 */
+  segStamp(seg); buildTimeline(); save(); renderAsgSched(); render();
+});
 /* 담당자가 없으면 완료 체크를 막는다 — 누가 끝냈는지 모르는 완료는 의미가 없다(2026-10-07 설계). */
 function syncSchedDone(){
   const t=findTask(editing.tid), seg=t&&t.depts[editing.dep]; if(!seg) return;
@@ -7061,8 +7282,10 @@ document.getElementById("schedAsgSearch").addEventListener("keydown", e=>{
     e.target.value=""; e.target.dispatchEvent(new Event("input",{bubbles:true})); }
 });
 document.getElementById("schedAssignees").addEventListener("click",e=>{ const c=e.target.closest("[data-aassign]"); if(!c) return;
-  const t=findTask(editing.tid); toggleDeptAssignee(t, editing.dep, c.dataset.aname); save();
-  document.getElementById("schedAssignees").innerHTML=deptAssigneeChips(t, editing.dep); syncAsgCount(editing.dep); syncSchedDone(); render(); });
+  const t=findTask(editing.tid); toggleDeptAssignee(t, editing.dep, c.dataset.aname);
+  asgPrune(t.depts[editing.dep]);   /* 뺀 사람의 개별 일정도 같이 사라진다 */
+  save();
+  document.getElementById("schedAssignees").innerHTML=deptAssigneeChips(t, editing.dep); syncAsgCount(editing.dep); syncSchedDone(); renderAsgSched(); render(); });
 function updateSchedDur(){ const si=nearestWorkdayIndex(document.getElementById("schedStart").value); let ei=nearestWorkdayIndex(document.getElementById("schedEnd").value); if(ei<si) ei=si;
   const hn=holidaysIn(si,ei);
   document.getElementById("schedDur").innerHTML=`기간: ${ei-si+1} 영업일 (${fmt(dateOf(si))} ~ ${fmt(dateOf(ei))})`+

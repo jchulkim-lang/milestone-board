@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026120909;
+const APP_BUILD = 2026121102;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -293,6 +293,17 @@ function dnWdIndex(ms){
 function dnOverDays(ed, date){
   if(ed >= date) return 0;
   return Math.max(0, dnWdIndex(dnSnapWd(date)) - dnWdIndex(dnSnapWd(ed)));
+}
+/* 그 사람의 마감일 — 개별 일정(seg.asgSched)이 있으면 그것, 없으면 부서 마감일 (2026-12-11).
+   ⚠ 개별 일정의 저장값도 **날짜(sd/ed)** 다. 인덱스(s/e)는 클라이언트가 그릴 때 쓰는 파생값이라
+     서버에서는 절대 쓰지 않는다 — ORIGIN 이 바뀌면 인덱스가 가리키는 날짜가 달라진다. */
+function dnAsgEnd(g, who){
+  const RE = /^\d{4}-\d{2}-\d{2}$/;
+  const m = who && g && g.asgSched && g.asgSched[who];
+  const own = (m && typeof m.ed === "string" && RE.test(m.ed)) ? m.ed : "";
+  if(own) return own;
+  const dep = String((g && g.ed) || "");
+  return RE.test(dep) ? dep : "";
 }
 /* 한 사람이 받는 본문. rows 는 **그 사람 줄만** 들어온다 — 남의 일감은 섞이지 않는다. */
 function dayNotifyBody(date, rows, origin, who){
@@ -1138,8 +1149,13 @@ async function handleApi(request, env, url, ctx){
       const g = t.depts && t.depts[dep];
       /* 서버에서 한 번 더 거른다 — 클라이언트가 본 사이에 완료됐거나 일정이 빠졌을 수 있다 */
       if(!g || !g.on || g.done || g.sched === false){ skipped++; return; }
-      const ed = String(g.ed || "");
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(ed) || ed > date){ skipped++; return; }
+      /* [stated] 2026-12-11 "날짜별은 사람별 판정으로 바꿔주시고, 사람별이 없으면 부서별로도 판단해주세요."
+         who 가 오면 그 사람의 개별 마감일로, 개별이 없으면 부서 마감일로 잰다.
+         ⚠ 클라이언트 asgEndYmd / dayHitAsg 와 **같은 규칙**이다. 한쪽만 고치면 보낸 내용이 화면과 달라진다. */
+      const who = String((it && it.who) || "").trim();
+      if(who && Array.isArray(g.assignees) && g.assignees.indexOf(who) < 0){ skipped++; return; }  /* 그 사이 담당자에서 빠졌다 */
+      const ed = dnAsgEnd(g, who);
+      if(!ed || ed > date){ skipped++; return; }
       const over = dnOverDays(ed, date);   /* 영업일. 0 이면 그날 마감 */
       (Array.isArray(it.emails) ? it.emails : []).forEach(e0 => {
         const e = String(e0 || "").trim().toLowerCase();
