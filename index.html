@@ -257,7 +257,16 @@
      뒤쪽 `.wrap > .left{ overflow:visible }`(필터 팝업이 패널 밖으로 펼쳐지려면 필요)와 정면으로
      부딪힌다 — overflow 를 auto 로 바꾸면 팝업이 패널 안에 갇히고, visible 로 두면 행이 간트 위로
      그냥 삐져나온다. 대신 좁은 화면에서는 **매트릭스 칸 폭(--mxw)을 줄여** 이름 자리를 만든다. */
-  .task-info{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:5px;overflow:hidden;}
+  /* --- 2026-12-11 (build 2026121107) 사용자 선택 ① — Task 이름 영역에 배경 ---
+     [stated] "task 이름의 공간을 대조되는 색상으로 넣어서 반영해볼까 합니다."
+     「없음」 칸에 테두리가 생기면서 매트릭스가 한 판처럼 읽히는데, 그 경계가 어디서 시작하는지
+     눈이 못 짚었다. 이름 영역에 **무채색** 배경을 깔아 둘을 가른다.
+     색을 띤 배경은 쓰지 않는다 — 우선순위 칩·마일스톤 태그·라벨 색과 싸운다.
+     ⚠ padding 은 **이름이 쓸 수 있는 폭을 그만큼 깎는다**([[task_row_layout]] 폭 예산).
+       좌우 margin -2px 로 일부를 되돌려 실효 감소를 12px 로 맞췄다. 더 키우지 말 것. */
+  .task-info{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:5px;overflow:hidden;
+     background:rgba(255,255,255,.055); border-radius:8px; padding:0 8px; margin:0 -2px;}
+  body.light .task-info{ background:rgba(0,0,0,.065); }
   .prio-sel{flex:0 0 auto;-webkit-appearance:none;appearance:none;width:22px;height:19px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:11px;font-weight:800;text-align:center;text-align-last:center;cursor:pointer;padding:0;}
   .prio-sel.pS{background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border-color:transparent;box-shadow:0 0 0 1px rgba(236,72,153,.55);}
   .prio-sel.p1{background:#ef4444;color:#fff;border-color:transparent;}
@@ -676,9 +685,21 @@
      칸이 무채색이 되면서 점선 테두리까지 남기니 **빈 칸이 오히려 제일 많이 보였다**(90칸 중 과반).
      기본 상태는 테두리를 지우고 글자만 아주 흐리게 — 배경에 가라앉힌다.
      단 **클릭 대상(부서 참여 추가)이므로 hover 에서는 또렷하게** 돌아와야 한다. */
-  .mx.none{ background:transparent; border-color:transparent; color:rgba(255,255,255,.14);
-     font-weight:600; font-size:10px; justify-content:center; }
+  /* --- 2026-12-11 (build 2026121107) 사용자 선택 ③ — 「없음」에도 **테두리 + 좌측 부서색 바** ---
+     [stated] "부서별 구분이 되도록 개선해줘" / "없음 상태에도 테두리가 있는 것이 좋은데"
+     「없음」이 연달아 나오면 어느 열이 어느 부서인지 셀 수가 없었다(열 머리글에만 부서색이 있어서).
+     ⚠ 테두리 **색만** 넣는다 — `.mx` 가 이미 `border:1px solid transparent` + `box-sizing:border-box`
+       라서 **칸 폭은 1px도 안 변한다.** 폭이 변하면 열이 통째로 무너진다(절대 규칙).
+     ⚠ 테두리는 **무채색**, 부서색은 **좌측 3px 바에만**. 테두리까지 부서색으로 칠하면
+       서버(초록 #10b981)와 **완료(민트 테두리)** 가 구분이 안 된다 — 2026-10-07 에 밟았던 함정이다.
+       이름이 든 칸(`.mx.has::before`)과 같은 자리·같은 모양이라 세로로 줄이 맞는다. */
+  .mx.none{ background:transparent; border-color:rgba(255,255,255,.13); color:rgba(255,255,255,.16);
+     font-weight:600; font-size:10px; justify-content:center; position:relative; }
+  .mx.none::before{ content:""; position:absolute; left:0; top:3px; bottom:3px; width:3px;
+     border-radius:3px 0 0 3px; background:var(--dc,transparent); opacity:.38; pointer-events:none; }
   .mx.none:hover{ border:1px dashed var(--accent); color:var(--text); background:rgba(99,102,241,.08); }
+  body.light .mx.none{ border-color:rgba(0,0,0,.15); }
+  body.light .mx.none::before{ opacity:.45; }
   /* 포커스된 부서 열. 칸이 무채색이 되면서 어두운 안쪽 링은 안 보인다 →
      **좌측 부서색 바를 굵게**(3→5px) + 옅은 밝은 링. 부서색을 죽인 대가를 여기서 메운다. */
   .mx.focus{ box-shadow:inset 0 0 0 2px rgba(255,255,255,.26); }
@@ -4967,7 +4988,8 @@ function deptChipsInline(t){
   const cells=depsFor("개발").map(d=>{
     const seg=t.depts[d.key], on=seg&&seg.on;
     const dk=escapeHtml(d.key);
-    if(!on) return `<span class="mx none" data-deptpick="${dk}" title="${dk} · 담당 부서 아님 — 클릭하면 참여 추가">없음</span>`;
+    /* --dc 는 좌측 부서색 바에 쓴다. 예전엔 `.mx.has` 에만 넘겼다(2026-12-11). */
+    if(!on) return `<span class="mx none" data-deptpick="${dk}" style="--dc:${d.color}" title="${dk} · 담당 부서 아님 — 클릭하면 참여 추가">없음</span>`;
     const as=(seg.assignees||[]), ns=!hasSched(seg);
     /* 임박도는 **영업일 인덱스 차이**로 본다(보드 전체가 영업일 기준). 완료된 칸에는 색을 안 붙인다 —
        색은 '완료'에만 쓰기로 했고, 끝난 일의 마감일을 빨갛게 둘 이유도 없다. (2026-10-13) */
