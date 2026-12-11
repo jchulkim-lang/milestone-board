@@ -4167,10 +4167,36 @@ function _mergeNotes(b,o,t){
   delAll([...B].filter(id=>!oIds.has(id)||!tIds.has(id)));   // 기준에 있었는데 한쪽에서 지웠으면 삭제 유지
   return [...m.values()].sort((x,y)=>String(x.at||"").localeCompare(String(y.at||"")));
 }
+/* ===== 부서 칸(depts)은 **칸 단위로** 합친다 (2026-12-11, build 2026121104) ==================
+   [stated] "task 일정이나 부서 설정 담당자 설정했을 경우 되돌아가는 경우가 있다"
+   [stated] "저장 혹은 일정 미정을 눌러도 날라갑니다."
+   원인: `_mergeFields` 가 Task 를 **필드 단위**로 합치는데 `depts` 가 객체 한 덩어리라,
+     같은 Task 를 두 사람이 **서로 다른 부서**로 건드려도 **나중에 저장한 쪽이 depts 전체를 가져갔다.**
+     먼저 저장한 쪽은 저장도 성공했고 화면에도 반영됐는데 몇 초 뒤 조용히 사라진다(재현 확인).
+     Task 가 부서 9칸이고 각자 자기 칸을 채우는 운영이라 가장 자주 터지는 자리였다.
+   ⚠ 같은 **부서 칸**을 둘이 동시에 바꾼 경우에만 한쪽이 이긴다(내 값 우선 — 기존 정책과 같다).
+     그 안(담당자/시작/종료/완료/개별 일정)까지 쪼개지는 않는다 — 한 칸을 동시에 만지는 일은 드물고,
+     쪼개면 "담당자는 내 것, 일정은 남의 것" 같은 **섞인 상태**가 나와 더 혼란스럽다. */
+function _mergeDepts(b,o,t){
+  b=b||{}; o=o||{}; t=t||{};
+  const out={}, keys=new Set([...Object.keys(b),...Object.keys(o),...Object.keys(t)]);
+  keys.forEach(k=>{
+    const inB=(k in b), inO=(k in o), inT=(k in t);
+    if(inB && !inO) return;                                      // 우리가 지움 → 지운 채로
+    if(inB && !inT){ if(!_eq(o[k],b[k])) out[k]=_clone(o[k]); return; }   // 상대가 지움: 우리가 고쳤으면 살린다
+    if(!inB){ out[k]=_clone(inO ? o[k] : t[k]); return; }        // 새 칸: 우리 우선
+    const oC=!_eq(o[k],b[k]), tC=!_eq(t[k],b[k]);
+    out[k]=_clone(oC ? o[k] : (tC ? t[k] : b[k]));               // 둘 다 바꿨으면 내 값
+  });
+  return out;
+}
 function _mergeFields(b,o,t){ const out=_clone(t)||{};
   Object.keys(o||{}).forEach(k=>{ if(!_eq(o[k],b?b[k]:undefined)) out[k]=_clone(o[k]); });
   if(Array.isArray((o||{}).notes) || Array.isArray((t||{}).notes) || Array.isArray((b||{}).notes))
     out.notes=_mergeNotes(b&&b.notes, o&&o.notes, t&&t.notes);
+  /* ⚠ 위 필드 루프 **뒤에** 덮어쓴다 — 루프가 이미 out.depts 를 내 것으로 통째 바꿔 놨다. */
+  if((b&&b.depts) || (o&&o.depts) || (t&&t.depts))
+    out.depts=_mergeDepts(b&&b.depts, o&&o.depts, t&&t.depts);
   return out; }
 function _mergeTasks(base,ours,theirs){
   const B=_byId(base),O=_byId(ours),T=_byId(theirs);
@@ -6071,9 +6097,19 @@ function attachBarHandlers(){
         if(mode==="move"){ let ns=s0+dd,len=e0-s0; ns=Math.min(Math.max(0,ns),N-1-len); seg.start=ns; seg.end=ns+len; }
         else if(mode==="l"){ seg.start=Math.min(Math.max(0,s0+dd),e0); } else { seg.end=Math.max(s0,Math.min(N-1,e0+dd)); }
         bar.style.left=(seg.start*DAY_W)+"px"; bar.style.width=((seg.end-seg.start+1)*DAY_W)+"px"; bar.querySelector(".lbl").textContent=`${dep} · ${seg.end-seg.start+1}일`; }
-      function onUp(){ bar.removeEventListener("pointermove",onMove); bar.removeEventListener("pointerup",onUp);
+      /* ⚠ 드래그 중에는 **동기화 폴링을 보류**시킨다(window.__segDrag → cloud.js 의 busy()).
+         안 막으면 8초마다 도는 폴링이 render() 로 막대를 통째로 다시 그려 pointerup 이 영영 안 오고,
+         바꾼 인덱스가 save() 되지 않은 채 날짜(sd/ed) 기준으로 되돌아간다.
+         ⚠ pointercancel 도 같이 받는다 — 터치·펜·창 전환에서 pointerup 없이 끝난다. */
+      /* 안전망: pointerup·pointercancel 이 둘 다 안 오면(노드가 중간에 제거되는 등) 플래그가 영구히
+         켜진 채 남아 **동기화가 멈춘다.** 30초 뒤 강제 해제한다. */
+      window.__segDrag = true;
+      clearTimeout(window.__segDragT);
+      window.__segDragT = setTimeout(()=>{ window.__segDrag = false; }, 30000);
+      function onUp(){ bar.removeEventListener("pointermove",onMove); bar.removeEventListener("pointerup",onUp); bar.removeEventListener("pointercancel",onUp);
+        window.__segDrag = false; clearTimeout(window.__segDragT);
         if(moved) segStamp(seg); if(!moved){ openSchedModal(tid,dep); } else { save(); render(); } }
-      bar.addEventListener("pointermove",onMove); bar.addEventListener("pointerup",onUp);
+      bar.addEventListener("pointermove",onMove); bar.addEventListener("pointerup",onUp); bar.addEventListener("pointercancel",onUp);
     });
   });
   document.querySelectorAll(".mbar[data-mbar]").forEach(mb=>{
@@ -6090,10 +6126,16 @@ function attachBarHandlers(){
         else if(mode==="l"){ seg.start=Math.min(Math.max(0,s0+dd),e0); }
         else { seg.end=Math.max(s0,Math.min(N-1,e0+dd)); }
         mb.style.left=(seg.start*DAY_W)+"px"; mb.style.width=((seg.end-seg.start+1)*DAY_W)+"px"; }
-      function onUp(){ mb.removeEventListener("pointermove",onMove); mb.removeEventListener("pointerup",onUp);
+      /* 안전망: pointerup·pointercancel 이 둘 다 안 오면(노드가 중간에 제거되는 등) 플래그가 영구히
+         켜진 채 남아 **동기화가 멈춘다.** 30초 뒤 강제 해제한다. */
+      window.__segDrag = true;
+      clearTimeout(window.__segDragT);
+      window.__segDragT = setTimeout(()=>{ window.__segDrag = false; }, 30000);
+      function onUp(){ mb.removeEventListener("pointermove",onMove); mb.removeEventListener("pointerup",onUp); mb.removeEventListener("pointercancel",onUp);
+        window.__segDrag = false; clearTimeout(window.__segDragT);
         if(moved) segStamp(seg);
         if(!moved){ setOpen(t.id,true); render(); } else { save(); render(); } }
-      mb.addEventListener("pointermove",onMove); mb.addEventListener("pointerup",onUp);
+      mb.addEventListener("pointermove",onMove); mb.addEventListener("pointerup",onUp); mb.addEventListener("pointercancel",onUp);
     });
   });
 }
@@ -6116,7 +6158,13 @@ function cancelPendingDept(){
   if(!editing || !editing.justOn) return;
   const t=findTask(editing.tid); const sg=t&&t.depts&&t.depts[editing.dep];
   editing.justOn=false;
-  if(sg && sg.on && sg.sched===false){ sg.on=false; save(); render(); }
+  if(!sg || !sg.on || sg.sched!==false) return;
+  /* [stated] 2026-12-11 주 흐름: ①부서 설정 → ②담당자 배정 → ③일정 → ④완료.
+     ②까지 하고 창을 닫았는데 부서가 꺼지면 **배정한 담당자가 화면에서 통째로 사라진다.**
+     담당자를 지정한 건 "이 부서가 참여한다"는 분명한 의사표시다 → 「일정 미정」으로 남긴다.
+     아무것도 안 하고 닫았을 때만 종전대로 끈다(실수로 켠 것 되돌리기). */
+  if((sg.assignees||[]).length) return;
+  sg.on=false; save(); render();
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */

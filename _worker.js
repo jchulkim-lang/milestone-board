@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121103;
+const APP_BUILD = 2026121105;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1244,12 +1244,28 @@ async function handleApi(request, env, url, ctx){
     const baseVersion = (b.baseVersion===undefined || b.baseVersion===null) ? null : Number(b.baseVersion);
     const cur = await env.DB.prepare("SELECT data, version FROM app_state WHERE id='main'").first();
     let incoming = b.data ?? {};
+    /* ===== 되돌린 항목을 응답에 실어 보낸다 (2026-12-11, build 2026121105) ====================
+       [stated] "task 일정이나 부서 설정 담당자 설정했을 경우 되돌아가는 경우가 있다" 의 남은 절반.
+       아래 가드들은 **거부가 아니라 덮어쓰기**인데, 지금까지 200(성공)만 돌려줬다. 그래서
+       클라이언트가 `remote.base = clone(내가 보낸 값)` 으로 잡고, 다음 폴링 병합에서
+       "내가 안 건드림"으로 판정해 **조용히 화면이 되돌아갔다. 안내도 없었다.**
+       → 실제로 달라진 것만 이름을 모아 `reverted` 로 보낸다. 클라이언트는 그걸 보면
+         base 를 믿지 않고 서버에서 다시 받고, 사용자에게 왜 안 됐는지 알린다.
+       ⚠ `mine === undefined` 면 **되돌림으로 치지 않는다.** 구버전 클라이언트가 그 필드를
+         아예 모르고 안 보낸 것이지 사용자가 바꾼 게 아니다 — 안 그러면 매 저장마다 경고가 뜬다. */
+    const reverted = [];
+    const revMark = (label, mine, prevV) => {
+      if(mine === undefined) return;
+      try{ if(JSON.stringify(mine) !== JSON.stringify(prevV)) reverted.push(label); }catch(_){}
+    };
     /* 마일스톤 설정은 **부관리자 이상**, 강제 새로고침 신호는 **마스터만**.
        거부가 아니라 **서버 저장본으로 덮어쓴다** — 거부하면 구버전 클라이언트가 저장 불가로 갇힌다. */
     if(cur && cur.data && !isMaster(role)){
       try{
         const prev = JSON.parse(cur.data);
-        if(!isAdmin(role) && prev && Array.isArray(prev.milestones)) incoming = { ...incoming, milestones: prev.milestones };
+        if(!isAdmin(role) && prev && Array.isArray(prev.milestones)){
+          revMark("마일스톤 설정", incoming.milestones, prev.milestones);
+          incoming = { ...incoming, milestones: prev.milestones }; }
         if(prev) incoming = { ...incoming, forceReloadAt: prev.forceReloadAt };
         /* 담당자·부서 일정(t.depts)은 **매니저 이상만**. 통째로 저장본으로 되돌린다.
            (사용자 선택: 담당자 배정·시작/종료일·부서 켜기끄기·완료 체크 **전부** 잠금 = depts 전체)
@@ -1293,23 +1309,37 @@ async function handleApi(request, env, url, ctx){
            아트팀이 이 표를 보고 리소스를 배치하므로 아무나 고쳐서는 안 된다(2026-11-12).
            거부가 아니라 **저장본으로 덮어쓰기** — 이 파일의 다른 가드와 같은 방식이다.
            prev.ufolders 가 undefined 면 그대로 undefined 로 되돌아간다(JSON.stringify 가 키를 버린다). */
-        if(!isManager(role) && prev) incoming = { ...incoming, ufolders: prev.ufolders,
-          ufKinds: prev.ufKinds, ufActual: prev.ufActual };
+        if(!isManager(role) && prev){
+          revMark("업데이트 폴더", incoming.ufolders, prev.ufolders);
+          revMark("업데이트 폴더(종류)", incoming.ufKinds, prev.ufKinds);
+          revMark("업데이트 폴더(실적)", incoming.ufActual, prev.ufActual);
+          incoming = { ...incoming, ufolders: prev.ufolders,
+            ufKinds: prev.ufKinds, ufActual: prev.ufActual }; }
         /* 「획득처 관리」 편집 차분(state.dpEdit) = **매니저 이상만** (2026-12-02, build 2026120210).
            클라이언트 주석은 이 가드가 있다고 적어 뒀는데 **실제로는 빠져 있었다** — 버튼만 잠겨 있고
            서버는 무방비였다. ufolders 와 같은 덮어쓰기 패턴. */
-        if(!isManager(role) && prev) incoming = { ...incoming, dpEdit: prev.dpEdit };
+        if(!isManager(role) && prev){
+          revMark("획득처 관리", incoming.dpEdit, prev.dpEdit);
+          incoming = { ...incoming, dpEdit: prev.dpEdit }; }
         /* 「발주 로드맵」(state.roadmap) · 「서비스 플랜」(state.plan) = **매니저 이상만** (2026-12-09).
            [stated] "일정 관리 영역이 필요한 사람만 편집 권한을 줄려고 합니다."
            Task 의 부서 일정(t.depts)은 전부터 매니저 전용이었는데 이 두 화면만 무방비였다.
            ufolders 와 같은 덮어쓰기 패턴 — 거부하면 구버전 클라이언트가 저장 불가로 갇힌다. */
-        if(!isManager(role) && prev) incoming = { ...incoming, roadmap: prev.roadmap, plan: prev.plan };
+        if(!isManager(role) && prev){
+          revMark("발주 로드맵", incoming.roadmap, prev.roadmap);
+          revMark("서비스 플랜", incoming.plan, prev.plan);
+          incoming = { ...incoming, roadmap: prev.roadmap, plan: prev.plan }; }
         if(!isManager(role) && prev && Array.isArray(prev.tasks) && Array.isArray(incoming.tasks)){
           const pm = new Map(prev.tasks.filter(t=>t&&t.id).map(t=>[t.id,t]));
+          let deptHit = false;
           incoming = { ...incoming, tasks: incoming.tasks.map(t=>{
             const p = t && t.id ? pm.get(t.id) : null;
+            if(p && t && t.depts !== undefined){
+              try{ if(JSON.stringify(t.depts) !== JSON.stringify(p.depts)) deptHit = true; }catch(_){}
+            }
             return p ? { ...t, depts: p.depts } : t;
           }) };
+          if(deptHit) reverted.push("담당자·부서 일정");
         }
       }catch(_){}
     }
@@ -1345,7 +1375,9 @@ async function handleApi(request, env, url, ctx){
         await env.DB.prepare("DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY id DESC LIMIT 50)").run();
       }
     }catch(_){}
-    return json({ ok:true, version: row ? row.version : 1, updatedBy:user.email, updatedAt:new Date().toISOString().slice(0,19).replace("T"," ") });
+    return json({ ok:true, version: row ? row.version : 1, updatedBy:user.email,
+      updatedAt:new Date().toISOString().slice(0,19).replace("T"," "),
+      reverted });   /* 권한 때문에 저장본으로 되돌린 항목 이름들 (없으면 빈 배열) */
   }
 
     /* ===== 트렐로 체크리스트 점검 (2026-09-14) =====

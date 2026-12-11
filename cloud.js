@@ -237,7 +237,10 @@
     const clone = (o)=> (typeof _clone==="function") ? _clone(o) : (o==null?o:JSON.parse(JSON.stringify(o)));
     let dirty=false, maxTimer=null; const MAXWAIT=1500;
     const focusedControl=()=>{ const ae=document.activeElement; return !!(ae && (ae.tagName==="SELECT"||ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")); };
-    const busy=()=> dirty || focusedControl();   // 편집 중(저장 대기 or 컨트롤 포커스): 백그라운드 갱신 보류
+    /* ⚠ `__segDrag` = 간트 막대를 끄는 중(2026-12-11). 드래그는 pointerup 에서야 save() 를 부르므로
+         그 전까지 dirty 가 false 다 → 폴링이 통과해 render() 가 막대를 다시 그리면 드래그가 끊기고
+         바꾼 일정이 저장되지 않은 채 되돌아간다. */
+    const busy=()=> dirty || focusedControl() || !!window.__segDrag;   // 편집 중: 백그라운드 갱신 보류
     /* 폴링 1회 = 요청 1회. 접속자 하트비트·목록을 같은 응답에 실어 받는다(예전엔 /api/presence 2개를 따로 호출).
        ?v=<내 버전> 을 보내 서버와 같으면 서버가 본문을 생략(unchanged) → 전송량도 절감. */
     let lastBeat = 0;
@@ -298,7 +301,21 @@
             if(cj && cj.data){ state = (typeof mergeState3==="function") ? mergeState3(remote.base, state, cj.data) : state; remote.base = clone(cj.data); remote.version = cj.version; }
             continue;
           }
-          if(r.ok){ const j = await r.json(); remote.version = j.version; state = merged; remote.base = clone(merged); dirty=false; showLastEdit(j.updatedBy, j.updatedAt); buildTimeline(); if(!focusedControl()) render(); return; }
+          if(r.ok){ const j = await r.json();
+            /* ===== 서버가 권한 때문에 일부를 되돌렸다 (2026-12-11, build 2026121105) =====
+               [stated] "저장 혹은 일정 미정을 눌러도 날라갑니다." 의 남은 절반.
+               아래 `remote.base = clone(merged)` 가 **서버 실제 저장본과 어긋나는 게** 문제였다.
+               다음 폴링 병합이 "내가 안 건드림"으로 판정해 조용히 화면이 되돌아갔고, 안내도 없었다.
+               → base 를 믿지 말고 **서버에서 통째로 다시 받는다**(pull(true) 는 initial 경로라 전면 재설정).
+                 되돌려진 변경은 어차피 권한이 없어 저장될 수 없는 것들이고, 권한이 있는 다른 변경은
+                 이미 서버에 반영돼 있으므로 다시 받으면 그대로 있다. */
+            if(Array.isArray(j.reverted) && j.reverted.length){
+              note("권한이 없어 반영되지 않았습니다 — " + j.reverted.join(", ") + ". 매니저 이상에게 요청해 주세요.");
+              dirty = false; remote.version = -1; remote.base = null;
+              try{ await remote.pull(true); }catch(_){}
+              return;
+            }
+            remote.version = j.version; state = merged; remote.base = clone(merged); dirty=false; showLastEdit(j.updatedBy, j.updatedAt); buildTimeline(); if(!focusedControl()) render(); return; }
           dirty=false; note("저장에 실패했습니다 (오류 "+r.status+"). 잠시 후 다시 시도해 주세요."); return;   // 기타 오류
         }
         dirty=false; note("저장이 여러 번 충돌해 이번 변경은 반영되지 않았습니다. 다시 한 번 수정해 주세요.");   // 재시도 소진
