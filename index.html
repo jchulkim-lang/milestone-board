@@ -538,6 +538,18 @@
   .asg-row-sub{ height:var(--row-h); display:flex; align-items:center; gap:8px;
      padding:0 12px 0 64px; border-top:1px dashed rgba(255,255,255,.08); max-width:var(--exp-w,none); }
   .asg-row-sub .an{ font-size:11px; font-weight:700; color:var(--muted); }
+  /* ✓ 원 — 매트릭스 칸 .dnb 와 같은 모양·같은 크기. 자리는 늘 차지한다(opacity 로만 숨김). */
+  .asub-ck{ flex:0 0 auto; width:14px; height:14px; border-radius:50%; display:flex; align-items:center;
+     justify-content:center; font-size:10px; font-weight:900; line-height:1; cursor:pointer; user-select:none;
+     background:rgba(255,255,255,.10); color:rgba(255,255,255,.5); box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); }
+  .asub-ck:hover{ background:#34d399; color:#06281c; box-shadow:none; }
+  .asub-ck.on, .asub-ck.on:hover{ background:#34d399; color:#06281c; box-shadow:none; }
+  .asub-ck.off{ opacity:0; pointer-events:none; }
+  .asg-row-sub.sdone .an{ color:#34d399; }
+  .asg-row-sub.sdone .ad b{ color:#34d399; }
+  body.light .asub-ck{ background:rgba(0,0,0,.08); color:rgba(0,0,0,.45); box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
+  body.light .asub-ck.on, body.light .asub-ck:hover{ background:#10b981; color:#fff; box-shadow:none; }
+  body.light .asg-row-sub.sdone .an, body.light .asg-row-sub.sdone .ad b{ color:#059669; }
   .asg-row-sub .ad{ flex:1; text-align:right; font-size:10.5px; color:var(--muted); }
   .asg-row-sub .ad b{ color:#cfd8ea; font-weight:700; }
   .asg-row-sub .afol{ opacity:.7; }
@@ -694,13 +706,15 @@
      [stated] "첫번째 원은 두꺼워지면 안됩니다 현 라인 크기를 유지한채 보강되어야 합니다."
      그래서 **칸 높이(22px)·폭(--mxw)을 그대로 두고** 바닥 3px 자리만 빌린다.
      색은 무채색 하나 — 칸 왼쪽의 부서색 바와 싸우지 않게(2026-10-07 「여러 색 위에는 무채색」). */
-  .mx.spread{ padding-bottom:4px; }
-  .mx .strip{ position:absolute; left:8px; right:4px; bottom:1.5px; height:3px; z-index:2; pointer-events:none; }
+  .mx.spread{ padding-bottom:5px; }
+  .mx .strip{ position:absolute; left:8px; right:4px; bottom:1.5px; height:4px; z-index:2; pointer-events:none;
+     display:flex; align-items:center; gap:3px; }
   .mx.dn .strip{ left:4px; }
-  .mx .strip i{ position:absolute; top:0; bottom:0; border-radius:2px; background:#9aa6bd;
-     box-shadow:0 0 0 1px rgba(10,14,24,.85); }
-  .mx.dn .strip i{ background:#34d399; }
-  body.light .mx .strip i{ background:#64748b; box-shadow:0 0 0 1px rgba(255,255,255,.9); }
+  .mx .strip i{ width:4px; height:4px; border-radius:50%; flex:0 0 auto; background:#9aa6bd; }
+  .mx .strip i.ok{ background:#34d399; }          /* 그 사람 몫 완료 */
+  .mx.dn .strip i{ background:#34d399; }          /* 부서 완료 = 전원 완료 */
+  body.light .mx .strip i{ background:#94a3b8; }
+  body.light .mx .strip i.ok, body.light .mx.dn .strip i{ background:#10b981; }
   .mx.dn.focus{ box-shadow:inset 0 0 0 2px rgba(52,211,153,.45); }
   .mx.dn .dt{ color:rgba(255,255,255,.9); }
   /* ✓ 는 이름 왼쪽의 '인라인 슬롯'. 모서리에 absolute 로 띄웠더니 옆 칸·패널 끝에서 잘렸다(2026-10-07 재작업).
@@ -860,12 +874,17 @@
   .as-row .an{ font-size:12.5px; font-weight:700; min-width:62px; flex:0 0 auto; }
   .as-row input[type=date]{ margin:0; padding:5px 8px; font-size:12px; flex:1; min-width:0; }
   .as-row .til{ color:var(--dim); font-size:12px; flex:0 0 auto; }
-  .as-row .dur{ font-size:11px; font-weight:700; color:var(--dim); min-width:44px; text-align:right; flex:0 0 auto; margin:0; }
+  .as-row .dur{ font-size:11px; font-weight:700; color:var(--dim); min-width:34px; text-align:right; flex:0 0 auto; margin:0; }
   .as-row .fol{ flex:1; font-size:11.5px; color:var(--dim); }
   .as-tog{ font-size:10.5px; font-weight:800; border:1px solid var(--line); background:transparent;
      color:var(--dim); border-radius:999px; padding:3px 9px; cursor:pointer; flex:0 0 auto; }
   .as-tog.on{ background:var(--accent); border-color:transparent; color:#fff; }
   .as-tog:disabled{ cursor:default; opacity:.5; }
+  .as-ok{ font-size:11px; font-weight:900; border:1px solid var(--line); background:transparent;
+     color:var(--dim); border-radius:50%; width:22px; height:22px; line-height:1; padding:0; cursor:pointer; flex:0 0 auto; }
+  .as-ok.on{ background:#34d399; border-color:transparent; color:#06281c; }
+  .as-ok:disabled{ cursor:default; opacity:.5; }
+  .as-row.adone .an{ color:#34d399; }
   #schedAsgSec .pnote{ font-size:11px; color:var(--dim); margin-top:2px; line-height:1.5; }
   body.light .as-row{ background:rgba(0,0,0,.04); }
   .linkrow{color:#ff7a7a;background:none;border:0;font-size:12px;cursor:pointer;}
@@ -3844,7 +3863,9 @@ function dayHitAsg(t, k, d){ const day=d||dayFilter;
     return true; };
   const as=(g.assignees||[]);
   if(!as.length) return keep(segEndYmd(g)) ? [""] : [];      // 담당자 미정 → 부서 단위 한 줄
-  return as.filter(n=>keep(asgEndYmd(g,n)));
+  /* 자기 몫을 끝낸 사람은 빠진다 (2026-12-11) — 개별 일정을 가진 사람만 자기 완료를 가질 수 있고,
+     부서 일정에 종속된 사람은 부서 완료(위의 !g.done)에 걸린다. */
+  return as.filter(n=>!asgDone(g,n) && keep(asgEndYmd(g,n)));
 }
 function dayHitDepts(t, d){ const day=d||dayFilter; if(!day || !t || !t.depts) return [];
   return DAY_DEPTS.filter(k=>dayHitAsg(t,k,day).length); }
@@ -4250,16 +4271,33 @@ function asgPrune(seg){ if(!seg || !seg.asgSched || typeof seg.asgSched!=="objec
     const okIdx  = m && Number.isFinite(m.s) && Number.isFinite(m.e);   // 옛 데이터(인덱스만)는 살려 둔다 → backfill 이 날짜를 채운다
     if(!keep.has(n) || !(okDate || okIdx)) delete seg.asgSched[n]; });
   if(!Object.keys(seg.asgSched).length) delete seg.asgSched; }
-/* 매트릭스 칸 바닥의 사람별 구간 띠 (사용자 선택 ③). 칸 높이는 건드리지 않는다. */
+/* ===== 담당자별 완료 (2026-12-11, build 2026121103) ================================
+   [stated] "개별 일정이 있을때는 해당 개별일정을 완료할 수 있는 기능도 필요해"
+   [stated] 결정 3가지:
+     1. 권한 — "완료 체크 및 일정 변경은 매니저이상만" → 기존 asgCanEdit() 그대로. 본인은 뷰어.
+     2. 범위 — "개별 일정이 없고 부서 일정에 종속되어 있다면 그것은 완료 기준을 부서 완료 체크로"
+        → 완료 칸을 **개별 일정 안(asgSched[n].done)** 에 둔다. 「⏱ 따로」를 풀면 그 사람의 개별
+          완료도 같이 사라지고 기준이 부서 완료로 돌아간다 — 사용자가 말한 규칙 그대로다.
+     3. 자동 완료 — "전원 완료되도 자동으로 완료시키지 말아주세요. 제가 직접하겠습니다."
+        → 전원이 체크돼도 seg.done 은 **절대 건드리지 않는다.** */
+function asgDone(seg, name){
+  if(!seg) return false;
+  if(seg.done) return true;              // 부서 완료 = 전원 완료 (큰 스위치)
+  const m = asgOwn(seg, name);
+  return !!(m && m.done);                // 개별 일정을 가진 사람만 따로 완료할 수 있다
+}
+/* 매트릭스 칸 바닥의 담당자 점 (사용자 선택 ③ → 2026-12-11 점 방식으로 변경).
+   [stated] "바닥띠의 색상은 넓히거나 줄일 필요 없습니다. 구성원의 수에 따라 점이 박히고
+            완료되면 색상만 바꿔주면 됩니다."
+   → 기간 비율로 그리던 토막을 **균등한 점 N개**로 바꿨다. 진행바로 오해할 여지도 같이 사라진다.
+   ⚠ 칸 높이(22px)·폭(--mxw)은 그대로. 바닥 4px 자리만 빌린다. */
 function asgStripHtml(seg){
-  const sp=segSpan(seg), tot=Math.max(1, sp.e-sp.s+1);
-  const bars=(seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
-    const l=(r.s-sp.s)/tot*100, w=(r.e-r.s+1)/tot*100;
-    return `<i style="left:${l.toFixed(1)}%;width:${Math.max(4,w).toFixed(1)}%"></i>`; }).join("");
-  return `<span class="strip">${bars}</span>`; }
+  return `<span class="strip">`
+    + (seg.assignees||[]).map(n=>`<i class="${asgDone(seg,n)?'ok':''}"></i>`).join("")
+    + `</span>`; }
 /* 툴팁·목록에 쓸 '이름 12/8~12/11' 한 줄들 */
 function asgLines(seg){ return (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
-  return `${n} ${fmt(dateOf(r.s))}~${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}`; }); }
+  return `${asgDone(seg,n)?'✓ ':'· '}${n} ${fmt(dateOf(r.s))}~${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}`; }); }
 const deptSched = (t,k) => hasSched(t&&t.depts&&t.depts[k]);
 /* 부서 포커스 중이면 대상 부서 행만 렌더(나머지는 아예 표시하지 않음 — 세로 공간 확보) */
 const visibleDepts = t => activeDepts(t).filter(d => focusDept==="__all" || d.key===focusDept);
@@ -5005,7 +5043,8 @@ const MEM_TRACK="개발";                          // 멤버 뷰가 세는 업�
    ① Task 전체가 완료 상태이거나 ② **그 사람 부서 칸의 완료 체크**가 켜졌으면 끝난 일이다.
    목록에서만 빼고 **건수는 센다**(m.doneN) — 안 그러면 "내 일감이 통째로 사라졌다"가 된다.
    겹침·부하 계산도 자동으로 남은 일만 보게 된다. 끝난 일로 과부하 경고가 뜨면 안 된다. */
-const memItemDone = (t, seg) => isDone(t) || !!(seg && seg.done);
+/* name 을 주면 **그 사람 몫**의 완료까지 본다(2026-12-11). 안 주면 지금까지와 같이 부서 완료만. */
+const memItemDone = (t, seg, name) => isDone(t) || !!(seg && (seg.done || (name && asgDone(seg, name))));
 function memberScopeTasks(){
   const q=searchQuery.trim().toLowerCase();
   return state.tasks.filter(t=>{
@@ -5034,7 +5073,7 @@ function memberGroups(){
         const mm=byDept.get(d.key);
         if(!mm.has(n)) mm.set(n,{name:n,dept:d.key,color:d.color,items:[],doneN:0});
         const M=mm.get(n);
-        if(memItemDone(t,seg)) M.doneN++;                        // 완료는 목록에서 빼고 숫자만 센다
+        if(memItemDone(t,seg,n)) M.doneN++;                      // 완료는 목록에서 빼고 숫자만 센다 (2026-12-11: 사람별 완료 포함)
         else M.items.push({t,dept:d.key,color:d.color,seg});
       });
     });
@@ -5227,8 +5266,18 @@ function renderLeft(){
               + (sp2?`<span class="dept-owner" title="담당: ${escapeHtml(sa.join(', '))}">👤 ${sa.length}명</span>`:ow)
               + `<span class="dept-dates">${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} · ${seg.end-seg.start+1}영업일</span></div>`;
             if(!sp2) return head;
-            return head + sa.map(n=>{ const r=asgRange(seg,n);
-              return `<div class="asg-row-sub"><span class="an">${escapeHtml(n)}</span>`
+            /* 사용자 선택 Ⓐ — 줄 왼쪽에 ✓, 완료는 민트 글자. 매트릭스 칸의 ✓ 와 같은 조작·같은 모양.
+               ⚠ **✓ 는 개별 일정을 가진 사람에게만 붙는다.** 부서 일정에 종속된 사람의 완료 기준은
+                 부서 완료 체크다([stated] 2026-12-11). 자리는 늘 차지하게 둔다(`.off` 는 opacity 만) —
+                 display:none 으로 하면 줄마다 이름 시작 위치가 달라진다. */
+            return head + sa.map(n=>{ const r=asgRange(seg,n), dn2=asgDone(seg,n);
+              return `<div class="asg-row-sub${dn2?' sdone':''}">`
+                + `<span class="asub-ck${dn2?' on':''}${r.own?'':' off'}"`
+                + (r.own?` data-asgt="${t.id}" data-asgd="${escapeHtml(d.key)}" data-asgn="${escapeHtml(n)}"`
+                        +` title="${dn2?'완료 해제':'이 사람 몫 완료로 표시'}"`
+                        :` title="부서 일정에 종속 — 완료는 부서 체크로 합니다"`)
+                + `>✓</span>`
+                + `<span class="an">${escapeHtml(n)}</span>`
                 + `<span class="ad"><b>${fmt(dateOf(r.s))} ~ ${fmt(dateOf(r.e))}</b> · ${r.e-r.s+1}영업일`
                 + (r.own?'':' <span class="afol">(부서 일정)</span>') + `</span></div>`; }).join("");
           }).join("");
@@ -5272,8 +5321,8 @@ function renderBody(){
             const main=`<div class="tl-dept-lane${sp3?' sum':''}">${kfm}<div class="bar ${seg.done?'segdone':''}" data-bar="${t.id}:${d.key}" style="left:${seg.start*DAY_W}px;width:${(seg.end-seg.start+1)*DAY_W}px;background:${d.color}"><div class="handle l"></div><span class="lbl">${d.key} · ${seg.end-seg.start+1}일</span><span class="lbl-r">${(seg.assignees&&seg.assignees.length)?escapeHtml(seg.assignees.join(', ')):'미정'}</span><div class="handle r"></div></div></div>`;
             if(!sp3) return main;
             /* 좌측 .asg-row-sub 와 **개수·순서·높이가 같아야 한다** */
-            return main + (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
-              return `<div class="tl-asg-lane"><div class="bar" style="left:${r.s*DAY_W}px;width:${(r.e-r.s+1)*DAY_W}px;background:${d.color}" title="${escapeHtml(n)} · ${fmt(dateOf(r.s))} ~ ${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}"><span class="lbl">${escapeHtml(n)} · ${r.e-r.s+1}일</span></div></div>`; }).join("");
+            return main + (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n), dn3=asgDone(seg,n);
+              return `<div class="tl-asg-lane"><div class="bar ${dn3?'segdone':''}" style="left:${r.s*DAY_W}px;width:${(r.e-r.s+1)*DAY_W}px;background:${d.color}" title="${escapeHtml(n)} · ${fmt(dateOf(r.s))} ~ ${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}${dn3?' · 완료':''}"><span class="lbl">${escapeHtml(n)} · ${r.e-r.s+1}일</span></div></div>`; }).join("");
           }).join("");
           rows+=`<div class="tl-task ${skip}"><div class="tl-task-head">${msDeadlineHtml(t)}</div>${lanes}<div class="tl-meta-lane"></div></div>`;
         } else {
@@ -5922,6 +5971,15 @@ leftBody.addEventListener("click", e=>{
     const _msg = (_t && _t.trelloCardId) ? "이 Task를 보드에서 삭제할까요?\n\n트렐로 카드는 그대로 남습니다. (연결만 끊깁니다)" : "이 Task를 삭제할까요?";
     if(confirm(_msg)){ ignoreTrelloCard(_t); state.tasks=state.tasks.filter(t=>t.id!==id); save(); render(); } return; }
   const pick=e.target.closest("[data-openpicker]"); if(pick){ e.stopPropagation(); openDeptModal(pick.dataset.openpicker); return; }
+  /* 펼친 부서 행의 담당자 ✓ (2026-12-11). 매니저 이상만 — 부서 완료 체크와 같은 가드.
+     ⚠ 속성을 3개로 나눠 둔 이유: 부서 이름에 '|' 가 들어갈 수 있어 합성 키를 되쪼개면 위험하다. */
+  const ack=e.target.closest("[data-asgn]");
+  if(ack){ e.stopPropagation();
+    if(!asgCanEdit()){ noticeAsgLock(); return; }
+    const t2=findTask(ack.dataset.asgt), sg2=t2&&t2.depts[ack.dataset.asgd];
+    const m2=sg2 && asgOwn(sg2, ack.dataset.asgn);
+    if(m2){ m2.done=!m2.done; segStamp(sg2); save(); render(); }
+    return; }
   const dnt=e.target.closest("[data-dntoggle]");   // 배지가 [data-setsched] 안에 있으므로 반드시 먼저
   if(dnt){ e.stopPropagation(); if(!asgCanEdit()){ noticeAsgLock(); return; }
     const [tid,dep]=splitIdKey(dnt.dataset.dntoggle,"|");
@@ -7224,16 +7282,25 @@ function renderAsgSched(){
   const ro=!asgCanEdit(), dis=ro?' disabled':'';
   document.getElementById("schedAsgRows").innerHTML = as.map(n=>{
     const m=asgOwn(seg,n), nm=escapeHtml(n);
-    return `<div class="as-row${m?'':' off'}">`
+    return `<div class="as-row${m?'':' off'}${(m&&m.done)?' adone':''}">`
       + `<span class="an">${nm}</span>`
       + `<button type="button" class="as-tog${m?' on':''}" data-asgtog="${nm}"${dis} title="${m?'부서 일정으로 되돌립니다':'이 사람만 따로 날짜를 씁니다'}">⏱ 따로</button>`
       + (m
          ? `<input type="date" data-asgs="${nm}" value="${ymd(dateOf(m.s))}"${dis}><span class="til">~</span>`
           + `<input type="date" data-asge="${nm}" value="${ymd(dateOf(m.e))}"${dis}><span class="dur">${m.e-m.s+1}일</span>`
-         : `<span class="fol">부서 일정 따름 · ${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))}</span>`)
+          /* 개별 일정을 가진 사람만 자기 몫 완료를 가질 수 있다([stated] 2026-12-11) */
+          + `<button type="button" class="as-ok${m.done?' on':''}" data-asgok="${nm}"${dis} title="${m.done?'완료 해제 — 지금 이 사람 몫은 완료입니다':'이 사람 몫 완료로 표시'}">✓</button>`
+         : `<span class="fol">부서 일정 따름 · ${fmt(dateOf(seg.start))} ~ ${fmt(dateOf(seg.end))} — 완료는 아래 「이 부서 작업 완료」로</span>`)
       + `</div>`; }).join("");
 }
 document.getElementById("schedAsgRows").addEventListener("click", e=>{
+  const okb=e.target.closest("[data-asgok]");
+  if(okb){
+    if(!asgCanEdit()){ noticeAsgLock(); return; }
+    const t0=findTask(editing.tid), sg0=t0&&t0.depts[editing.dep];
+    const m0=sg0 && asgOwn(sg0, okb.dataset.asgok);
+    if(m0){ m0.done=!m0.done; segStamp(sg0); save(); renderAsgSched(); render(); }
+    return; }
   const b=e.target.closest("[data-asgtog]"); if(!b) return;
   if(!asgCanEdit()){ noticeAsgLock(); return; }
   const t=findTask(editing.tid), seg=t&&t.depts[editing.dep]; if(!seg) return;
@@ -11456,11 +11523,15 @@ function mineBoardRows(){
     if(!t || t.mirrorOf || isDone(t)) return;
     taskDeps(t).forEach(d=>{
       const seg=(t.depts||{})[d.key];
-      if(!seg || !seg.on || seg.done) return;
+      if(!seg || !seg.on) return;
       if(!(seg.assignees||[]).includes(nm)) return;
+      if(asgDone(seg, nm)) return;        /* 내 몫을 끝냈으면 빠진다 (부서 완료 포함, 2026-12-11) */
       const ms=findMs(t.msId);
       if(hasSched(seg)){
-        if(ti>=0 && seg.end < ti) out.push({ k:"od", t, d, ms, days:ti-seg.end, dt:fmt(dateOf(seg.end)) });
+        /* 2026-12-11: **내 마감일**로 본다 — 개별 일정이 있으면 그것, 없으면 부서 마감일.
+           날짜별·알림과 같은 규칙이다(asgRange). 부서 마감만 보면 내 몫이 끝났는데도 계속 뜬다. */
+        const rr=asgRange(seg, nm);
+        if(ti>=0 && rr.e < ti) out.push({ k:"od", t, d, ms, days:ti-rr.e, dt:fmt(dateOf(rr.e)) });
       }else if(ms && ms.start && ms.start<=tod){
         out.push({ k:"ns", t, d, ms });
       }

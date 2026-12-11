@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121102;
+const APP_BUILD = 2026121103;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1154,6 +1154,8 @@ async function handleApi(request, env, url, ctx){
          ⚠ 클라이언트 asgEndYmd / dayHitAsg 와 **같은 규칙**이다. 한쪽만 고치면 보낸 내용이 화면과 달라진다. */
       const who = String((it && it.who) || "").trim();
       if(who && Array.isArray(g.assignees) && g.assignees.indexOf(who) < 0){ skipped++; return; }  /* 그 사이 담당자에서 빠졌다 */
+      /* 그 사이 자기 몫을 완료했으면 안 보낸다 (2026-12-11). 부서 완료는 위에서 이미 걸렀다. */
+      { const m = who && g.asgSched && g.asgSched[who]; if(m && m.done){ skipped++; return; } }
       const ed = dnAsgEnd(g, who);
       if(!ed || ed > date){ skipped++; return; }
       const over = dnOverDays(ed, date);   /* 영업일. 0 이면 그날 마감 */
