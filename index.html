@@ -480,6 +480,8 @@
      color:var(--text); border-right:1px solid var(--line); background:var(--panel); position:sticky; left:0; z-index:3; }
   .lab-nm.ind{ padding-left:58px; }
   .lab-nm .ro{ margin-left:auto; font-size:9.5px; font-weight:800; color:var(--dim); }
+  .lab-nm .ld{ margin-left:auto; font-size:9px; font-weight:800; color:var(--accent); border:1px solid var(--accent);
+     border-radius:999px; padding:1px 6px; opacity:.85; }
   .lab-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
   .lab-track{ flex:1 1 0; min-width:0; position:relative; display:flex; }
   .lab-cl{ flex:1 0 62px; min-width:62px; border-right:1px solid var(--grid); }
@@ -491,7 +493,11 @@
   .lab-lane{ position:absolute; inset:0; padding:3px 0; pointer-events:none; }
   .lab-bar{ position:absolute; height:22px; display:flex; align-items:center; padding:0 8px; border-radius:6px; cursor:pointer;
      font-size:11px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border:1px solid; }
-  .lab-bar{ pointer-events:auto; }
+  .lab-bar{ pointer-events:auto; cursor:grab; touch-action:none; }
+  .lab-bar:active{ cursor:grabbing; }
+  .lab-bar .h{ position:absolute; top:0; bottom:0; width:9px; cursor:ew-resize; }
+  .lab-bar .h.l{ left:0; } .lab-bar .h.r{ right:0; }
+  .lab-bar .tx{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
   .lab-bar:hover{ filter:brightness(1.18); }
   .lab-bar.gone{ opacity:.5; font-style:italic; }
   .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
@@ -516,14 +522,22 @@
   .lab-empty{ padding:26px 14px; text-align:center; color:var(--muted); font-size:12.5px; font-weight:700; line-height:1.9; }
   /* 배치·편집 창 — ⚠ #labModal 위에 뜬다 → z-index 를 .modal-bg(50) 보다 높인다 */
   #labEdit{ z-index:60; }
-  .modal.lab-edit{ width:min(760px,94vw); }
+  .modal.lab-edit{ width:min(1120px,94vw); }
+  .lab-pg{ display:flex; align-items:center; gap:8px; padding:7px 12px; background:var(--panel2);
+     border-bottom:1px solid var(--line); font-size:11px; font-weight:800; color:var(--text); position:sticky; top:0; z-index:2; }
+  .lab-pg i{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .lab-pg .cnt{ margin-left:auto; color:var(--dim); font-size:10.5px; font-weight:700; }
+  .lab-pk .dd{ flex:0 0 132px; text-align:center; font-size:10.5px; font-weight:800; color:var(--muted);
+     background:var(--panel2); border-radius:6px; padding:3px 6px; white-space:nowrap; }
+  .lab-pk .dd.none{ opacity:.45; }
+  .lab-pk .asg{ flex:0 0 300px; font-size:10.5px; font-weight:700; color:var(--muted);
+     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lab-pick{ border:1px solid var(--line); border-radius:11px; overflow:auto; max-height:46vh; margin-top:8px; }
   .lab-pk{ display:flex; align-items:center; gap:9px; padding:8px 12px; border-bottom:1px solid var(--grid); font-size:12.5px; cursor:pointer; }
   .lab-pk:last-child{ border-bottom:0; }
   .lab-pk:hover{ background:rgba(99,102,241,.10); }
   .lab-pk .nm{ flex:1 1 0; min-width:0; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lab-pk .ms{ flex:0 0 auto; font-size:10.5px; font-weight:800; color:var(--muted); background:var(--panel2); border-radius:6px; padding:3px 8px; }
-  .lab-pk .dd{ flex:0 0 86px; text-align:right; font-size:10.5px; font-weight:800; color:var(--dim); }
   .lab-ed-row{ display:flex; align-items:center; gap:9px; margin-top:10px; flex-wrap:wrap; }
   .lab-ed-row label{ font-size:11.5px; font-weight:800; color:var(--muted); }
   .lab-ed-row input[type=date]{ width:auto; }
@@ -6305,7 +6319,11 @@ function cancelPendingDept(){
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
 function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal,labModal,labEdit].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
-[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal,labEdit].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
+/* ⚠ 배치 창은 **Lab 일정 창 위에** 뜬다 → 전역 data-close(=closeModals) 를 쓰면 아래 창까지 닫힌다.
+   [stated] "아 그리고 팝업이 통째로 닫힙니다;;; 불편합니다." → 이 창만 닫도록 덮어쓴다. */
+labEdit.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>labEdClose());
+labEdit.addEventListener("click", e=>{ if(e.target===labEdit) labEdClose(); });
+[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
 let catMgrTrack="개발", catEditKey=null;
@@ -9389,10 +9407,14 @@ function labRoster(){
   const rid = labRootId(); if(!rid) return null;
   const nm = id => (ORG.users[id]||{}).name || "";
   const lead = (ORG.byId[rid].members||[]).map(nm).filter(Boolean);
+  /* [stated] "셀리드는 부서별로 상단에 표시되어야 합니다." → Cell 안에서 Lead 를 맨 위로 올리고 배지를 붙인다.
+     명부의 `leaders` 는 비어 있어 **users[].resp** 로 판정한다(예: "Lead"). 안정 정렬이라 나머지 순서는 그대로. */
+  const isLead = id => /lead|리드|셀장|팀장/i.test(String((ORG.users[id]||{}).resp||""));
   const cells = (ORG.kids[rid]||[]).map(d=>{
     const short = String(d.name||"").replace(/^BR\s*/,"").replace(/^기획\s*/,"").replace(/\s*Cell$/,"").trim();
-    return { id:d.id, name:d.name, short: short||d.name, color: LAB_CELL_COLOR[short] || "#a78bfa",
-             members: [...ORG.sub(d.id)].map(nm).filter(Boolean) };
+    const ms = [...ORG.sub(d.id)].map(id=>({ name:nm(id), lead:isLead(id) })).filter(m=>m.name);
+    ms.sort((a,b)=>(b.lead?1:0)-(a.lead?1:0));
+    return { id:d.id, name:d.name, short: short||d.name, color: LAB_CELL_COLOR[short] || "#a78bfa", members: ms };
   }).filter(c => c.members.length);
   return { lead, cells, total: lead.length + cells.reduce((a,c)=>a+c.members.length,0) };
 }
@@ -9461,15 +9483,19 @@ function labTrackHtml(who, R){
     const nm = labTaskName(it);
     return '<div class="lab-bar'+(gone?' gone':'')+'" data-labitem="'+escapeHtml(it.id)+'"'
       + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;background:'+c+'2e;border-color:'+c+'"'
-      + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)+(labCanEdit()?'\n클릭: 기간 변경 · 빼기':'')+'">'
-      + escapeHtml(nm)+'</div>';
+      + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)
+      + (labCanEdit()?'\n끌면 이동 · 양 끝을 잡으면 기간 조절 · 클릭하면 기간 입력·빼기':'')+'">'
+      + (labCanEdit()?'<span class="h l"></span>':'')
+      + '<span class="tx">'+escapeHtml(nm)+'</span>'
+      + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
   }).join("");
   return '<div class="lab-track">'+cells+'<div class="lab-lane">'+bars+'</div></div>';
 }
-function labRowHtml(who, R, lead){
+function labRowHtml(who, R, lead, cellLead){
   return '<div class="lab-row"><div class="lab-nm'+(lead?'':' ind')+'">'
     + (lead ? '<span class="lab-dot" style="background:#6366f1"></span>' : '')
-    + escapeHtml(who) + (lead ? '<span class="ro">Lab Lead</span>' : '')
+    + escapeHtml(who)
+    + (lead ? '<span class="ro">Lab Lead</span>' : (cellLead ? '<span class="ld">Lead</span>' : ''))
     + '</div>' + labTrackHtml(who, R) + '</div>';
 }
 function renderLab(){
@@ -9488,7 +9514,7 @@ function renderLab(){
   ros.cells.forEach(c=>{
     h += '<div class="lab-band"><div class="bd" style="background:'+c.color+'"></div>'
        + '<div class="bl" style="color:'+c.color+'">'+escapeHtml(c.short)+'</div>'
-       + c.members.map(n=>labRowHtml(n, R, false)).join("")
+       + c.members.map(m=>labRowHtml(m.name, R, false, m.lead)).join("")
        + '</div>';
   });
   grid.innerHTML = h;
@@ -9534,26 +9560,52 @@ function openLabPick(who, i){
   labEdit.classList.add("show");
   const q=document.getElementById("labQ"); if(q) q.focus();
 }
+/* 목록 한 줄에 실제 Task 정보를 같이 보여 준다 (2026-12-14)
+   [stated] "검색할때 마일스톤 이 구분되어 있으면 하고 / 실제 task 일정도 기재되어 있으면 합니다.
+             그 task에 어떤 기획자가 배정되어 있는지 기획/조립 쪽에"
+   ⚠ 여기 값들은 **읽기만** 한다 — Lab 일정은 Task 일정과 별개다. 고르는 판단 재료일 뿐. */
+function labPickInfo(t){
+  const D = (t && t.depts) || {};
+  const g = D["기획"];
+  const md = v => String(v||"").slice(5).replace("-","/");
+  const sched = (g && g.on && g.sd && g.ed) ? (md(g.sd)+" ~ "+md(g.ed))
+              : (g && g.on) ? "일정 미정" : "";
+  const who = [];
+  if(g && g.on && (g.assignees||[]).length) who.push("기획 "+g.assignees.join(", "));
+  Object.keys(D).filter(k=>/^조립/.test(k)).forEach(k=>{
+    const sg = D[k];
+    if(sg && sg.on && (sg.assignees||[]).length) who.push(k+" "+sg.assignees.join(", "));
+  });
+  return { sched, who: who.join(" · ") };
+}
 function renderLabPick(){
   const q = (labEd.q||"").trim();
   const hit = (state.tasks||[]).filter(t=>{
     if(!t) return false;
     if(!q) return true;
     return nameHit(t.name, q) || String(t.name||"").toLowerCase().includes(q.toLowerCase());
-  }).slice(0, 200);
-  const msName = id => ((state.milestones||[]).find(m=>m.id===id)||{}).name || "";
+  });
+  /* 마일스톤으로 묶는다 — 보드의 마일스톤 순서 그대로, 빈 묶음은 안 그린다 */
+  const MS = state.milestones || [];
+  const groups = MS.map(m => ({ m, rows: hit.filter(t=>t.milestoneId===m.id) }));
+  const orphan = hit.filter(t => !MS.some(m=>m.id===t.milestoneId));
+  if(orphan.length) groups.push({ m:{ id:"", name:"(마일스톤 없음)", color:"#64748b" }, rows:orphan });
+  const live = groups.filter(g=>g.rows.length);
+  const body =
+    live.map(g =>
+      '<div class="lab-pg"><i style="background:'+(g.m.color||"#64748b")+'"></i>'+escapeHtml(g.m.name)
+      + '<span class="cnt">'+g.rows.length+'건</span></div>'
+      + g.rows.slice(0,120).map(t=>{
+          const inf = labPickInfo(t);
+          return '<div class="lab-pk" data-labpick="'+escapeHtml(t.id)+'">'
+            + '<span class="nm">'+escapeHtml(t.name)+'</span>'
+            + '<span class="dd'+(inf.sched?'':' none')+'">'+escapeHtml(inf.sched||"부서 없음")+'</span>'
+            + '<span class="asg">'+escapeHtml(inf.who||"담당 미정")+'</span></div>';
+        }).join("")
+    ).join("");
   document.getElementById("labEdBody").innerHTML =
     '<input type="text" id="labQ" class="asg-search" placeholder="일감 이름 검색 — 초성도 됩니다" autocomplete="off" spellcheck="false" value="'+escapeHtml(labEd.q||"")+'">'
-    + '<div class="lab-pick">'
-    + (hit.length ? hit.map(t=>{
-        const g = t.depts && t.depts["기획"];
-        const dd = (g && g.on && g.ed) ? g.ed : "";
-        return '<div class="lab-pk" data-labpick="'+escapeHtml(t.id)+'">'
-          + '<span class="nm">'+escapeHtml(t.name)+'</span>'
-          + '<span class="ms">'+escapeHtml(msName(t.milestoneId)||"자유")+'</span>'
-          + '<span class="dd">'+(dd?('기획 '+escapeHtml(dd.slice(5))):'')+'</span></div>'; }).join("")
-      : '<div class="lab-empty">검색 결과가 없습니다.</div>')
-    + '</div>';
+    + '<div class="lab-pick">' + (live.length ? body : '<div class="lab-empty">검색 결과가 없습니다.</div>') + '</div>';
   const q2 = document.getElementById("labQ");
   if(q2) q2.oninput = ()=>{ labEd.q = q2.value; const at=q2.selectionStart; renderLabPick();
     const n=document.getElementById("labQ"); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(_){} } };
@@ -9592,9 +9644,59 @@ function labItemDel(){
   L.items = L.items.filter(x => !(x && x.id===labEd.id));
   save(); labEdClose(); renderLab();
 }
-document.getElementById("labGrid").addEventListener("click", e=>{
+/* 막대 끌기 — 가로 이동 · 양 끝으로 기간 조절 (2026-12-14, build 2026121407)
+   [stated] "생성된 영업일 +5 자동은 좋은데 줄이고 늘리기가 안됩니다."
+   ⚠ 끄는 동안 폴링이 render 를 돌리면 막대가 새로 그려져 pointerup 이 영영 안 온다
+      → 간트와 같은 `window.__segDrag` 플래그를 세운다(30초 안전망 포함). [[sync-merge]] */
+function labBarDrag(bar, ev){
+  const id = bar.dataset.labitem;
+  const it = labState().items.find(x=>x && x.id===id); if(!it) return;
+  const g0 = labIdx(it); if(!g0) return;
+  const R = labRange(), W = R.e-R.s+1;
+  const track = bar.closest(".lab-track"); if(!track) return;
+  const colW = track.getBoundingClientRect().width / W;
+  const mode = ev.target.classList.contains("l") ? "l" : ev.target.classList.contains("r") ? "r" : "move";
+  const x0 = ev.clientX;
+  let moved=false, cur={ s:g0.s, e:g0.e };
+  window.__segDrag = true;
+  clearTimeout(window.__segDragT);
+  window.__segDragT = setTimeout(()=>{ window.__segDrag=false; }, 30000);
+  try{ bar.setPointerCapture(ev.pointerId); }catch(_){}
+  const paint = ()=>{ const l=((cur.s-R.s)/W)*100, w=((cur.e-cur.s+1)/W)*100;
+    bar.style.left = "calc("+l+"% + 3px)"; bar.style.width = "calc("+w+"% - 6px)"; };
+  const onMove = e=>{
+    const d = Math.round((e.clientX - x0)/colW);
+    if(!moved && d===0) return;
+    moved = true;
+    if(mode==="move"){ cur.s=g0.s+d; cur.e=g0.e+d; }
+    else if(mode==="l"){ cur.s=Math.min(g0.e, g0.s+d); cur.e=g0.e; }
+    else { cur.s=g0.s; cur.e=Math.max(g0.s, g0.e+d); }
+    cur.s = Math.max(0, Math.min(N-1, cur.s));
+    cur.e = Math.max(cur.s, Math.min(N-1, cur.e));
+    paint();
+  };
+  const onUp = ()=>{
+    bar.removeEventListener("pointermove", onMove);
+    bar.removeEventListener("pointerup", onUp);
+    bar.removeEventListener("pointercancel", onUp);
+    window.__segDrag = false; clearTimeout(window.__segDragT);
+    if(!moved){ openLabItem(id); return; }                    // 안 움직였으면 평범한 클릭
+    it.sd = ymd(dateOf(cur.s)); it.ed = ymd(dateOf(cur.e));
+    save(); buildTimeline(); renderLab();
+  };
+  bar.addEventListener("pointermove", onMove);
+  bar.addEventListener("pointerup", onUp);
+  bar.addEventListener("pointercancel", onUp);
+  ev.preventDefault();
+}
+document.getElementById("labGrid").addEventListener("pointerdown", e=>{
   const bar = e.target.closest("[data-labitem]");
-  if(bar){ openLabItem(bar.dataset.labitem); return; }
+  if(!bar) return;
+  if(!labCanEdit()){ return; }
+  labBarDrag(bar, e);
+});
+document.getElementById("labGrid").addEventListener("click", e=>{
+  if(e.target.closest("[data-labitem]")) return;              // 막대는 pointerdown 에서 처리한다
   const cl = e.target.closest("[data-labwho]");
   if(cl){ openLabPick(cl.dataset.labwho, Number(cl.dataset.labi)||0); }
 });
