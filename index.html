@@ -465,7 +465,8 @@
   /* ===== ⚔ 콘텐츠별 전투 난이도 (2026-12-14, build 2026121408) ==============================
      [stated] "5개의 문서 기반으로 빨간색 공간에 목록 1개 추가해줘. 콘텐츠별 전투 난이도.
                터치하면 위 문서 기반을 토대로 적용된 수치를 한눈에 보고 싶어."
-     [stated] 시안 ②안(카드) 채택 — "보기 좋은것은 2안인 것 같습니다"
+     [stated] 시안 ②안(카드) → 사용 후 ①안(표)으로 되돌림 (2026-12-14)
+              "수정된 레이아웃 보니깐 보기 불편하네요 … 리스트 형태로 보여주세요. 한눈에 알아볼 수 있도록"
      데이터는 **구글 시트를 직접 못 읽는다**(사내 인증·무료 한도) → `deploy/battle.json` 정적 파일.
      갱신은 사람이 시킬 때만(획득처·가챠와 같은 방식). [[free-tier-budget]] */
   #bdModal .modal{ width:min(1560px,96vw); height:88vh; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
@@ -487,7 +488,17 @@
      background:var(--panel); border:1px solid var(--line); border-radius:12px; }
   .bd-hero img{ width:72px; height:72px; border-radius:12px; object-fit:cover; border:1px solid var(--line); background:var(--panel2); }
   .bd-hero b{ font-size:16px; font-weight:800; color:var(--text); }
-  .bd-hero .wk{ font-size:11px; font-weight:800; color:var(--muted); margin-top:5px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .bd-hero .wk{ font-size:11px; font-weight:800; color:var(--muted); margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  /* 약점 = 때리기 좋음(초록) · 저항 = 안 통함(빨강). 묶음마다 테두리를 둘러 섞이지 않게 한다
+     [stated] "약점과 저항이 명확하게 구분되어서 헷갈리지 않게 배치해주시고" (2026-12-14) */
+  .bd-wrg{ display:inline-flex; align-items:center; gap:5px; padding:3px 10px 3px 8px; border-radius:9px; }
+  .bd-wrg > b{ font-size:10px; font-weight:800; letter-spacing:.3px; margin-right:1px; }
+  .bd-wrg.wk{ background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.42); }
+  .bd-wrg.wk > b{ color:#34d399; }
+  .bd-wrg.rs{ background:rgba(248,113,113,.10); border:1px solid rgba(248,113,113,.40); }
+  .bd-wrg.rs > b{ color:#f87171; }
+  body.light .bd-wrg.wk > b{ color:#047857; } body.light .bd-wrg.rs > b{ color:#b91c1c; }
+  .bd-wrg .bd-el{ background:none; border:0; padding:0 2px 0 0; color:var(--text); }
   .bd-el{ display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:800; border-radius:999px;
      padding:2px 9px 2px 3px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); }
   .bd-el img{ width:16px; height:16px; border-radius:50%; border:0; }
@@ -496,29 +507,47 @@
      background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
   .bd-pl b.on{ border-color:var(--accent); color:#c7d2fe; background:rgba(99,102,241,.14); }
   body.light .bd-pl b.on{ color:#4338ca; background:rgba(99,102,241,.1); }
-  .bd-cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:11px; padding:12px; }
-  .bd-c{ border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:13px 15px; }
-  .bd-c h4{ margin:0 0 10px; font-size:13px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px; }
-  .bd-stg{ display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 7px;
-     border-radius:7px; background:var(--panel2); border:1px solid var(--line); font-weight:800; font-size:12px; }
-  .bd-c h4 .tm{ margin-left:auto; font-size:10px; color:var(--dim); font-weight:700; }
-  .bd-pty{ display:flex; gap:9px; margin-bottom:11px; }
-  .bd-p{ display:flex; flex-direction:column; align-items:center; gap:4px; flex:1 1 0; min-width:0; }
-  .bd-p .fa{ position:relative; width:46px; height:46px; }
-  .bd-p img.pt{ width:46px; height:46px; border-radius:50%; object-fit:cover; object-position:top center;
-     border:2px solid var(--line); background:var(--panel2); display:block; }
-  .bd-p .ini{ width:46px; height:46px; border-radius:50%; border:2px solid var(--line); background:var(--panel2);
-     display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:var(--muted); }
-  .bd-p img.jb{ position:absolute; right:-3px; bottom:-3px; width:19px; height:19px; border-radius:50%;
+  /* 표 — [stated] "리스트 형태로 보여주세요. 한눈에 알아볼 수 있도록" (2026-12-14, 시안 ①안으로 되돌림) */
+  .bd-tb{ width:100%; border-collapse:collapse; font-size:12px; }
+  .bd-tb thead th{ position:sticky; top:0; z-index:2; background:var(--panel); border-bottom:1px solid var(--line);
+     font-size:10.5px; font-weight:800; color:var(--muted); padding:9px 10px; white-space:nowrap; text-align:center; }
+  .bd-tb tbody td{ border-bottom:1px solid var(--grid); padding:7px 10px; text-align:center; color:var(--text);
+     font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .bd-tb tbody tr:last-child td{ border-bottom:0; }
+  .bd-tb tbody tr:hover{ background:rgba(99,102,241,.07); }
+  .bd-tb td.l{ text-align:left; }
+  .bd-tb th.wk{ color:#34d399; background:rgba(52,211,153,.12); }
+  .bd-tb th.rs{ color:#f87171; background:rgba(248,113,113,.10); }
+  body.light .bd-tb th.wk{ color:#047857; } body.light .bd-tb th.rs{ color:#b91c1c; }
+  .bd-tb td.wk{ background:rgba(52,211,153,.09); border-left:1px solid rgba(52,211,153,.3); }
+  .bd-tb td.rs{ background:rgba(248,113,113,.08); border-right:1px solid rgba(248,113,113,.3); }
+  .bd-tb td.wk .bd-el, .bd-tb td.rs .bd-el{ background:none; border:0; padding:1px 3px 1px 0; color:var(--text); }
+  .bd-note2{ font-size:10.5px; font-weight:700; color:var(--dim); }
+  .bd-tb td.dim{ color:var(--dim); font-weight:700; }
+  .bd-tb .big{ font-size:14px; font-weight:800; color:#a5b4fc; }
+  body.light .bd-tb .big{ color:#4338ca; }
+  .bd-pt2{ display:flex; gap:12px; align-items:center; }
+  .bd-p2{ display:flex; align-items:center; gap:6px; }
+  .bd-p2 .fa{ position:relative; width:34px; height:34px; flex:0 0 auto; }
+  .bd-p2 img.pt, .bd-p2 .ini2{ width:34px; height:34px; border-radius:50%; object-fit:cover; object-position:top center;
+     border:1.5px solid var(--line); background:var(--panel2); display:block; }
+  .bd-p2 .ini2{ display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:var(--muted); }
+  .bd-p2 img.jb{ position:absolute; right:-4px; bottom:-3px; width:17px; height:17px; border-radius:50%;
      background:var(--panel); border:1px solid var(--line); }
-  .bd-p span{ font-size:10.5px; font-weight:800; color:var(--muted); overflow:hidden; text-overflow:ellipsis;
-     white-space:nowrap; max-width:100%; }
-  .bd-p span em{ font-style:normal; color:var(--dim); }
-  .bd-g{ display:grid; grid-template-columns:repeat(2,1fr); gap:7px; }
-  .bd-k{ display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--panel2);
-     border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:11px; font-weight:800; color:var(--muted); }
-  .bd-k i{ font-style:normal; font-size:13px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums; }
-  .bd-k.wide{ grid-column:1 / -1; }
+  .bd-p2 img.el2{ position:absolute; left:-4px; bottom:-3px; width:17px; height:17px; border-radius:50%;
+     border:1px solid var(--panel); }
+  .bd-p2 .ini{ width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line); background:var(--panel2);
+     display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:var(--muted); }
+  .bd-p2 .nm2{ font-size:11.5px; font-weight:700; color:var(--text); }
+  .bd-p2 .gr2{ font-size:10px; font-weight:800; color:var(--dim); }
+  .bd-tbox{ padding:12px 12px 14px; }
+  .bd-stg{ display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:24px; padding:0 8px;
+     border-radius:7px; background:var(--panel2); border:1px solid var(--line); font-weight:800; font-size:12px; color:var(--text); }
+  .bd-gr{ display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border-radius:999px;
+     background:var(--panel2); border:1px solid var(--line); font-size:11px; font-weight:800; color:var(--muted); }
+  .bd-gr b{ font-size:13px; color:var(--text); }
+  .bd-dash{ color:var(--dim); }
+  .bd-gnm{ font-size:11px; font-weight:800; color:var(--muted); margin-right:2px; }
   .bd-foot{ display:flex; gap:9px; align-items:center; margin-top:10px; font-size:11.5px; font-weight:700;
      color:var(--muted); flex-wrap:wrap; }
   .bd-chip{ background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
@@ -9487,35 +9516,67 @@ function bdElemHtml(txt){
     return '<span class="bd-el">'+ic+escapeHtml(p)+'</span>';
   }).join("");
 }
-function bdPartyHtml(party){
+/* 표 한 칸에 들어가는 파티 — 얼굴 + 좌하단 속성 + 우하단 직업
+   [stated] "캐릭터별 속성 이미지도 붙여주세요" (2026-12-14) */
+function bdPartyCell(party, gr){
+  /* 스토리·파밍 던전은 파티가 아니라 **권장 캐릭터 등급**(A / S·A) → 얼굴을 그리지 않는다 */
+  if(gr) return '<span class="bd-gr">권장 등급 <b>'+escapeHtml(gr)+'</b></span>';
   const names = String(party||"").split("/").map(x=>x.trim()).filter(Boolean);
-  if(!names.length) return "";
-  return '<div class="bd-pty">' + names.map(n=>{
+  if(!names.length) return '<span class="bd-dash">-</span>';
+  return '<div class="bd-pt2">' + names.map(n=>{
     const c = bdChar(n);
     /* ⚠ onerror 안에 JSON 문자열을 끼워 넣으면 따옴표가 속성을 끊어 「Unexpected end of input」 이 쏟아진다
          (2026-12-14 실측 39건) → 첫 글자는 data-ini 에 담고 전역 함수가 바꿔 끼운다. */
     const face = '<img class="pt" data-ini="'+escapeHtml(n.slice(0,1))+'" src="img/ch/'+encodeURIComponent(n)+'.webp" alt="" onerror="bdFace(this)">';
-    const job = (c && c.j) ? '<img class="jb" src="img/class/'+encodeURIComponent(c.j)+'.webp" alt="" title="'+escapeHtml(c.j)+'" onerror="this.remove()">' : "";
-    return '<div class="bd-p"><div class="fa">'+face+job+'</div>'
-      + '<span>'+escapeHtml(n)+(c&&c.g?' <em>'+escapeHtml(c.g)+'</em>':'')+'</span></div>';
+    const job  = (c && c.j) ? '<img class="jb" src="img/class/'+encodeURIComponent(c.j)+'.webp" alt="" title="'+escapeHtml(c.j)+' (클래스)" onerror="this.remove()">' : "";
+    const el   = (c && c.e && BD_ELEMS.includes(c.e))
+               ? '<img class="el2" src="img/elem/'+encodeURIComponent(c.e)+'.webp" alt="" title="'+escapeHtml(c.e)+' 속성" onerror="this.remove()">' : "";
+    return '<div class="bd-p2"><div class="fa">'+face+el+job+'</div>'
+      + '<span class="nm2">'+escapeHtml(n)+'</span>'
+      + (c&&c.g?'<span class="gr2">'+escapeHtml(c.g)+'</span>':'') + '</div>';
   }).join("") + '</div>';
 }
-function bdCardHtml(r){
-  const K = (lb,v,wide)=> (v===""||v==null) ? "" :
-    '<div class="bd-k'+(wide?' wide':'')+'">'+escapeHtml(lb)+'<i>'+escapeHtml(String(v))+'</i></div>';
-  const title = r.nm || ("스테이지 "+r.st);
-  const isElem = BD_ELEMS.some(e=>String(r.nm||"").indexOf(e)>=0) && String(r.nm||"").length<=8;
-  return '<div class="bd-c"><h4><span class="bd-stg">'+escapeHtml(r.st||"-")+'</span>'
-    + (isElem ? bdElemHtml(r.nm) : escapeHtml(title))
-    + (r.tm ? '<span class="tm">'+escapeHtml(r.tm)+'</span>' : '')
-    + '</h4>'
-    + bdPartyHtml(r.pt)
-    + '<div class="bd-g">'
-    + K("캐릭터 레벨", r.clv) + K("캐릭터 돌파", r.cbr) + K("캐릭터 각성", r.caw)
-    + K("무기", (r.wg||"") + (r.wlv? " "+r.wlv : "")) + K("무기 돌파", r.wbr) + K("무기 각성", r.waw)
-    + K("방어구", r.am, true)
-    + (r.df ? K("난이도 Lv", r.df) : "") + (r.sl ? K("스테이지 Lv", r.sl) : "")
-    + '</div></div>';
+/* 열 정의 — 값이 하나도 없는 열은 통째로 숨긴다(콘텐츠마다 적힌 항목이 다르다) */
+const BD_COLS = [
+  { k:"st",  t:"스테이지", v:r=>r.st, h:r=>'<b class="bd-stg">'+escapeHtml(r.st||"-")+'</b>' },
+  { k:"nm",  t:"이름 · 속성", cls:"l", v:r=>r.nm, h:r=>{
+       const nm=String(r.nm||""); const isElem = BD_ELEMS.some(e=>nm.indexOf(e)>=0) && nm.length<=8;
+       return isElem ? bdElemHtml(nm) : escapeHtml(nm); } },
+  { k:"pt",  t:"파티 · 권장", cls:"l", v:r=>(r.gr||r.pt), h:r=>bdPartyCell(r.pt, r.gr) },
+  { k:"clv", t:"캐릭터 Lv", v:r=>r.clv, big:true },
+  { k:"cbr", t:"캐릭터 돌파", v:r=>r.cbr },
+  { k:"caw", t:"캐릭터 각성", v:r=>r.caw },
+  { k:"wg",  t:"무기", cls:"l", v:r=>r.wg },
+  { k:"wlv", t:"무기 Lv", v:r=>r.wlv },
+  { k:"wbr", t:"무기 돌파", v:r=>r.wbr },
+  { k:"waw", t:"무기 각성", v:r=>r.waw },
+  { k:"am",  t:"방어구", cls:"l", v:r=>r.am },
+  { k:"df",  t:"난이도 Lv", v:r=>r.df, big:true },
+  { k:"sl",  t:"스테이지 Lv", v:r=>r.sl },
+  { k:"tm",  t:"클리어", v:r=>r.tm }
+];
+/* 침식·주간 레이드는 **스테이지마다** 약점·저항이 다르다(weak[i] = i번 스테이지).
+   머리글에 통째로 모으면 「약점에도 불, 저항에도 불」 처럼 보여 오해를 부른다
+   → 그럴 때는 머리글에서 빼고 행마다 약점·저항 열을 세운다. [[logic-only]] */
+function bdTableHtml(rows, per){
+  rows = rows || [];
+  if(!rows.length) return '<div class="bd-empty">표시할 스테이지가 없습니다.</div>';
+  const has = v => v!=="" && v!=null;
+  let cols = BD_COLS.filter(c=>rows.some(r=>has(c.v(r))));
+  if(per){   /* 이름 칸이 곧 그 스테이지의 약점이다 → 「약점」/「저항」 두 열로 세운다 */
+    const i = cols.findIndex(c=>c.k==="nm");
+    const wk = { k:"wk", t:"약점", cls:"wk", v:r=>per.weak[rows.indexOf(r)], h:r=>bdElemHtml(per.weak[rows.indexOf(r)]) };
+    const rs = { k:"rs", t:"저항", cls:"rs", v:r=>per.res[rows.indexOf(r)],  h:r=>bdElemHtml(per.res[rows.indexOf(r)]) };
+    cols = i>=0 ? cols.slice(0,i).concat([wk,rs], cols.slice(i+1)) : cols.slice(0,1).concat([wk,rs], cols.slice(1));
+  }
+  const head = '<thead><tr>'+cols.map(c=>'<th class="'+(c.cls==='wk'||c.cls==='rs'?c.cls:'')+'">'+escapeHtml(c.t)+'</th>').join("")+'</tr></thead>';
+  const body = '<tbody>'+rows.map(r=>'<tr>'+cols.map(c=>{
+      const raw = c.v(r);
+      const cl = (c.cls?' '+c.cls:'') + (has(raw)?'':' dim') + (c.big&&has(raw)?' ':'');
+      const in_ = has(raw) ? (c.h ? c.h(r) : (c.big?'<span class="big">'+escapeHtml(String(raw))+'</span>':escapeHtml(String(raw)))) : '-';
+      return '<td class="'+cl.trim()+'">'+in_+'</td>';
+    }).join("")+'</tr>').join("")+'</tbody>';
+  return '<div class="bd-tbox"><table class="bd-tb">'+head+body+'</table></div>';
 }
 function renderBd(){
   const wrap = document.getElementById("bdWrap");
@@ -9536,18 +9597,25 @@ function renderBd(){
   document.getElementById("bdT2").innerHTML =
     (g.subs||[]).map((x,i)=>'<b data-bds="'+i+'" class="'+(i===bdS?'on':'')+'">'+escapeHtml(x.nm)+'</b>').join("");
 
+  /* 약점 개수 = 스테이지 개수 면 「스테이지별」로 본다 (보스 고정 약점은 개수가 다르다) */
+  const _rows = party.rows || [];
+  const perStage = (sub.weak||[]).length===_rows.length && (sub.res||[]).length===_rows.length && _rows.length>1
+                 ? { weak:sub.weak, res:sub.res } : null;
   let h = "";
   if(sub.img || (sub.weak||[]).length || (sub.res||[]).length){
     const im = sub.img ? '<img src="img/boss/'+encodeURIComponent(sub.img)+'.webp" alt="" onerror="this.style.visibility=\'hidden\'">' : "";
-    const wk = (sub.weak||[]).length ? '<span>약점</span>'+bdElemHtml((sub.weak||[]).join(",")) : "";
-    const rs = (sub.res||[]).length ? '<span>저항</span>'+bdElemHtml((sub.res||[]).join(",")) : "";
+    const wk = (!perStage && (sub.weak||[]).length)
+      ? '<span class="bd-wrg wk"><b>약점</b>'+bdElemHtml((sub.weak||[]).join(","))+'</span>' : "";
+    const rs = (!perStage && (sub.res||[]).length)
+      ? '<span class="bd-wrg rs"><b>저항</b>'+bdElemHtml((sub.res||[]).join(","))+'</span>' : "";
+    const note = perStage ? '<span class="bd-note2">스테이지마다 약점·저항이 다릅니다 → 아래 표에서 확인</span>' : "";
     h += '<div class="bd-hero">'+im+'<div><b>'+escapeHtml(sub.nm)+'</b>'
-       + '<div class="wk">'+escapeHtml(g.name)+(wk||rs?' · ':'')+wk+rs+'</div></div></div>';
+       + '<div class="wk"><span class="bd-gnm">'+escapeHtml(g.name)+'</span>'+wk+rs+note+'</div></div></div>';
   }
   if((sub.parties||[]).length>1)
     h += '<div class="bd-pl">'+(sub.parties||[]).map((p,i)=>
       '<b data-bdp="'+i+'" class="'+(i===bdP?'on':'')+'">'+escapeHtml(p.label)+'</b>').join("")+'</div>';
-  h += '<div class="bd-cards">' + (party.rows||[]).map(bdCardHtml).join("") + '</div>';
+  h += bdTableHtml(_rows, perStage);
   wrap.innerHTML = h;
   wrap.scrollTop = 0;
 
