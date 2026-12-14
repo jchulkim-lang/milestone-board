@@ -485,9 +485,13 @@
   .lab-cl{ flex:1 0 62px; min-width:62px; border-right:1px solid var(--grid); }
   .lab-cl.alt{ background:rgba(125,140,170,.045); }
   body.light .lab-cl.alt{ background:rgba(0,0,0,.028); }
-  .lab-lane{ position:absolute; inset:0; padding:3px 0; }
+  /* ⚠ lane 은 칸 전체를 덮는다 → 그대로 두면 **빈 칸 클릭이 lane 에 먹혀** 배치 창이 안 열린다
+       (2026-12-14 사용자 제보 "빈칸을 눌러도 반응이 없습니다").
+       lane 은 클릭을 통과시키고, 그 위의 막대만 클릭을 받는다. */
+  .lab-lane{ position:absolute; inset:0; padding:3px 0; pointer-events:none; }
   .lab-bar{ position:absolute; height:22px; display:flex; align-items:center; padding:0 8px; border-radius:6px; cursor:pointer;
      font-size:11px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border:1px solid; }
+  .lab-bar{ pointer-events:auto; }
   .lab-bar:hover{ filter:brightness(1.18); }
   .lab-bar.gone{ opacity:.5; font-style:italic; }
   .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
