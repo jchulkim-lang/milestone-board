@@ -462,6 +462,68 @@
   .dp-btn.send{flex:1 1 auto;background:rgba(99,102,241,.16);border-color:var(--accent);color:#a5b4fc;}
   body.light .dp-today{color:#a16207;} body.light .dp-over{color:#b91c1c;}
   body.light .dp-btn.send{background:rgba(99,102,241,.1);color:#4338ca;}
+  /* ===== ⚔ 콘텐츠별 전투 난이도 (2026-12-14, build 2026121408) ==============================
+     [stated] "5개의 문서 기반으로 빨간색 공간에 목록 1개 추가해줘. 콘텐츠별 전투 난이도.
+               터치하면 위 문서 기반을 토대로 적용된 수치를 한눈에 보고 싶어."
+     [stated] 시안 ②안(카드) 채택 — "보기 좋은것은 2안인 것 같습니다"
+     데이터는 **구글 시트를 직접 못 읽는다**(사내 인증·무료 한도) → `deploy/battle.json` 정적 파일.
+     갱신은 사람이 시킬 때만(획득처·가챠와 같은 방식). [[free-tier-budget]] */
+  #bdModal .modal{ width:min(1560px,96vw); height:88vh; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  #bdModal .modal > *{ flex:0 0 auto; }
+  #bdModal .modal > .bd-wrap{ flex:1 1 0; min-height:0; overflow:auto;
+     border:1px solid var(--line); border-radius:11px; background:var(--bg); }
+  .bd-t1{ display:flex; gap:7px; flex-wrap:wrap; margin:2px 0 8px; }
+  .bd-t1 b{ font-size:12.5px; font-weight:800; padding:7px 15px; border-radius:9px; cursor:pointer;
+     background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
+  .bd-t1 b:hover{ border-color:var(--accent); color:var(--text); }
+  .bd-t1 b.on{ background:rgba(99,102,241,.16); border-color:var(--accent); color:#c7d2fe; }
+  body.light .bd-t1 b.on{ background:rgba(99,102,241,.1); color:#4338ca; }
+  .bd-t2{ display:flex; gap:6px; flex-wrap:wrap; margin:0 0 11px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+  .bd-t2 b{ font-size:11.5px; font-weight:800; padding:5px 12px; border-radius:999px; cursor:pointer;
+     background:none; border:1px solid var(--line); color:var(--muted); }
+  .bd-t2 b:hover{ border-color:var(--accent); color:var(--text); }
+  .bd-t2 b.on{ background:#fbbf24; border-color:#fbbf24; color:#1f2937; }
+  .bd-hero{ display:flex; align-items:center; gap:14px; padding:11px 14px; margin:12px 12px 0;
+     background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  .bd-hero img{ width:72px; height:72px; border-radius:12px; object-fit:cover; border:1px solid var(--line); background:var(--panel2); }
+  .bd-hero b{ font-size:16px; font-weight:800; color:var(--text); }
+  .bd-hero .wk{ font-size:11px; font-weight:800; color:var(--muted); margin-top:5px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .bd-el{ display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:800; border-radius:999px;
+     padding:2px 9px 2px 3px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); }
+  .bd-el img{ width:16px; height:16px; border-radius:50%; border:0; }
+  .bd-pl{ display:flex; gap:6px; flex-wrap:wrap; margin:11px 12px 0; }
+  .bd-pl b{ font-size:11px; font-weight:800; padding:5px 12px; border-radius:8px; cursor:pointer;
+     background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
+  .bd-pl b.on{ border-color:var(--accent); color:#c7d2fe; background:rgba(99,102,241,.14); }
+  body.light .bd-pl b.on{ color:#4338ca; background:rgba(99,102,241,.1); }
+  .bd-cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:11px; padding:12px; }
+  .bd-c{ border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:13px 15px; }
+  .bd-c h4{ margin:0 0 10px; font-size:13px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px; }
+  .bd-stg{ display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 7px;
+     border-radius:7px; background:var(--panel2); border:1px solid var(--line); font-weight:800; font-size:12px; }
+  .bd-c h4 .tm{ margin-left:auto; font-size:10px; color:var(--dim); font-weight:700; }
+  .bd-pty{ display:flex; gap:9px; margin-bottom:11px; }
+  .bd-p{ display:flex; flex-direction:column; align-items:center; gap:4px; flex:1 1 0; min-width:0; }
+  .bd-p .fa{ position:relative; width:46px; height:46px; }
+  .bd-p img.pt{ width:46px; height:46px; border-radius:50%; object-fit:cover; object-position:top center;
+     border:2px solid var(--line); background:var(--panel2); display:block; }
+  .bd-p .ini{ width:46px; height:46px; border-radius:50%; border:2px solid var(--line); background:var(--panel2);
+     display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:var(--muted); }
+  .bd-p img.jb{ position:absolute; right:-3px; bottom:-3px; width:19px; height:19px; border-radius:50%;
+     background:var(--panel); border:1px solid var(--line); }
+  .bd-p span{ font-size:10.5px; font-weight:800; color:var(--muted); overflow:hidden; text-overflow:ellipsis;
+     white-space:nowrap; max-width:100%; }
+  .bd-p span em{ font-style:normal; color:var(--dim); }
+  .bd-g{ display:grid; grid-template-columns:repeat(2,1fr); gap:7px; }
+  .bd-k{ display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--panel2);
+     border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:11px; font-weight:800; color:var(--muted); }
+  .bd-k i{ font-style:normal; font-size:13px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums; }
+  .bd-k.wide{ grid-column:1 / -1; }
+  .bd-foot{ display:flex; gap:9px; align-items:center; margin-top:10px; font-size:11.5px; font-weight:700;
+     color:var(--muted); flex-wrap:wrap; }
+  .bd-chip{ background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
+  .bd-chip b{ color:var(--text); }
+  .bd-empty{ padding:40px 14px; text-align:center; color:var(--muted); font-size:12.5px; font-weight:700; line-height:1.9; }
   /* ===== 🧪 Lab 일정 (2026-12-14, build 2026121405) ==========================================
      [stated] "기획 1 Lab 1개 목록 추가해줘 / 그거 터치하면, 현재 등록된 task를 배치해서 인원별로 배정할거야.
                타임 라인 기준으로 별도로 관리예정. 이건 누구든 기획 1 Lab 부서만 볼 수 있게 할거야."
@@ -3276,6 +3338,7 @@ body.noassign #planModal [data-spitem],
       <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
       <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (SVN 배포 폴더에서 실행)">🎮 캐릭터 뷰어</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
+      <button class="btn ghost sm" id="bdBtn" title="콘텐츠별 전투 난이도 — 전투 밸런스 문서 5종의 적정 스펙">⚔ 전투 난이도</button>
       <button class="btn ghost sm" id="labBtn" title="기획 1 Lab 인원별 일정 — Lab 소속만 보입니다" style="display:none">🧪 기획 1 Lab</button>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
@@ -3614,6 +3677,16 @@ body.noassign #planModal [data-spitem],
         <div class="rm-foot" id="rmFoot"></div>
         <div class="right"><button class="btn" data-close>닫기</button></div></div>
     </div>
+  </div>
+  <!-- ⚔ 콘텐츠별 전투 난이도 (2026-12-14) — 데이터는 deploy/battle.json (창을 열 때만 받는다) -->
+  <div class="modal-bg" id="bdModal">
+    <div class="modal"><h3>⚔ 콘텐츠별 전투 난이도</h3>
+      <div class="msub" id="bdSub"></div>
+      <div class="bd-t1" id="bdT1"></div>
+      <div class="bd-t2" id="bdT2"></div>
+      <div class="bd-wrap scrollbar" id="bdWrap"></div>
+      <div class="bd-foot" id="bdFoot"></div>
+      <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
   </div>
   <!-- 🧪 기획 1 Lab 일정 (2026-12-14) — 명단은 회사 명부(카카오워크)에서 그대로 읽는다 -->
   <div class="modal-bg" id="labModal">
@@ -6301,6 +6374,7 @@ const holModal=document.getElementById("holModal");
 const auditModal=document.getElementById("auditModal");
 const noteModal=document.getElementById("noteModal");
 const labModal=document.getElementById("labModal"), labEdit=document.getElementById("labEdit");
+const bdModal=document.getElementById("bdModal");
 const deptModal=document.getElementById("deptModal"), linkModal=document.getElementById("linkModal"), schedModal=document.getElementById("schedModal"), msModal=document.getElementById("msModal"), deptMgrModal=document.getElementById("deptMgrModal"), catMgrModal=document.getElementById("catMgrModal"), lbMgrModal=document.getElementById("lbMgrModal"), titleModal=document.getElementById("titleModal"), dashModal=document.getElementById("dashModal"), historyModal=document.getElementById("historyModal"), notifyModal=document.getElementById("notifyModal"), noticePopup=document.getElementById("noticePopup"), noticeEditModal=document.getElementById("noticeEditModal");
 /* 부서 칩 클릭으로 막 켠 부서인데 일정을 정하지 않고 닫으면 → 부서를 다시 끈다 */
 function cancelPendingDept(){
@@ -6317,13 +6391,13 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal,labModal,labEdit].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal,labModal,labEdit,bdModal].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 /* ⚠ 배치 창은 **Lab 일정 창 위에** 뜬다 → 전역 data-close(=closeModals) 를 쓰면 아래 창까지 닫힌다.
    [stated] "아 그리고 팝업이 통째로 닫힙니다;;; 불편합니다." → 이 창만 닫도록 덮어쓴다. */
 labEdit.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>labEdClose());
 labEdit.addEventListener("click", e=>{ if(e.target===labEdit) labEdClose(); });
-[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
+[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal,bdModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
 let catMgrTrack="개발", catEditKey=null;
@@ -9378,6 +9452,130 @@ function openPlan(){ const fresh=!state.plan; planState();
 }
 
 
+
+/* ===== ⚔ 콘텐츠별 전투 난이도 (2026-12-14, build 2026121408) ================================
+   [stated] "5개의 문서 기반으로 ... 콘텐츠별 전투 난이도 / 터치하면 위 문서 기반을 토대로
+             적용된 수치를 한눈에 보고 싶어." · 시안 ②안(카드) 채택.
+   ⚠ 구글 시트를 **직접 읽지 않는다** — 사내 인증이 필요하고 무료 한도도 걸린다.
+      기획 문서를 떠서 만든 `deploy/battle.json` 정적 파일을 **창을 열 때 1회** 받는다
+      (획득처·가챠와 같은 지연 로딩). 시트를 고쳐도 자동 반영되지 않는다. [[free-tier-budget]] */
+let BD=null, _bdP=null, bdErr="", bdG=0, bdS=0, bdP=0;
+const BD_ELEMS = ["불","물","바람","전기","땅","풀","빛","어둠"];
+async function bdLoad(){
+  if(BD) return BD;
+  if(_bdP) return _bdP;
+  bdErr="";
+  _bdP = (async()=>{
+    const r = await fetch("/battle.json?v="+(window.APP_VERSION||0), { credentials:"same-origin" });
+    if(!r.ok) throw new Error("battle.json 을 못 읽었습니다 (응답 "+r.status+")");
+    BD = await r.json(); return BD;
+  })();
+  try{ return await _bdP; }
+  catch(e){ bdErr=String(e&&e.message||e); _bdP=null; throw e; }
+}
+const bdChar = n => (BD && BD.chars && BD.chars[String(n||"").trim()]) || null;
+function bdFace(img){                       /* 포트레이트가 없는 캐릭터 → 이름 첫 글자 */
+  try{ const d=document.createElement("div"); d.className="ini"; d.textContent=img.dataset.ini||"?";
+       img.replaceWith(d); }catch(_){ try{ img.style.visibility="hidden"; }catch(__){} }
+}
+function bdElemHtml(txt){
+  /* "빛, 땅" · "빛·땅" 처럼 둘이 붙어 오는 칸도 아이콘을 각각 붙인다 */
+  const parts = String(txt||"").split(/[,·]/).map(x=>x.trim()).filter(Boolean);
+  if(!parts.length) return "";
+  return parts.map(p=>{
+    const ic = BD_ELEMS.includes(p) ? '<img src="img/elem/'+encodeURIComponent(p)+'.webp" alt="">' : "";
+    return '<span class="bd-el">'+ic+escapeHtml(p)+'</span>';
+  }).join("");
+}
+function bdPartyHtml(party){
+  const names = String(party||"").split("/").map(x=>x.trim()).filter(Boolean);
+  if(!names.length) return "";
+  return '<div class="bd-pty">' + names.map(n=>{
+    const c = bdChar(n);
+    /* ⚠ onerror 안에 JSON 문자열을 끼워 넣으면 따옴표가 속성을 끊어 「Unexpected end of input」 이 쏟아진다
+         (2026-12-14 실측 39건) → 첫 글자는 data-ini 에 담고 전역 함수가 바꿔 끼운다. */
+    const face = '<img class="pt" data-ini="'+escapeHtml(n.slice(0,1))+'" src="img/ch/'+encodeURIComponent(n)+'.webp" alt="" onerror="bdFace(this)">';
+    const job = (c && c.j) ? '<img class="jb" src="img/class/'+encodeURIComponent(c.j)+'.webp" alt="" title="'+escapeHtml(c.j)+'" onerror="this.remove()">' : "";
+    return '<div class="bd-p"><div class="fa">'+face+job+'</div>'
+      + '<span>'+escapeHtml(n)+(c&&c.g?' <em>'+escapeHtml(c.g)+'</em>':'')+'</span></div>';
+  }).join("") + '</div>';
+}
+function bdCardHtml(r){
+  const K = (lb,v,wide)=> (v===""||v==null) ? "" :
+    '<div class="bd-k'+(wide?' wide':'')+'">'+escapeHtml(lb)+'<i>'+escapeHtml(String(v))+'</i></div>';
+  const title = r.nm || ("스테이지 "+r.st);
+  const isElem = BD_ELEMS.some(e=>String(r.nm||"").indexOf(e)>=0) && String(r.nm||"").length<=8;
+  return '<div class="bd-c"><h4><span class="bd-stg">'+escapeHtml(r.st||"-")+'</span>'
+    + (isElem ? bdElemHtml(r.nm) : escapeHtml(title))
+    + (r.tm ? '<span class="tm">'+escapeHtml(r.tm)+'</span>' : '')
+    + '</h4>'
+    + bdPartyHtml(r.pt)
+    + '<div class="bd-g">'
+    + K("캐릭터 레벨", r.clv) + K("캐릭터 돌파", r.cbr) + K("캐릭터 각성", r.caw)
+    + K("무기", (r.wg||"") + (r.wlv? " "+r.wlv : "")) + K("무기 돌파", r.wbr) + K("무기 각성", r.waw)
+    + K("방어구", r.am, true)
+    + (r.df ? K("난이도 Lv", r.df) : "") + (r.sl ? K("스테이지 Lv", r.sl) : "")
+    + '</div></div>';
+}
+function renderBd(){
+  const wrap = document.getElementById("bdWrap");
+  if(!BD){ wrap.innerHTML = '<div class="bd-empty">'
+      + (bdErr ? ('전투 난이도 자료를 못 읽었습니다.<br>'+escapeHtml(bdErr)) : '불러오는 중입니다…') + '</div>';
+    document.getElementById("bdT1").innerHTML=""; document.getElementById("bdT2").innerHTML="";
+    document.getElementById("bdFoot").innerHTML=""; return; }
+  const G = BD.g || [];
+  bdG = Math.min(bdG, Math.max(0,G.length-1));
+  const g = G[bdG] || { subs:[] };
+  bdS = Math.min(bdS, Math.max(0,(g.subs||[]).length-1));
+  const sub = (g.subs||[])[bdS] || { parties:[] };
+  bdP = Math.min(bdP, Math.max(0,(sub.parties||[]).length-1));
+  const party = (sub.parties||[])[bdP] || { rows:[] };
+
+  document.getElementById("bdT1").innerHTML =
+    G.map((x,i)=>'<b data-bdg="'+i+'" class="'+(i===bdG?'on':'')+'">'+escapeHtml(x.name)+'</b>').join("");
+  document.getElementById("bdT2").innerHTML =
+    (g.subs||[]).map((x,i)=>'<b data-bds="'+i+'" class="'+(i===bdS?'on':'')+'">'+escapeHtml(x.nm)+'</b>').join("");
+
+  let h = "";
+  if(sub.img || (sub.weak||[]).length || (sub.res||[]).length){
+    const im = sub.img ? '<img src="img/boss/'+encodeURIComponent(sub.img)+'.webp" alt="" onerror="this.style.visibility=\'hidden\'">' : "";
+    const wk = (sub.weak||[]).length ? '<span>약점</span>'+bdElemHtml((sub.weak||[]).join(",")) : "";
+    const rs = (sub.res||[]).length ? '<span>저항</span>'+bdElemHtml((sub.res||[]).join(",")) : "";
+    h += '<div class="bd-hero">'+im+'<div><b>'+escapeHtml(sub.nm)+'</b>'
+       + '<div class="wk">'+escapeHtml(g.name)+(wk||rs?' · ':'')+wk+rs+'</div></div></div>';
+  }
+  if((sub.parties||[]).length>1)
+    h += '<div class="bd-pl">'+(sub.parties||[]).map((p,i)=>
+      '<b data-bdp="'+i+'" class="'+(i===bdP?'on':'')+'">'+escapeHtml(p.label)+'</b>').join("")+'</div>';
+  h += '<div class="bd-cards">' + (party.rows||[]).map(bdCardHtml).join("") + '</div>';
+  wrap.innerHTML = h;
+  wrap.scrollTop = 0;
+
+  const src = (BD.src||{})[g.k] || null;
+  document.getElementById("bdSub").innerHTML =
+    '기획 전투 밸런스 문서에서 뽑은 <b>적정 스펙</b>입니다. 콘텐츠 → 보스·던전을 고르면 스테이지별 수치가 나옵니다.'
+    + ' <span class="dn-note">문서를 고쳐도 자동으로 바뀌지 않습니다 — 갱신이 필요하면 말씀해 주세요.</span>';
+  document.getElementById("bdFoot").innerHTML =
+    '<span class="bd-chip">스테이지 <b>'+(party.rows||[]).length+'</b></span>'
+    + '<span class="bd-chip">문서 기준 <b>'+escapeHtml(BD.at||"")+'</b></span>'
+    + (src ? '<span style="flex:1"></span><a class="btn ghost sm" href="'+escapeHtml(src.u)+'" target="_blank" rel="noopener">📄 원본 시트 열기</a>' : '');
+}
+document.getElementById("bdT1").addEventListener("click", e=>{
+  const b=e.target.closest("[data-bdg]"); if(!b) return;
+  bdG=Number(b.dataset.bdg)||0; bdS=0; bdP=0; renderBd(); });
+document.getElementById("bdT2").addEventListener("click", e=>{
+  const b=e.target.closest("[data-bds]"); if(!b) return;
+  bdS=Number(b.dataset.bds)||0; bdP=0; renderBd(); });
+document.getElementById("bdWrap").addEventListener("click", e=>{
+  const b=e.target.closest("[data-bdp]"); if(!b) return;
+  bdP=Number(b.dataset.bdp)||0; renderBd(); });
+function openBd(){
+  bdModal.classList.add("show");
+  renderBd();
+  if(!BD) bdLoad().then(()=>renderBd()).catch(()=>renderBd());
+}
+{ const b=document.getElementById("bdBtn"); if(b) b.onclick=openBd; }
+
 /* ===== 🧪 기획 1 Lab 일정 (2026-12-14, build 2026121405) =====================================
    [stated] "기획 1 Lab 1개 목록 추가해줘 / 현재 등록된 task를 배치해서 인원별로 배정할거야.
              타임 라인 기준으로 별도로 관리예정. 이건 누구든 기획 1 Lab 부서만 볼 수 있게 할거야."
@@ -10229,6 +10427,7 @@ function ncxDownload(){
     cvBtn:           ["🎮","캐릭터 뷰어",   "실제 모델·모션으로 스킬 확인 (SVN 폴더)"],
     msBtn:           ["⚙", "마일스톤 설정", "마일스톤 추가 · 마감일 · 순서"],
     labBtn:          ["🧪","기획 1 Lab",    "Lab 인원별로 Task 를 배치한다"],
+    bdBtn:           ["⚔","전투 난이도",    "콘텐츠별 적정 스펙 — 밸런스 문서 5종"],
     notifyBtn:       ["🔔","알림 멤버",     "카카오워크 DM 을 받을 사람"],
     auditBtn:        ["🔍","점검",          "트렐로 체크리스트 이상 항목 찾기"],
     deptLegendBtn:   ["🏢","부서",          "부서 추가 · 색 · 담당자"],
@@ -10249,6 +10448,7 @@ function ncxDownload(){
   const MN_PLAN = [
     { col:0, h:"보기",          d:"지금 어떤 상태인지",     ids:["dashBtn","historyBtn","noticeBtn","askBtn"] },
     { col:0, h:"게임 데이터",   d:"DataTable 로 만든 도구", ids:["smBtn","gxBtn","cvBtn"] },
+    { col:0, h:"전투 밸런스",   d:"기획 문서에서 뽑은 수치",  ids:["bdBtn"] },
     /* msBtn 은 2026-12-08 부터 하단 바에 있다 — 여기 두면 메뉴를 열 때 바에서 뽑혀 나간다 */
     { col:1, h:"보드 설정",     d:"구조를 바꾼다",          ids:["notifyBtn","auditBtn"] },
     { col:1, h:"분류 편집",     d:"Task 를 가르는 기준",    ids:["__footbar"] },
