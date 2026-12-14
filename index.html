@@ -576,8 +576,18 @@
   .lab-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
   .lab-track{ flex:1 1 0; min-width:0; position:relative; display:flex; }
   .lab-cl{ flex:1 0 62px; min-width:62px; border-right:1px solid var(--grid); }
-  .lab-cl.alt{ background:rgba(125,140,170,.045); }
-  body.light .lab-cl.alt{ background:rgba(0,0,0,.028); }
+  .lab-cl.alt{ background:rgba(125,140,170,.055); }
+  body.light .lab-cl.alt{ background:rgba(0,0,0,.034); }
+  /* 월요일 = 한 주의 첫 칸 → 왼쪽에 또렷한 선. 교대색과 함께 보면 월~금이 한 덩어리로 읽힌다 */
+  .lab-cl.mon, .lab-hc.mon{ border-left:1px solid var(--line); }
+  /* 막대를 끌어 올려놓을 줄 — 어디에 떨어지는지 보여 준다 (2026-12-14) */
+  .lab-row.lab-drop .lab-track{ box-shadow:inset 0 0 0 2px rgba(99,102,241,.8); border-radius:4px; }
+  .lab-row.lab-drop .lab-nm{ color:var(--accent); background:rgba(99,102,241,.14); }
+  /* 오늘 열 — 머리글만 앰버면 본문에서 오늘이 어디인지 안 보인다 */
+  .lab-cl.tod{ background:rgba(251,191,36,.07); box-shadow:inset 1px 0 0 rgba(251,191,36,.55); }
+  body.light .lab-cl.tod{ background:rgba(245,158,11,.09); box-shadow:inset 1px 0 0 rgba(217,119,6,.5); }
+  .lab-hc.alt{ background:rgba(125,140,170,.05); }
+  body.light .lab-hc.alt{ background:rgba(0,0,0,.03); }
   /* ⚠ lane 은 칸 전체를 덮는다 → 그대로 두면 **빈 칸 클릭이 lane 에 먹혀** 배치 창이 안 열린다
        (2026-12-14 사용자 제보 "빈칸을 눌러도 반응이 없습니다").
        lane 은 클릭을 통과시키고, 그 위의 막대만 클릭을 받는다. */
@@ -3758,8 +3768,7 @@ body.noassign #planModal [data-spitem],
     <div class="modal lab-edit"><h3 id="labEdTitle">Task 배치</h3>
       <div class="msub" id="labEdSub"></div>
       <div id="labEdBody"></div>
-      <div class="modal-actions"><button class="linkrow" id="labEdDel" style="display:none">✕ 이 배치 빼기</button>
-        <div class="right"><button class="btn ghost" data-close>취소</button><button class="btn" id="labEdOk" style="display:none">저장</button></div></div></div>
+      <div class="modal-actions"><div class="right"><button class="btn ghost" data-close>취소</button></div></div></div>
   </div>
   <div class="modal-bg" id="dashModal">
     <div class="modal" style="width:min(900px,94vw)"><h3>대시보드 📊</h3>
@@ -9753,19 +9762,33 @@ function labTaskColor(it){
   return (ms && ms.color) || "#6366f1";
 }
 
+/* 주 교대색은 **실제 월요일**을 기준으로 끊는다 (2026-12-14, build 2026121412)
+   [stated] "금요일부터 일주일이 구분되어 있는데 월~금까지로 구분되게해주세요. 색상 구분입니다."
+   ⚠ 예전엔 `Math.floor((i-R.s)/5)` — 마일스톤 **시작 칸**부터 5칸씩 세는 방식이라
+     마일스톤이 금요일에 시작하면 금~목이 한 묶음이 됐다. 영업일 인덱스는 주 경계를 모른다. */
+function labWeekNo(i){
+  const d = dateOf(i); if(!d) return 0;
+  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/86400000 + 3) / 7);  // 월요일 시작 주 번호
+}
+function labColCls(i, base){
+  const d = dateOf(i);
+  return ((labWeekNo(i)-base)%2 ? ' alt' : '') + (d && d.getDay()===1 ? ' mon' : '');
+}
 function labHeadHtml(R){
   let h = '<div class="lab-row lab-head"><div class="lab-nm">이름</div>';
-  const td = indexOfToday();
+  const td = indexOfToday(), base = labWeekNo(R.s);
   for(let i=R.s; i<=R.e; i++){
     const d = dateOf(i);
-    h += '<div class="lab-hc'+(i===td?' tod':'')+'"><b>'+DOW[d.getDay()]+'</b><i>'+(d.getMonth()+1)+'/'+d.getDate()+'</i></div>';
+    h += '<div class="lab-hc'+(i===td?' tod':'')+labColCls(i,base)+'"><b>'+DOW[d.getDay()]+'</b><i>'+(d.getMonth()+1)+'/'+d.getDate()+'</i></div>';
   }
   return h+'</div>';
 }
 function labTrackHtml(who, R){
   const W = R.e - R.s + 1;
   let cells = '';
-  for(let i=R.s; i<=R.e; i++) cells += '<div class="lab-cl'+(Math.floor((i-R.s)/5)%2?' alt':'')+'" data-labwho="'+escapeHtml(who)+'" data-labi="'+i+'"></div>';
+  const base = labWeekNo(R.s);
+  const td0 = indexOfToday();
+  for(let i=R.s; i<=R.e; i++) cells += '<div class="lab-cl'+labColCls(i,base)+(i===td0?' tod':'')+'" data-labwho="'+escapeHtml(who)+'" data-labi="'+i+'"></div>';
   const bars = labItemsOf(who).map(it=>{
     const g = labIdx(it); if(!g) return "";
     if(g.e < R.s || g.s > R.e) return "";                  // 이 마일스톤 구간 밖
@@ -9776,7 +9799,7 @@ function labTrackHtml(who, R){
     return '<div class="lab-bar'+(gone?' gone':'')+'" data-labitem="'+escapeHtml(it.id)+'"'
       + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;background:'+c+'2e;border-color:'+c+'"'
       + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)
-      + (labCanEdit()?'\n끌면 이동 · 양 끝을 잡으면 기간 조절 · 클릭하면 기간 입력·빼기':'')+'">'
+      + (labCanEdit()?'\n끌면 이동(위아래로 끌면 담당자 바꾸기) · 양 끝을 잡으면 기간 조절 · 클릭하면 빼기':'')+'">'
       + (labCanEdit()?'<span class="h l"></span>':'')
       + '<span class="tx">'+escapeHtml(nm)+'</span>'
       + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
@@ -9831,12 +9854,27 @@ function renderLab(){
     + '<span class="lab-chip">전체 배치 <b>'+labState().items.length+'</b>건</span>'
     + (gone ? '<span class="lab-chip warn">없어진 일감 <b>'+gone+'</b>건</span>' : '');
 }
+/* 창을 열 때 가로 스크롤을 오늘 칸으로 (2026-12-14, build 2026121412)
+   [stated] "기획 1 Lab 일정 팝업이 열릴 때는 오늘 날짜 기준으로 타임 라인이 시작되었으면 합니다."
+   ⚠ renderLab() 은 배치·마일스톤 변경 때도 돈다 → **열 때 한 번만** 맞춘다(보던 자리가 튀면 안 된다). */
+function labScrollToday(){
+  const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
+  const R = labRange(), td = indexOfToday();
+  sc.scrollLeft = (td>=R.s && td<=R.e) ? (td-R.s)*62 : 0;
+}
 function openLab(){
   if(!labCanSee()){ flashNote("기획 1 Lab 소속만 볼 수 있습니다."); return; }
   labState();
+  /* 보던 마일스톤이 없으면 **오늘이 든 마일스톤**으로 연다 — 그래야 오늘 칸이 구간 안에 있다 */
+  if(!labMs){
+    const today = ymd(new Date());
+    const cur = labMsList().find(m => m.start && m.end && m.start<=today && today<=m.end);
+    if(cur) labMs = cur.id;
+  }
   labModal.classList.add("show");
-  if(!ORG){ renderLab(); orgLoad().then(()=>renderLab()).catch(()=>renderLab()); }
-  else renderLab();
+  const after = ()=>{ renderLab(); requestAnimationFrame(labScrollToday); };
+  if(!ORG){ after(); orgLoad().then(after).catch(after); }
+  else after();
 }
 
 /* ── 배치 창 ── */
@@ -9846,8 +9884,6 @@ function openLabPick(who, i){
   labEd = { mode:"new", who, i, q:"", ms: labCurMsId() };
   document.getElementById("labEdTitle").textContent = "Task 배치 — " + who;
   document.getElementById("labEdSub").innerHTML = '<b>'+escapeHtml(ymd(dateOf(i)))+'</b> 부터 '+LAB_DEF_DAYS+'영업일로 넣습니다. 넣은 뒤 기간을 바꿀 수 있습니다.';
-  document.getElementById("labEdDel").style.display = "none";
-  document.getElementById("labEdOk").style.display = "none";
   renderLabPick();
   labEdit.classList.add("show");
   const q=document.getElementById("labQ"); if(q) q.focus();
@@ -9934,35 +9970,30 @@ function labAdd(taskId){
   labState().items.push({ id:uid(), taskId, who, sd:ymd(dateOf(i)), ed:ymd(dateOf(e)) });
   save(); labEdClose(); renderLab();
 }
-function openLabItem(id){
+/* 배치한 막대를 누르면 — 기간 입력 창을 띄우지 않고 **뺄지만** 묻는다 (2026-12-14, build 2026121413)
+   [stated] "일감 배치한 후에 터치할 경우 팝업 노출필요 없습니다. 지울거냐만 확인해주시면 됩니다."
+   기간은 막대를 끌어서(양 끝 핸들) 바꾸므로 입력 창이 할 일이 없어졌다 → 창·저장·삭제 함수를 통째로 뺐다. */
+function labItemAsk(id){
   const it = labState().items.find(x=>x && x.id===id); if(!it) return;
   if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
-  labEd = { mode:"edit", id };
-  document.getElementById("labEdTitle").textContent = "배치 기간 — " + it.who;
-  document.getElementById("labEdSub").innerHTML = escapeHtml(labTaskName(it))
-    + '<br><span class="dn-note">보드의 담당자 일정과는 별개입니다. 여기서 바꿔도 Task 일정은 그대로입니다.</span>';
-  document.getElementById("labEdBody").innerHTML =
-    '<div class="lab-ed-row"><label>시작일</label><input type="date" id="labSd" value="'+escapeHtml(it.sd)+'">'
-    + '<label>종료일</label><input type="date" id="labEdd" value="'+escapeHtml(it.ed)+'"></div>';
-  document.getElementById("labEdDel").style.display = "";
-  document.getElementById("labEdOk").style.display = "";
-  labEdit.classList.add("show");
-}
-function labItemSave(){
-  const it = labState().items.find(x=>x && x.id===labEd.id); if(!it) return labEdClose();
-  const sv = document.getElementById("labSd").value, ev = document.getElementById("labEdd").value;
-  let si = indexForDate(sv), ei = indexForDate(ev);
-  if(si===null || ei===null || si<0 || ei<0){ flashNote(ymd(WORKDAYS[0])+" 보다 앞선 날짜는 쓸 수 없습니다. 마일스톤 시작일을 앞당겨 주세요."); return; }
-  if(ei<si){ const t=si; si=ei; ei=t; }
-  it.sd = ymd(dateOf(si)); it.ed = ymd(dateOf(ei));
-  save(); buildTimeline(); labEdClose(); renderLab();
-}
-function labItemDel(){
+  if(!confirm(labTaskName(it)+"\n"+it.sd+" ~ "+it.ed+"\n\n이 배치를 뺄까요?")) return;
   const L = labState();
-  L.items = L.items.filter(x => !(x && x.id===labEd.id));
-  save(); labEdClose(); renderLab();
+  L.items = L.items.filter(x => !(x && x.id===id));
+  save(); renderLab();
+}
+/* 드래그 대상이 될 수 있는 줄 — 끌기 시작할 때 한 번만 잰다(끄는 동안 재면 흔들린다) */
+function labRowsGeom(){
+  const out = [];
+  document.querySelectorAll("#labGrid .lab-row:not(.lab-head)").forEach(row=>{
+    const cl = row.querySelector(".lab-cl[data-labwho]"); if(!cl) return;
+    const r = row.getBoundingClientRect();
+    out.push({ who: cl.dataset.labwho, top:r.top, bottom:r.bottom, el:row });
+  });
+  return out;
 }
 /* 막대 끌기 — 가로 이동 · 양 끝으로 기간 조절 (2026-12-14, build 2026121407)
+   세로로 끌면 **담당자(who)가 바뀐다** (2026-12-14, build 2026121413)
+   [stated] "저 위 팝업에서 유저끼리도 옮길 수 있도록 해주세요."
    [stated] "생성된 영업일 +5 자동은 좋은데 줄이고 늘리기가 안됩니다."
    ⚠ 끄는 동안 폴링이 render 를 돌리면 막대가 새로 그려져 pointerup 이 영영 안 온다
       → 간트와 같은 `window.__segDrag` 플래그를 세운다(30초 안전망 포함). [[sync-merge]] */
@@ -9976,6 +10007,17 @@ function labBarDrag(bar, ev){
   const mode = ev.target.classList.contains("l") ? "l" : ev.target.classList.contains("r") ? "r" : "move";
   const x0 = ev.clientX;
   let moved=false, cur={ s:g0.s, e:g0.e };
+  /* 세로 이동은 '통째 이동'일 때만 — 기간 조절 중에 담당자가 바뀌면 사고다 */
+  const rows = (mode==="move") ? labRowsGeom() : [];
+  const myRow = bar.closest(".lab-row");
+  const myTop = myRow ? myRow.getBoundingClientRect().top : 0;
+  let who2 = it.who;
+  const paintRow = ()=>{
+    rows.forEach(r => r.el.classList.toggle("lab-drop", r.who===who2 && who2!==it.who));
+    const tgt = rows.find(r=>r.who===who2);
+    bar.style.transform = (tgt && who2!==it.who) ? "translateY("+(tgt.top-myTop)+"px)" : "";
+    bar.style.zIndex = (who2!==it.who) ? "30" : "";            /* 다른 행 칸 배경에 가리지 않게 */
+  };
   window.__segDrag = true;
   clearTimeout(window.__segDragT);
   window.__segDragT = setTimeout(()=>{ window.__segDrag=false; }, 30000);
@@ -9984,8 +10026,11 @@ function labBarDrag(bar, ev){
     bar.style.left = "calc("+l+"% + 3px)"; bar.style.width = "calc("+w+"% - 6px)"; };
   const onMove = e=>{
     const d = Math.round((e.clientX - x0)/colW);
-    if(!moved && d===0) return;
+    let w = who2;
+    if(rows.length){ const hit = rows.find(r => e.clientY>=r.top && e.clientY<r.bottom); if(hit) w = hit.who; }
+    if(!moved && d===0 && w===who2) return;                    /* 세로만 움직여도 '움직인 것'으로 친다 */
     moved = true;
+    if(w!==who2){ who2 = w; paintRow(); }
     if(mode==="move"){ cur.s=g0.s+d; cur.e=g0.e+d; }
     else if(mode==="l"){ cur.s=Math.min(g0.e, g0.s+d); cur.e=g0.e; }
     else { cur.s=g0.s; cur.e=Math.max(g0.s, g0.e+d); }
@@ -9998,9 +10043,14 @@ function labBarDrag(bar, ev){
     bar.removeEventListener("pointerup", onUp);
     bar.removeEventListener("pointercancel", onUp);
     window.__segDrag = false; clearTimeout(window.__segDragT);
-    if(!moved){ openLabItem(id); return; }                    // 안 움직였으면 평범한 클릭
+    rows.forEach(r=>r.el.classList.remove("lab-drop"));
+    bar.style.transform = ""; bar.style.zIndex = "";
+    if(!moved){ labItemAsk(id); return; }                     // 안 움직였으면 평범한 클릭 → 뺄지만 묻는다
+    const from = it.who;
     it.sd = ymd(dateOf(cur.s)); it.ed = ymd(dateOf(cur.e));
+    it.who = who2;
     save(); buildTimeline(); renderLab();
+    if(who2 !== from) flashNote(labTaskName(it)+" → "+who2+" 로 옮겼습니다.");
   };
   bar.addEventListener("pointermove", onMove);
   bar.addEventListener("pointerup", onUp);
@@ -10024,8 +10074,6 @@ document.getElementById("labEdBody").addEventListener("click", e=>{
   if(ms && labEd && labEd.mode==="new"){ labEd.ms = ms.dataset.lbms; return renderLabPick(); }
   if(pk && labEd && labEd.mode==="new") labAdd(pk.dataset.labpick);
 });
-document.getElementById("labEdOk").onclick = labItemSave;
-document.getElementById("labEdDel").onclick = labItemDel;
 const _labBtn = document.getElementById("labBtn"); if(_labBtn) _labBtn.onclick = openLab;
 
 /* ===== 「업데이트 폴더」 탭 (2026-11-12, build 2026111201) ======================
