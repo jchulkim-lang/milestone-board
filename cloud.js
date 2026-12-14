@@ -160,21 +160,42 @@
   /* ⚠ 새로고침 전에 **저장 대기분을 반드시 비운다** (2026-12-02, build 2026120215).
      그전에는 4초 타이머가 저장 완료를 안 기다려서, 0.8초 디바운스에 걸려 있던 변경이 그대로 날아갔다.
      사용자 지적: "작업 중인 데이터가 소실될 수 있습니다." */
-  async function flushThenReload(){
-    try{
-      if(remote && remote._t){ clearTimeout(remote._t); remote._t=null; }
-      if(typeof dirty!=="undefined" && dirty && typeof canEdit==="function" && canEdit()) await doPush();
-    }catch(_){}
+  /* ⚠⚠ 2026-12-14 수정: 여기서 `dirty`·`doPush` 는 **보이지 않는다**. 둘 다 setupSync() 안의 지역이라
+       `typeof dirty` 가 늘 "undefined" 였다 → 조건이 거짓이라 **저장을 비우지 않고**, 그 바로 위
+       `clearTimeout(remote._t)` 로 **예약된 저장을 취소만** 하고 새로고침했다(= 대기 중 변경 유실).
+       이제 setupSync 가 `remote.flush()` 를 열어 두고 그것을 부른다. */
+  async function flushPending(){
+    try{ if(typeof remote.flush === "function") await remote.flush(); }
+    catch(_){}
+  }
+  async function flushThenReload(){ await flushPending(); reloadFresh(); }
+  /* 강제 재로그인 — 꼭 새 코드를 받아야 하는 경우 (2026-12-14, build 2026121404)
+     [stated] "1. 새로고침을 선택적으로 할 수 있을 때 배너 버튼 / 2. 꼭 새로고침을 해야할 경우, 강제 재 로그인"
+     탭 인증 표식(ms_authed_tab)만 지우면 다음 로드에서 cloud.js 가 입장 화면을 띄운다.
+     서버 세션은 그대로라 로그인 버튼 한 번이면 끝난다(계정을 다시 고를 필요 없음). */
+  async function flushThenRelogin(skipFlush){
+    /* ⚠ 426(구버전 차단)에서는 서버가 /api/state 의 **GET·PUT 을 모두** 막는다(_worker.js 1211행).
+         그 상황에서 저장을 시도해 봐야 또 426 을 맞고 끝난다 — 애초에 "구버전의 쓰기를 막아
+         데이터 손상을 원천 봉쇄"하는 것이 그 차단의 목적이다. 그래서 그 경로만 플러시를 건너뛴다. */
+    if(skipFlush !== true) await flushPending();
+    try{ sessionStorage.removeItem("ms_authed_tab"); }catch(_){}
     reloadFresh();
   }
   function blockOldVersion(){
     if(_blocked) return;
-    /* 차단 표시는 먼저 띄우되 **_blocked 는 저장을 비운 뒤에** 세운다 — doPush 가 _blocked 를 보고 포기한다 */
+    /* ⚠ `_blocked` 를 **여기서 바로** 세운다 (2026-12-14). 종전에는 "저장을 비운 뒤에 세운다"며
+         끝내 세우지 않아, 426 이 폴링과 저장 양쪽에서 들어오면 **안내판이 두 장 겹쳤다**(실측).
+         구버전은 어차피 서버가 쓰기를 막으므로 지금 멈추는 편이 맞다. */
+    _blocked = true;
     try{ remote.active = false; }catch(_){}
+    /* 저장 대기분이 남아 있으면 **정직하게** 알린다 — 구버전은 서버가 쓰기를 막으므로 올릴 방법이 없다.
+       (종전 문구 "저장 중인 변경을 먼저 올린 뒤" 는 지킬 수 없는 약속이었다.) */
+    const pend = (()=>{ try{ return typeof remote.pending==="function" && remote.pending(); }catch(_){ return false; } })();
     blockBoard("oldVersionBlock", "새 버전이 배포되었습니다",
-      "구버전에서는 데이터 보호를 위해 접속이 제한됩니다.<br>저장 중인 변경을 먼저 올린 뒤 새로고침합니다.",
-      "지금 새로고침", flushThenReload);
-    setTimeout(()=>{ flushThenReload(); }, 4000);
+      "구버전에서는 데이터 보호를 위해 접속이 제한됩니다.<br><b>입장 화면</b>으로 이동합니다 — 다시 로그인하면 이어서 쓸 수 있습니다."
+      + (pend ? "<br><span style=\"color:#fbbf24\">⚠ 아직 저장되지 않은 변경이 있어 그 부분은 반영되지 않습니다.</span>" : ""),
+      "지금 다시 로그인", ()=>flushThenRelogin(true));
+    setTimeout(()=>{ flushThenRelogin(true); }, 4000);
   }
 
   /* ===== 새 버전 안내(선택) — 2026-12-02, build 2026120215 =====================================
@@ -223,13 +244,13 @@
   /* 세션이 끊겼을 때 — 예전엔 !r.ok 로 조용히 return 해서 낡은 화면을 계속 보여 줬다.
      이제는 명확히 알리고 폴링을 멈춘다(무한 401 재시도 방지). */
   /* index.html 의 강제 새로고침(forceReloadAt)도 저장을 비우고 가도록 창구를 열어 둔다 */
-  try{ window.__msFlushReload = flushThenReload; }catch(_){}
+  try{ window.__msFlushReload = flushThenReload; window.__msFlushRelogin = flushThenRelogin; }catch(_){}
   function blockSessionExpired(){
     if(_blocked) return; _blocked = true;
     try{ remote.active = false; }catch(_){}
     blockBoard("sessionExpiredBlock", "로그인이 만료되었습니다",
       "화면의 내용이 최신이 아닐 수 있습니다.<br>다시 로그인하면 이어서 사용할 수 있습니다.",
-      "다시 로그인", ()=>location.reload());
+      "다시 로그인", ()=>{ try{ sessionStorage.removeItem("ms_authed_tab"); }catch(_){} reloadFresh(); });
   }
 
   function setupSync(){
@@ -341,6 +362,13 @@
         pushing = false;
         if(dirty) remote.push();              // 저장하는 동안 들어온 변경을 이어서 저장
       }
+    };
+    /* 새로고침·재로그인 직전에 **대기 중인 저장을 끝까지 올린다.** 이 함수만이 dirty·doPush 를 볼 수 있다. */
+    remote.pending = ()=> !!dirty;          // 아직 서버에 못 올린 변경이 있나 (차단 안내 문구용)
+    remote.flush = async function(){
+      try{ if(remote._t){ clearTimeout(remote._t); remote._t=null; } }catch(_){}
+      try{ if(maxTimer){ clearTimeout(maxTimer); maxTimer=null; } }catch(_){}
+      try{ if(dirty && canEdit()) await doPush(); }catch(_){}
     };
     remote.push = function(){
       if(!canEdit() || _blocked) return;            // 뷰어는 저장 불가(서버도 차단)
