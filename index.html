@@ -613,22 +613,48 @@
   .lab-empty{ padding:26px 14px; text-align:center; color:var(--muted); font-size:12.5px; font-weight:700; line-height:1.9; }
   /* 배치·편집 창 — ⚠ #labModal 위에 뜬다 → z-index 를 .modal-bg(50) 보다 높인다 */
   #labEdit{ z-index:60; }
-  .modal.lab-edit{ width:min(1120px,94vw); }
-  .lab-pg{ display:flex; align-items:center; gap:8px; padding:7px 12px; background:var(--panel2);
-     border-bottom:1px solid var(--line); font-size:11px; font-weight:800; color:var(--text); position:sticky; top:0; z-index:2; }
-  .lab-pg i{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
-  .lab-pg .cnt{ margin-left:auto; color:var(--dim); font-size:10.5px; font-weight:700; }
-  .lab-pk .dd{ flex:0 0 132px; text-align:center; font-size:10.5px; font-weight:800; color:var(--muted);
-     background:var(--panel2); border-radius:6px; padding:3px 6px; white-space:nowrap; }
-  .lab-pk .dd.none{ opacity:.45; }
-  .lab-pk .asg{ flex:0 0 300px; font-size:10.5px; font-weight:700; color:var(--muted);
-     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .lab-pick{ border:1px solid var(--line); border-radius:11px; overflow:auto; max-height:46vh; margin-top:8px; }
-  .lab-pk{ display:flex; align-items:center; gap:9px; padding:8px 12px; border-bottom:1px solid var(--grid); font-size:12.5px; cursor:pointer; }
-  .lab-pk:last-child{ border-bottom:0; }
-  .lab-pk:hover{ background:rgba(99,102,241,.10); }
-  .lab-pk .nm{ flex:1 1 0; min-width:0; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .lab-pk .ms{ flex:0 0 auto; font-size:10.5px; font-weight:800; color:var(--muted); background:var(--panel2); border-radius:6px; padding:3px 8px; }
+  /* 2026-12-14(build 2026121411) 사용자 요청으로 전면 교체 — 시안 ②안(표) 채택.
+     [stated] "현재 날짜 기준에 포함된 마일스톤으로 자동 선택해주세요.
+               각 task별로 개발 중인지, 대기 중인지 표시해주세요.
+               QA 검증 혹은 완료된 일감은 노출하지 않게 해주세요.
+               영역을 넓게 써주시고, 기획 / 조립1 / 조립2 명확하게 어떤 담당자가 배정되어 있는지 제대로 보여주세요."
+     [stated] "2안으로 해주시고, 전체 탭이 가장 처음 배치해주세요." */
+  .modal.lab-edit{ width:min(1560px,96vw); height:86vh; max-height:86vh; display:flex; flex-direction:column; }
+  .modal.lab-edit > *{ flex:0 0 auto; }
+  .modal.lab-edit > #labEdBody{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+  /* 마일스톤 칩 — 「전체」가 맨 앞, 오늘이 든 마일스톤에 「진행 중」 배지 */
+  .lbm{ display:flex; gap:7px; flex-wrap:wrap; margin:4px 0 9px; }
+  .lbm b{ display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:800; padding:6px 13px;
+     border-radius:9px; cursor:pointer; background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
+  .lbm b:hover{ border-color:var(--accent); color:var(--text); }
+  .lbm b.on{ border-color:var(--mc); color:var(--text); background:color-mix(in srgb, var(--mc) 16%, transparent); }
+  .lbm b em{ font-style:normal; font-size:9.5px; font-weight:800; color:#0f172a; background:#fbbf24;
+     border-radius:999px; padding:1px 6px; }
+  .lbm b span{ font-size:10.5px; color:var(--dim); font-weight:700; }
+  /* 상태 칩 — 색·이름은 보드 상태 목록(tsOf)을 그대로 따라간다 */
+  .lbst{ display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800; color:var(--text);
+     padding:3px 10px 3px 8px; border-radius:999px; background:color-mix(in srgb, var(--sc) 14%, transparent);
+     border:1px solid color-mix(in srgb, var(--sc) 55%, transparent); white-space:nowrap; }
+  .lbst i{ width:7px; height:7px; border-radius:50%; background:var(--sc); flex:0 0 auto; }
+  .lbtb{ width:100%; border-collapse:collapse; font-size:12px; }
+  .lbtb thead th{ position:sticky; top:0; z-index:2; background:var(--panel); border-bottom:1px solid var(--line);
+     font-size:10.5px; font-weight:800; color:var(--muted); padding:9px 10px; white-space:nowrap; text-align:center; }
+  .lbtb thead th.dep span{ display:inline-block; border-radius:5px; padding:1px 9px; background:var(--dc); color:#fff; }
+  .lbtb tbody td{ border-bottom:1px solid var(--grid); padding:8px 10px; text-align:center; color:var(--text);
+     font-weight:700; white-space:nowrap; }
+  .lbtb tbody tr:last-child td{ border-bottom:0; }
+  .lbtb tbody tr{ cursor:pointer; }
+  .lbtb tbody tr:hover{ background:rgba(99,102,241,.10); }
+  .lbtb td.nm{ text-align:left; max-width:620px; overflow:hidden; text-overflow:ellipsis; font-size:12.5px; }
+  .lbtb td.dd{ font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .lbtb td.dd.none{ color:var(--dim); }
+  .lbtb td.who{ font-size:11.5px; border-left:1px solid var(--grid); }
+  /* 부서가 아예 없는 칸은 가라앉힌다 — 매트릭스의 「없음」과 같은 무게 [[assignee-matrix]] */
+  .lbtb td.who.off{ color:rgba(255,255,255,.13); }
+  body.light .lbtb td.who.off{ color:rgba(15,23,42,.18); }
+  .lbtb td.who.und{ color:#fbbf24; }
+  body.light .lbtb td.who.und{ color:#a16207; }
+  .lab-pick{ flex:1 1 0; min-height:0; border:1px solid var(--line); border-radius:11px; overflow:auto; margin-top:8px; }
   .lab-ed-row{ display:flex; align-items:center; gap:9px; margin-top:10px; flex-wrap:wrap; }
   .lab-ed-row label{ font-size:11.5px; font-weight:800; color:var(--muted); }
   .lab-ed-row input[type=date]{ width:auto; }
@@ -9817,7 +9843,7 @@ function openLab(){
 function labEdClose(){ labEd=null; labEdit.classList.remove("show"); }
 function openLabPick(who, i){
   if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
-  labEd = { mode:"new", who, i, q:"" };
+  labEd = { mode:"new", who, i, q:"", ms: labCurMsId() };
   document.getElementById("labEdTitle").textContent = "Task 배치 — " + who;
   document.getElementById("labEdSub").innerHTML = '<b>'+escapeHtml(ymd(dateOf(i)))+'</b> 부터 '+LAB_DEF_DAYS+'영업일로 넣습니다. 넣은 뒤 기간을 바꿀 수 있습니다.';
   document.getElementById("labEdDel").style.display = "none";
@@ -9826,52 +9852,78 @@ function openLabPick(who, i){
   labEdit.classList.add("show");
   const q=document.getElementById("labQ"); if(q) q.focus();
 }
-/* 목록 한 줄에 실제 Task 정보를 같이 보여 준다 (2026-12-14)
-   [stated] "검색할때 마일스톤 이 구분되어 있으면 하고 / 실제 task 일정도 기재되어 있으면 합니다.
-             그 task에 어떤 기획자가 배정되어 있는지 기획/조립 쪽에"
+/* 배치 목록 — 실제 Task 정보를 표로 (2026-12-14, build 2026121411)
+   [stated] "현재 날짜 기준에 포함된 마일스톤으로 자동 선택 / 개발 중인지 대기 중인지 표시 /
+             QA 검증 혹은 완료된 일감은 노출하지 않게 / 기획 / 조립1 / 조립2 명확하게"
    ⚠ 여기 값들은 **읽기만** 한다 — Lab 일정은 Task 일정과 별개다. 고르는 판단 재료일 뿐. */
-function labPickInfo(t){
-  const D = (t && t.depts) || {};
-  const g = D["기획"];
-  const md = v => String(v||"").slice(5).replace("-","/");
-  const sched = (g && g.on && g.sd && g.ed) ? (md(g.sd)+" ~ "+md(g.ed))
-              : (g && g.on) ? "일정 미정" : "";
-  const who = [];
-  if(g && g.on && (g.assignees||[]).length) who.push("기획 "+g.assignees.join(", "));
-  Object.keys(D).filter(k=>/^조립/.test(k)).forEach(k=>{
-    const sg = D[k];
-    if(sg && sg.on && (sg.assignees||[]).length) who.push(k+" "+sg.assignees.join(", "));
-  });
-  return { sched, who: who.join(" · ") };
+const LAB_PICK_DEPTS = ["기획","조립1","조립2"];
+/* 목록에서 뺄 일감. 완료는 isDone, QA 는 **상태 이름**으로 본다.
+   qaStageOf 의 '완료 바로 앞 단계' 폴백은 쓰지 않는다 — 「검토·이슈」까지 숨어 버린다. */
+const labPickHide = t => isDone(t) || /qa|검증/i.test(String(t.status||""));
+function labCurMsId(){                       /* 오늘이 들어 있는 마일스톤 */
+  const today = ymd(new Date());
+  const m = (state.milestones||[]).find(x => x && !x.free && x.start && x.end && x.start<=today && today<=x.end);
+  return m ? m.id : "";
 }
-function renderLabPick(){
+function labPickAsg(t, k){                   /* 한 부서 칸: 없음 / 미정 / 이름들 */
+  const seg = ((t&&t.depts)||{})[k];
+  if(!seg || !seg.on) return { txt:"-", cls:"off", ttl:"이 일감에 "+k+" 부서가 없습니다" };
+  const a = seg.assignees || [];
+  return a.length ? { txt:a.join(", "), cls:"", ttl:k+" "+a.join(", ") }
+                  : { txt:"미정", cls:"und", ttl:k+" 담당자 미정" };
+}
+function labPickSched(t){                    /* 기획 부서 일정(읽기 전용) */
+  const g = ((t&&t.depts)||{})["기획"];
+  const md = v => String(v||"").slice(5).replace("-","/");
+  return (g && g.on && g.sd && g.ed) ? md(g.sd)+" ~ "+md(g.ed) : (g && g.on ? "일정 미정" : "");
+}
+function labPickRows(){
   const q = (labEd.q||"").trim();
-  const hit = (state.tasks||[]).filter(t=>{
-    if(!t) return false;
+  const sel = labEd.ms;                      /* "" = 전체 */
+  return (state.tasks||[]).filter(t=>{
+    if(!t || labPickHide(t)) return false;
+    if(sel && t.milestoneId!==sel) return false;
     if(!q) return true;
     return nameHit(t.name, q) || String(t.name||"").toLowerCase().includes(q.toLowerCase());
   });
-  /* 마일스톤으로 묶는다 — 보드의 마일스톤 순서 그대로, 빈 묶음은 안 그린다 */
-  const MS = state.milestones || [];
-  const groups = MS.map(m => ({ m, rows: hit.filter(t=>t.milestoneId===m.id) }));
-  const orphan = hit.filter(t => !MS.some(m=>m.id===t.milestoneId));
-  if(orphan.length) groups.push({ m:{ id:"", name:"(마일스톤 없음)", color:"#64748b" }, rows:orphan });
-  const live = groups.filter(g=>g.rows.length);
-  const body =
-    live.map(g =>
-      '<div class="lab-pg"><i style="background:'+(g.m.color||"#64748b")+'"></i>'+escapeHtml(g.m.name)
-      + '<span class="cnt">'+g.rows.length+'건</span></div>'
-      + g.rows.slice(0,120).map(t=>{
-          const inf = labPickInfo(t);
-          return '<div class="lab-pk" data-labpick="'+escapeHtml(t.id)+'">'
-            + '<span class="nm">'+escapeHtml(t.name)+'</span>'
-            + '<span class="dd'+(inf.sched?'':' none')+'">'+escapeHtml(inf.sched||"부서 없음")+'</span>'
-            + '<span class="asg">'+escapeHtml(inf.who||"담당 미정")+'</span></div>';
-        }).join("")
-    ).join("");
+}
+function labMsBarHtml(){
+  const cur = labCurMsId(), sel = labEd.ms;
+  const live = (state.milestones||[]).filter(m=>m && !m.free);
+  const cnt = id => (state.tasks||[]).filter(t=>t && !labPickHide(t) && (!id || t.milestoneId===id)).length;
+  /* [stated] "전체 탭이 가장 처음 배치해주세요" */
+  return '<div class="lbm"><b data-lbms="" class="'+(sel===""?'on':'')+'" style="--mc:#94a3b8">전체'
+       + '<span>'+cnt("")+'</span></b>'
+       + live.map(m=>'<b data-lbms="'+escapeHtml(m.id)+'" class="'+(sel===m.id?'on':'')+'" style="--mc:'+(m.color||"#64748b")+'">'
+           + escapeHtml(m.name) + (m.id===cur?'<em>진행 중</em>':'') + '<span>'+cnt(m.id)+'</span></b>').join("")
+       + '</div>';
+}
+function labStatusChip(t){
+  const d = tsOf(t.status);
+  return '<span class="lbst" style="--sc:'+(d.color||"#64748b")+'"><i></i>'+escapeHtml(t.status||"-")+'</span>';
+}
+function renderLabPick(){
+  const rows = labPickRows();
+  const head = '<thead><tr><th>상태</th><th style="text-align:left">일감</th><th>기획 일정</th>'
+    + LAB_PICK_DEPTS.map(k=>{
+        const d = (state.departments||[]).find(x=>x && x.key===k);
+        return '<th class="dep"><span style="--dc:'+((d&&d.color)||"#64748b")+'">'+escapeHtml(k)+'</span></th>';
+      }).join("") + '</tr></thead>';
+  const body = '<tbody>' + rows.map(t=>{
+      const sc = labPickSched(t);
+      return '<tr data-labpick="'+escapeHtml(t.id)+'">'
+        + '<td>'+labStatusChip(t)+'</td>'
+        + '<td class="nm" title="'+escapeHtml(t.name)+'">'+escapeHtml(t.name)+'</td>'
+        + '<td class="dd'+(sc?'':' none')+'">'+escapeHtml(sc||"부서 없음")+'</td>'
+        + LAB_PICK_DEPTS.map(k=>{ const a = labPickAsg(t,k);
+            return '<td class="who '+a.cls+'" title="'+escapeHtml(a.ttl)+'">'+escapeHtml(a.txt)+'</td>'; }).join("")
+        + '</tr>';
+    }).join("") + '</tbody>';
   document.getElementById("labEdBody").innerHTML =
-    '<input type="text" id="labQ" class="asg-search" placeholder="일감 이름 검색 — 초성도 됩니다" autocomplete="off" spellcheck="false" value="'+escapeHtml(labEd.q||"")+'">'
-    + '<div class="lab-pick">' + (live.length ? body : '<div class="lab-empty">검색 결과가 없습니다.</div>') + '</div>';
+    labMsBarHtml()
+    + '<input type="text" id="labQ" class="asg-search" placeholder="일감 이름 검색 — 초성도 됩니다" autocomplete="off" spellcheck="false" value="'+escapeHtml(labEd.q||"")+'">'
+    + '<div class="lab-pick">' + (rows.length ? '<table class="lbtb">'+head+body+'</table>'
+        : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA 검증·완료된 일감은 목록에서 빠집니다.</div>') + '</div>';
   const q2 = document.getElementById("labQ");
   if(q2) q2.oninput = ()=>{ labEd.q = q2.value; const at=q2.selectionStart; renderLabPick();
     const n=document.getElementById("labQ"); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(_){} } };
@@ -9968,6 +10020,8 @@ document.getElementById("labGrid").addEventListener("click", e=>{
 });
 document.getElementById("labEdBody").addEventListener("click", e=>{
   const pk = e.target.closest("[data-labpick]");
+  const ms = e.target.closest("[data-lbms]");
+  if(ms && labEd && labEd.mode==="new"){ labEd.ms = ms.dataset.lbms; return renderLabPick(); }
   if(pk && labEd && labEd.mode==="new") labAdd(pk.dataset.labpick);
 });
 document.getElementById("labEdOk").onclick = labItemSave;
