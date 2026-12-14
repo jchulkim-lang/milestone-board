@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121404;
+const APP_BUILD = 2026121405;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1328,7 +1328,10 @@ async function handleApi(request, env, url, ctx){
         if(!isManager(role) && prev){
           revMark("발주 로드맵", incoming.roadmap, prev.roadmap);
           revMark("서비스 플랜", incoming.plan, prev.plan);
-          incoming = { ...incoming, roadmap: prev.roadmap, plan: prev.plan }; }
+          /* 🧪 Lab 일정(state.labPlan) — 2026-12-14. 열람은 Lab 전원, **배치 변경은 매니저 이상**.
+             클라이언트도 막지만 가드의 본체는 여기다(구버전·직접 호출 대비). */
+          revMark("Lab 일정", incoming.labPlan, prev.labPlan);
+          incoming = { ...incoming, roadmap: prev.roadmap, plan: prev.plan, labPlan: prev.labPlan }; }
         if(!isManager(role) && prev && Array.isArray(prev.tasks) && Array.isArray(incoming.tasks)){
           const pm = new Map(prev.tasks.filter(t=>t&&t.id).map(t=>[t.id,t]));
           let deptHit = false;

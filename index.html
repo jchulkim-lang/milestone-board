@@ -462,6 +462,67 @@
   .dp-btn.send{flex:1 1 auto;background:rgba(99,102,241,.16);border-color:var(--accent);color:#a5b4fc;}
   body.light .dp-today{color:#a16207;} body.light .dp-over{color:#b91c1c;}
   body.light .dp-btn.send{background:rgba(99,102,241,.1);color:#4338ca;}
+  /* ===== 🧪 Lab 일정 (2026-12-14, build 2026121405) ==========================================
+     [stated] "기획 1 Lab 1개 목록 추가해줘 / 그거 터치하면, 현재 등록된 task를 배치해서 인원별로 배정할거야.
+               타임 라인 기준으로 별도로 관리예정. 이건 누구든 기획 1 Lab 부서만 볼 수 있게 할거야."
+     [stated] 시안 ②안 채택 — "좌측열에는 이름을 넣을거에요. 그리고 우측에는 task를 배치할거에요"
+              Cell 구분은 **머리글 줄 없이 좌측 세로 색 띠**로(세로 공간 절약). [[layout-density]] */
+  #labModal .modal{ width:min(1560px,96vw); height:88vh; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  #labModal .modal > *{ flex:0 0 auto; }
+  /* ⚠ 바로 위 규칙이 직계 자식을 전부 `flex:0 0 auto` 로 만든다(일정 허브와 같은 함정 [[service-plan]])
+       → 늘어나야 하는 본체는 **특정도를 올려** 되돌린다. 순서를 믿지 말 것. */
+  #labModal .modal > .lab-wrap{ display:flex; flex-direction:column; flex:1 1 0; min-height:0; }
+  .lab-wrap{ display:flex; flex-direction:column; min-height:0; }
+  .lab-scroll{ overflow:auto; border:1px solid var(--line); border-radius:11px; background:var(--bg); flex:1 1 0; min-height:0; }
+  .lab-grid{ min-width:100%; }
+  .lab-row{ display:flex; align-items:stretch; border-bottom:1px solid var(--grid); height:30px; }
+  .lab-nm{ flex:0 0 168px; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:11.5px; font-weight:800;
+     color:var(--text); border-right:1px solid var(--line); background:var(--panel); position:sticky; left:0; z-index:3; }
+  .lab-nm.ind{ padding-left:58px; }
+  .lab-nm .ro{ margin-left:auto; font-size:9.5px; font-weight:800; color:var(--dim); }
+  .lab-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .lab-track{ flex:1 1 0; min-width:0; position:relative; display:flex; }
+  .lab-cl{ flex:1 0 62px; min-width:62px; border-right:1px solid var(--grid); }
+  .lab-cl.alt{ background:rgba(125,140,170,.045); }
+  body.light .lab-cl.alt{ background:rgba(0,0,0,.028); }
+  .lab-lane{ position:absolute; inset:0; padding:3px 0; }
+  .lab-bar{ position:absolute; height:22px; display:flex; align-items:center; padding:0 8px; border-radius:6px; cursor:pointer;
+     font-size:11px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border:1px solid; }
+  .lab-bar:hover{ filter:brightness(1.18); }
+  .lab-bar.gone{ opacity:.5; font-style:italic; }
+  .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
+  .lab-head .lab-nm{ z-index:7; }
+  .lab-hc{ flex:1 0 62px; min-width:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+     border-right:1px solid var(--grid); }
+  .lab-hc b{ font-size:10px; font-weight:800; color:var(--muted); }
+  .lab-hc i{ font-style:normal; font-size:10.5px; font-weight:800; color:var(--text); }
+  .lab-hc.tod b, .lab-hc.tod i{ color:#fbbf24; }
+  body.light .lab-hc.tod b, body.light .lab-hc.tod i{ color:#a16207; }
+  /* Cell 묶음 — 좌측 세로 색 띠 + 첫 줄에만 이름 */
+  .lab-band{ position:relative; }
+  .lab-band > .bd{ position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:0 3px 3px 0; z-index:4; }
+  .lab-band > .bl{ position:absolute; left:9px; top:4px; font-size:9.5px; font-weight:800; letter-spacing:.3px; z-index:4; }
+  .lab-foot{ display:flex; align-items:center; gap:9px; margin-top:10px; font-size:11.5px; font-weight:700; color:var(--muted); flex-wrap:wrap; }
+  .lab-chip{ background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
+  .lab-chip b{ color:var(--text); }
+  .lab-chip.warn{ color:#fbbf24; border-color:rgba(245,158,11,.4); background:rgba(245,158,11,.08); }
+  body.light .lab-chip.warn{ color:#a16207; }
+  .lab-tools{ display:flex; align-items:center; gap:7px; margin:2px 0 9px; flex-wrap:wrap; font-size:11.5px; font-weight:700; color:var(--muted); }
+  #labModal .lab-tools select{ width:auto; min-width:200px; }   /* 전역 select{width:100%} 를 이긴다 */
+  .lab-empty{ padding:26px 14px; text-align:center; color:var(--muted); font-size:12.5px; font-weight:700; line-height:1.9; }
+  /* 배치·편집 창 — ⚠ #labModal 위에 뜬다 → z-index 를 .modal-bg(50) 보다 높인다 */
+  #labEdit{ z-index:60; }
+  .modal.lab-edit{ width:min(760px,94vw); }
+  .lab-pick{ border:1px solid var(--line); border-radius:11px; overflow:auto; max-height:46vh; margin-top:8px; }
+  .lab-pk{ display:flex; align-items:center; gap:9px; padding:8px 12px; border-bottom:1px solid var(--grid); font-size:12.5px; cursor:pointer; }
+  .lab-pk:last-child{ border-bottom:0; }
+  .lab-pk:hover{ background:rgba(99,102,241,.10); }
+  .lab-pk .nm{ flex:1 1 0; min-width:0; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lab-pk .ms{ flex:0 0 auto; font-size:10.5px; font-weight:800; color:var(--muted); background:var(--panel2); border-radius:6px; padding:3px 8px; }
+  .lab-pk .dd{ flex:0 0 86px; text-align:right; font-size:10.5px; font-weight:800; color:var(--dim); }
+  .lab-ed-row{ display:flex; align-items:center; gap:9px; margin-top:10px; flex-wrap:wrap; }
+  .lab-ed-row label{ font-size:11.5px; font-weight:800; color:var(--muted); }
+  .lab-ed-row input[type=date]{ width:auto; }
   /* 📅 날짜별 알림 보내기 (2026-12-09) */
   /* ⚠ 이 블록은 `.modal{width:380px}` 보다 **위**에 있다 → 같은 특정도면 뒤가 이긴다.
      그래서 폭은 `.modal.dn-modal` 로 특정도를 올려 둔다. 옮기지 말고 이 형태를 지킬 것. */
@@ -3197,6 +3258,7 @@ body.noassign #planModal [data-spitem],
       <button class="btn ghost sm" id="gxBtn" title="아이템별 획득처 — DataTable(Item · DropPlace) 기반 조회 · 검증 · 편집">🎯 획득처</button>
       <button class="btn ghost sm" id="cvBtn" title="캐릭터 뷰어 — 실제 모델 · 모션으로 스킬 확인 · 훈련장 (SVN 배포 폴더에서 실행)">🎮 캐릭터 뷰어</button>
       <button class="btn ghost sm" id="auditBtn">🔍 점검</button>
+      <button class="btn ghost sm" id="labBtn" title="기획 1 Lab 인원별 일정 — Lab 소속만 보입니다" style="display:none">🧪 기획 1 Lab</button>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
       <button class="btn ghost sm" id="forceReloadBtn" style="display:none">🔄 강제 새로고침</button>
@@ -3535,6 +3597,24 @@ body.noassign #planModal [data-spitem],
         <div class="right"><button class="btn" data-close>닫기</button></div></div>
     </div>
   </div>
+  <!-- 🧪 기획 1 Lab 일정 (2026-12-14) — 명단은 회사 명부(카카오워크)에서 그대로 읽는다 -->
+  <div class="modal-bg" id="labModal">
+    <div class="modal"><h3>🧪 기획 1 Lab 일정</h3>
+      <div class="msub" id="labSub"></div>
+      <div class="lab-tools" id="labTools"></div>
+      <div class="lab-wrap">
+        <div class="lab-scroll scrollbar"><div class="lab-grid" id="labGrid"></div></div>
+        <div class="lab-foot" id="labFoot"></div>
+      </div>
+      <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
+  </div>
+  <div class="modal-bg" id="labEdit">
+    <div class="modal lab-edit"><h3 id="labEdTitle">Task 배치</h3>
+      <div class="msub" id="labEdSub"></div>
+      <div id="labEdBody"></div>
+      <div class="modal-actions"><button class="linkrow" id="labEdDel" style="display:none">✕ 이 배치 빼기</button>
+        <div class="right"><button class="btn ghost" data-close>취소</button><button class="btn" id="labEdOk" style="display:none">저장</button></div></div></div>
+  </div>
   <div class="modal-bg" id="dashModal">
     <div class="modal" style="width:min(900px,94vw)"><h3>대시보드 📊</h3>
       <div class="msub" style="display:flex;align-items:center;gap:8px">마일스톤 <select id="dashMs" style="width:auto;flex:1"></select></div>
@@ -3727,6 +3807,9 @@ function buildTimeline(){
   (state.tasks||[]).forEach(t=>{ const D=t&&t.depts; if(!D) return;
     Object.keys(D).forEach(k=>{ const g=D[k]; if(!g||!g.on||g.sched===false||!g.sd) return;
       const dt=parseYmd(g.sd); if(!isNaN(dt)) starts.push(dt); }); });
+  /* Lab 일정(별도 관리)도 같은 타임라인 위에 그린다 → 가장 이른 배치일도 ORIGIN 후보에 넣는다 */
+  ((state.labPlan&&state.labPlan.items)||[]).forEach(it=>{ if(!it||!it.sd) return;
+    const dt=parseYmd(it.sd); if(!isNaN(dt)) starts.push(dt); });
   let minStart = new Date(Math.min(...starts.map(d=>d.getTime())));
   while(minStart.getDay()===0||minStart.getDay()===6) minStart.setDate(minStart.getDate()+1);
   ORIGIN = minStart;
@@ -6199,6 +6282,7 @@ const menuModal=document.getElementById("menuModal");
 const holModal=document.getElementById("holModal");
 const auditModal=document.getElementById("auditModal");
 const noteModal=document.getElementById("noteModal");
+const labModal=document.getElementById("labModal"), labEdit=document.getElementById("labEdit");
 const deptModal=document.getElementById("deptModal"), linkModal=document.getElementById("linkModal"), schedModal=document.getElementById("schedModal"), msModal=document.getElementById("msModal"), deptMgrModal=document.getElementById("deptMgrModal"), catMgrModal=document.getElementById("catMgrModal"), lbMgrModal=document.getElementById("lbMgrModal"), titleModal=document.getElementById("titleModal"), dashModal=document.getElementById("dashModal"), historyModal=document.getElementById("historyModal"), notifyModal=document.getElementById("notifyModal"), noticePopup=document.getElementById("noticePopup"), noticeEditModal=document.getElementById("noticeEditModal");
 /* 부서 칩 클릭으로 막 켠 부서인데 일정을 정하지 않고 닫으면 → 부서를 다시 끈다 */
 function cancelPendingDept(){
@@ -6215,9 +6299,9 @@ function cancelPendingDept(){
 }
 /* ⚠ 아래 목록은 **하드코딩**이다. 새 모달을 만들면 여기(와 바로 아래 바깥 클릭 목록)에
    반드시 넣을 것 — 안 넣으면 「닫기」(data-close)가 눌려도 안 닫힌다(2026-11-23 mineModal 로 겪음). */
-function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal].forEach(m=>m.classList.remove("show")); }
+function closeModals(){ cancelPendingDept(); closeRmPop(); closeSpPop(); try{ smStopRun(); }catch(_){} [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,ufModal,ncxModal,gxModal,cvModal,smModal,menuModal,mineModal,dnModal,dnPvModal,labModal,labEdit].forEach(m=>m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
-[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
+[noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal,labEdit].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
 let catMgrTrack="개발", catEditKey=null;
@@ -9271,6 +9355,253 @@ function openPlan(){ const fresh=!state.plan; planState();
   requestAnimationFrame(spSyncPin);         // 창이 보이고 나서 실측 (숨은 상태에서는 0 이 나온다)
 }
 
+
+/* ===== 🧪 기획 1 Lab 일정 (2026-12-14, build 2026121405) =====================================
+   [stated] "기획 1 Lab 1개 목록 추가해줘 / 현재 등록된 task를 배치해서 인원별로 배정할거야.
+             타임 라인 기준으로 별도로 관리예정. 이건 누구든 기획 1 Lab 부서만 볼 수 있게 할거야."
+   [stated] "마일스톤 일정은 실제 마일스톤 메뉴에서 설정한 일정을 따라가면 됩니다."
+   [stated] "위 일정표는 task 일정과 상관 없이, 일정이 책정될 것이며 task만 불러올 수만 있으면 됩니다."
+   → 그래서 **보드의 부서 일정·개별 일정을 건드리지 않는다.** Task 에서는 **이름만** 빌려 온다.
+   ⚠ 저장값은 **날짜(sd/ed)** 다. 인덱스는 ORIGIN 이 바뀌면 가리키는 날이 밀린다(2026-11-05 사고). */
+const LAB_ROOT_NAME = "BR 기획 1 Lab";
+const LAB_CELL_COLOR = { "전투":"#f87171", "시스템":"#60a5fa", "콘텐츠":"#34d399", "QA":"#fbbf24" };
+const LAB_DEF_DAYS = 5;                                  // 새로 배치할 때 기본 길이(영업일)
+let labMs = "", labSeen = null, labEd = null;
+
+function labState(){
+  if(!state.labPlan || typeof state.labPlan !== "object") state.labPlan = { items:[] };
+  if(!Array.isArray(state.labPlan.items)) state.labPlan.items = [];
+  return state.labPlan;
+}
+const labCanEdit = () => asgCanEdit();                   // 일정 변경은 매니저 이상 — 보드와 같은 기준
+function labRootId(){
+  if(!ORG) return "";
+  const flat = x => String(x||"").replace(/\s+/g,"");
+  const want = flat(LAB_ROOT_NAME);
+  return Object.keys(ORG.byId).find(id => flat(ORG.byId[id].name) === want) || "";
+}
+/* 명부 그대로 — Lab 직속 + 하위 Cell. 코드에 이름을 박지 않는다(조직이 바뀌면 명부 갱신만 하면 된다). */
+function labRoster(){
+  const rid = labRootId(); if(!rid) return null;
+  const nm = id => (ORG.users[id]||{}).name || "";
+  const lead = (ORG.byId[rid].members||[]).map(nm).filter(Boolean);
+  const cells = (ORG.kids[rid]||[]).map(d=>{
+    const short = String(d.name||"").replace(/^BR\s*/,"").replace(/^기획\s*/,"").replace(/\s*Cell$/,"").trim();
+    return { id:d.id, name:d.name, short: short||d.name, color: LAB_CELL_COLOR[short] || "#a78bfa",
+             members: [...ORG.sub(d.id)].map(nm).filter(Boolean) };
+  }).filter(c => c.members.length);
+  return { lead, cells, total: lead.length + cells.reduce((a,c)=>a+c.members.length,0) };
+}
+function labCanSee(){
+  if(!window.APP_ROLE) return true;                      // 로컬 단독 실행
+  if(window.APP_ROLE==="master" || window.APP_ROLE==="admin") return true;
+  return labSeen === true;
+}
+function labSyncBtn(){ const b=document.getElementById("labBtn"); if(b) b.style.display = labCanSee() ? "" : "none"; }
+/* 메뉴를 열 때 1회만 — 내가 Lab 소속인지 명부로 확인한다(요청 1건, ORG 는 캐시된다) */
+async function labProbe(){
+  if(labSeen !== null || !window.APP_ROLE) { labSyncBtn(); return; }
+  try{ await orgLoad(); }catch(_){ labSeen=false; labSyncBtn(); return; }
+  const rid = labRootId(), me = String((window.APP_USER||{}).email||"").toLowerCase();
+  labSeen = !!(rid && me && [...ORG.sub(rid)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me));
+  labSyncBtn();
+}
+/* 보이는 구간 = 마일스톤 메뉴에서 설정한 그 마일스톤의 시작~종료 */
+function labMsList(){ return (state.milestones||[]).filter(m=>m && !m.free && m.start); }
+function labRange(){
+  const list = labMsList();
+  const m = list.find(x=>x.id===labMs) || list[0] || null;
+  if(!m || !N) return { s:0, e:Math.max(0,Math.min(N-1,19)), m:null };
+  const s = Math.max(0, nearestWorkdayIndex(m.start));
+  const e = Math.min(N-1, Math.max(s, m.end ? nearestWorkdayIndex(m.end) : s+19));
+  return { s, e, m };
+}
+const LAB_YMD = /^\d{4}-\d{2}-\d{2}$/;
+function labIdx(it){
+  if(!it || !LAB_YMD.test(it.sd||"") || !LAB_YMD.test(it.ed||"") || !N) return null;
+  const s = nearestWorkdayIndex(it.sd), e = nearestWorkdayIndex(it.ed);
+  if(s<0 || e<0) return null;
+  return { s, e:Math.max(s,e) };
+}
+function labItemsOf(who){ return labState().items.filter(it => it && it.who === who); }
+function labTaskName(it){
+  const t = findTask(it.taskId);
+  return t ? t.name : "(없어진 일감)";
+}
+function labTaskColor(it){
+  const t = findTask(it.taskId);
+  if(!t) return "#64748b";
+  const ms = (state.milestones||[]).find(m=>m.id===t.milestoneId);
+  return (ms && ms.color) || "#6366f1";
+}
+
+function labHeadHtml(R){
+  let h = '<div class="lab-row lab-head"><div class="lab-nm">이름</div>';
+  const td = indexOfToday();
+  for(let i=R.s; i<=R.e; i++){
+    const d = dateOf(i);
+    h += '<div class="lab-hc'+(i===td?' tod':'')+'"><b>'+DOW[d.getDay()]+'</b><i>'+(d.getMonth()+1)+'/'+d.getDate()+'</i></div>';
+  }
+  return h+'</div>';
+}
+function labTrackHtml(who, R){
+  const W = R.e - R.s + 1;
+  let cells = '';
+  for(let i=R.s; i<=R.e; i++) cells += '<div class="lab-cl'+(Math.floor((i-R.s)/5)%2?' alt':'')+'" data-labwho="'+escapeHtml(who)+'" data-labi="'+i+'"></div>';
+  const bars = labItemsOf(who).map(it=>{
+    const g = labIdx(it); if(!g) return "";
+    if(g.e < R.s || g.s > R.e) return "";                  // 이 마일스톤 구간 밖
+    const s = Math.max(g.s, R.s), e = Math.min(g.e, R.e);
+    const l = ((s-R.s)/W)*100, w = ((e-s+1)/W)*100;
+    const c = labTaskColor(it), gone = !findTask(it.taskId);
+    const nm = labTaskName(it);
+    return '<div class="lab-bar'+(gone?' gone':'')+'" data-labitem="'+escapeHtml(it.id)+'"'
+      + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;background:'+c+'2e;border-color:'+c+'"'
+      + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)+(labCanEdit()?'\n클릭: 기간 변경 · 빼기':'')+'">'
+      + escapeHtml(nm)+'</div>';
+  }).join("");
+  return '<div class="lab-track">'+cells+'<div class="lab-lane">'+bars+'</div></div>';
+}
+function labRowHtml(who, R, lead){
+  return '<div class="lab-row"><div class="lab-nm'+(lead?'':' ind')+'">'
+    + (lead ? '<span class="lab-dot" style="background:#6366f1"></span>' : '')
+    + escapeHtml(who) + (lead ? '<span class="ro">Lab Lead</span>' : '')
+    + '</div>' + labTrackHtml(who, R) + '</div>';
+}
+function renderLab(){
+  const grid = document.getElementById("labGrid"); if(!grid) return;
+  const ros = labRoster();
+  const R = labRange();
+  const sub = document.getElementById("labSub");
+  if(sub) sub.innerHTML = ros
+    ? 'Lab 인원별로 Task 를 배치합니다. 명단은 <b>회사 명부(카카오워크)</b>의 '+escapeHtml(LAB_ROOT_NAME)+' 소속을 그대로 씁니다. '
+      + '여기 일정은 <b>Task 일정과 따로</b> 관리되며 보드의 담당자 일정을 바꾸지 않습니다.'
+    : '회사 명부를 읽는 중입니다…';
+  if(!ros){ grid.innerHTML = '<div class="lab-empty">회사 명부에서 「'+escapeHtml(LAB_ROOT_NAME)+'」 을 찾지 못했습니다.<br>메뉴의 「📇 명부 갱신」으로 명부를 다시 받아 주세요.</div>';
+            document.getElementById("labTools").innerHTML=""; document.getElementById("labFoot").innerHTML=""; return; }
+  let h = labHeadHtml(R);
+  ros.lead.forEach(n => h += labRowHtml(n, R, true));
+  ros.cells.forEach(c=>{
+    h += '<div class="lab-band"><div class="bd" style="background:'+c.color+'"></div>'
+       + '<div class="bl" style="color:'+c.color+'">'+escapeHtml(c.short)+'</div>'
+       + c.members.map(n=>labRowHtml(n, R, false)).join("")
+       + '</div>';
+  });
+  grid.innerHTML = h;
+  grid.style.minWidth = (168 + (R.e-R.s+1)*62) + "px";
+
+  const list = labMsList();
+  document.getElementById("labTools").innerHTML =
+    '<span>마일스톤</span><select id="labMsSel">'
+    + list.map(m=>'<option value="'+escapeHtml(m.id)+'"'+((R.m&&R.m.id===m.id)?' selected':'')+'>'+escapeHtml(m.name)+'</option>').join("")
+    + '</select>'
+    + (R.m ? '<span class="lab-chip">'+escapeHtml(R.m.start)+' ~ '+escapeHtml(R.m.end||"미정")+' · <b>'+(R.e-R.s+1)+'</b>영업일</span>' : '')
+    + (labCanEdit() ? '<span class="dn-note">빈 칸을 누르면 그 사람·그 날짜에 Task 를 배치합니다</span>'
+                    : '<span class="dn-note">읽기 전용 — 배치 변경은 매니저 이상</span>');
+  const sel = document.getElementById("labMsSel");
+  if(sel) sel.onchange = ()=>{ labMs = sel.value; renderLab(); };
+
+  const inView = labState().items.filter(it=>{ const g=labIdx(it); return g && g.e>=R.s && g.s<=R.e; });
+  const gone = labState().items.filter(it=>!findTask(it.taskId)).length;
+  document.getElementById("labFoot").innerHTML =
+    '<span class="lab-chip">인원 <b>'+ros.total+'</b></span>'
+    + '<span class="lab-chip">이 구간 배치 <b>'+inView.length+'</b>건</span>'
+    + '<span class="lab-chip">전체 배치 <b>'+labState().items.length+'</b>건</span>'
+    + (gone ? '<span class="lab-chip warn">없어진 일감 <b>'+gone+'</b>건</span>' : '');
+}
+function openLab(){
+  if(!labCanSee()){ flashNote("기획 1 Lab 소속만 볼 수 있습니다."); return; }
+  labState();
+  labModal.classList.add("show");
+  if(!ORG){ renderLab(); orgLoad().then(()=>renderLab()).catch(()=>renderLab()); }
+  else renderLab();
+}
+
+/* ── 배치 창 ── */
+function labEdClose(){ labEd=null; labEdit.classList.remove("show"); }
+function openLabPick(who, i){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  labEd = { mode:"new", who, i, q:"" };
+  document.getElementById("labEdTitle").textContent = "Task 배치 — " + who;
+  document.getElementById("labEdSub").innerHTML = '<b>'+escapeHtml(ymd(dateOf(i)))+'</b> 부터 '+LAB_DEF_DAYS+'영업일로 넣습니다. 넣은 뒤 기간을 바꿀 수 있습니다.';
+  document.getElementById("labEdDel").style.display = "none";
+  document.getElementById("labEdOk").style.display = "none";
+  renderLabPick();
+  labEdit.classList.add("show");
+  const q=document.getElementById("labQ"); if(q) q.focus();
+}
+function renderLabPick(){
+  const q = (labEd.q||"").trim();
+  const hit = (state.tasks||[]).filter(t=>{
+    if(!t) return false;
+    if(!q) return true;
+    return nameHit(t.name, q) || String(t.name||"").toLowerCase().includes(q.toLowerCase());
+  }).slice(0, 200);
+  const msName = id => ((state.milestones||[]).find(m=>m.id===id)||{}).name || "";
+  document.getElementById("labEdBody").innerHTML =
+    '<input type="text" id="labQ" class="asg-search" placeholder="일감 이름 검색 — 초성도 됩니다" autocomplete="off" spellcheck="false" value="'+escapeHtml(labEd.q||"")+'">'
+    + '<div class="lab-pick">'
+    + (hit.length ? hit.map(t=>{
+        const g = t.depts && t.depts["기획"];
+        const dd = (g && g.on && g.ed) ? g.ed : "";
+        return '<div class="lab-pk" data-labpick="'+escapeHtml(t.id)+'">'
+          + '<span class="nm">'+escapeHtml(t.name)+'</span>'
+          + '<span class="ms">'+escapeHtml(msName(t.milestoneId)||"자유")+'</span>'
+          + '<span class="dd">'+(dd?('기획 '+escapeHtml(dd.slice(5))):'')+'</span></div>'; }).join("")
+      : '<div class="lab-empty">검색 결과가 없습니다.</div>')
+    + '</div>';
+  const q2 = document.getElementById("labQ");
+  if(q2) q2.oninput = ()=>{ labEd.q = q2.value; const at=q2.selectionStart; renderLabPick();
+    const n=document.getElementById("labQ"); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(_){} } };
+}
+function labAdd(taskId){
+  const i = labEd.i, who = labEd.who;
+  const e = Math.min(N-1, i + LAB_DEF_DAYS - 1);
+  labState().items.push({ id:uid(), taskId, who, sd:ymd(dateOf(i)), ed:ymd(dateOf(e)) });
+  save(); labEdClose(); renderLab();
+}
+function openLabItem(id){
+  const it = labState().items.find(x=>x && x.id===id); if(!it) return;
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  labEd = { mode:"edit", id };
+  document.getElementById("labEdTitle").textContent = "배치 기간 — " + it.who;
+  document.getElementById("labEdSub").innerHTML = escapeHtml(labTaskName(it))
+    + '<br><span class="dn-note">보드의 담당자 일정과는 별개입니다. 여기서 바꿔도 Task 일정은 그대로입니다.</span>';
+  document.getElementById("labEdBody").innerHTML =
+    '<div class="lab-ed-row"><label>시작일</label><input type="date" id="labSd" value="'+escapeHtml(it.sd)+'">'
+    + '<label>종료일</label><input type="date" id="labEdd" value="'+escapeHtml(it.ed)+'"></div>';
+  document.getElementById("labEdDel").style.display = "";
+  document.getElementById("labEdOk").style.display = "";
+  labEdit.classList.add("show");
+}
+function labItemSave(){
+  const it = labState().items.find(x=>x && x.id===labEd.id); if(!it) return labEdClose();
+  const sv = document.getElementById("labSd").value, ev = document.getElementById("labEdd").value;
+  let si = indexForDate(sv), ei = indexForDate(ev);
+  if(si===null || ei===null || si<0 || ei<0){ flashNote(ymd(WORKDAYS[0])+" 보다 앞선 날짜는 쓸 수 없습니다. 마일스톤 시작일을 앞당겨 주세요."); return; }
+  if(ei<si){ const t=si; si=ei; ei=t; }
+  it.sd = ymd(dateOf(si)); it.ed = ymd(dateOf(ei));
+  save(); buildTimeline(); labEdClose(); renderLab();
+}
+function labItemDel(){
+  const L = labState();
+  L.items = L.items.filter(x => !(x && x.id===labEd.id));
+  save(); labEdClose(); renderLab();
+}
+document.getElementById("labGrid").addEventListener("click", e=>{
+  const bar = e.target.closest("[data-labitem]");
+  if(bar){ openLabItem(bar.dataset.labitem); return; }
+  const cl = e.target.closest("[data-labwho]");
+  if(cl){ openLabPick(cl.dataset.labwho, Number(cl.dataset.labi)||0); }
+});
+document.getElementById("labEdBody").addEventListener("click", e=>{
+  const pk = e.target.closest("[data-labpick]");
+  if(pk && labEd && labEd.mode==="new") labAdd(pk.dataset.labpick);
+});
+document.getElementById("labEdOk").onclick = labItemSave;
+document.getElementById("labEdDel").onclick = labItemDel;
+const _labBtn = document.getElementById("labBtn"); if(_labBtn) _labBtn.onclick = openLab;
+
 /* ===== 「업데이트 폴더」 탭 (2026-11-12, build 2026111201) ======================
    사용자 지시: "서비스 플랜의 1_1_a, 1_1_b 의 업데이트 폴더에 들어갈 볼륨을 기재할거야.
                 아트팀이 해당 볼륨을 보고 아래의 업데이트 폴더에 리소스를 적용해둘거야."
@@ -9791,6 +10122,7 @@ function ncxDownload(){
     gxBtn:           ["🎯","획득처",        "아이템별 획득처 조회·검증·편집"],
     cvBtn:           ["🎮","캐릭터 뷰어",   "실제 모델·모션으로 스킬 확인 (SVN 폴더)"],
     msBtn:           ["⚙", "마일스톤 설정", "마일스톤 추가 · 마감일 · 순서"],
+    labBtn:          ["🧪","기획 1 Lab",    "Lab 인원별로 Task 를 배치한다"],
     notifyBtn:       ["🔔","알림 멤버",     "카카오워크 DM 을 받을 사람"],
     auditBtn:        ["🔍","점검",          "트렐로 체크리스트 이상 항목 찾기"],
     deptLegendBtn:   ["🏢","부서",          "부서 추가 · 색 · 담당자"],
@@ -9814,6 +10146,7 @@ function ncxDownload(){
     /* msBtn 은 2026-12-08 부터 하단 바에 있다 — 여기 두면 메뉴를 열 때 바에서 뽑혀 나간다 */
     { col:1, h:"보드 설정",     d:"구조를 바꾼다",          ids:["notifyBtn","auditBtn"] },
     { col:1, h:"분류 편집",     d:"Task 를 가르는 기준",    ids:["__footbar"] },
+    { col:1, h:"Lab 일정 관리", d:"Lab 인원별 배치",        ids:["labBtn"] },
     { col:2, h:"연동 · 내보내기", d:"밖으로 내보낸다",      ids:["trelloBtn","ncxBtn"] },
     { col:2, h:"관리자",        d:"권한이 있는 사람만",     ids:["accessBtn","statsBtn","orgBtn","forceReloadBtn"] },
     { col:2, h:"내 환경",       d:"나한테만 적용된다",      ids:["themeBtn","onbBtn","requestEditBtn"] }
@@ -9873,7 +10206,10 @@ function ncxDownload(){
     });
   }
   { const mb=document.getElementById("menuBtn");
-    if(mb) mb.onclick=()=>{ closeModals(); mnLayout(); menuModal.classList.add("show"); };
+    if(mb) mb.onclick=()=>{ closeModals();
+      /* 🧪 Lab 버튼은 명부로 소속을 확인한 뒤에야 보인다 — 확인되면 메뉴를 다시 배치한다 */
+      try{ labSyncBtn(); Promise.resolve(labProbe()).then(()=>{ if(menuModal.classList.contains("show")) mnLayout(); }); }catch(_){}
+      mnLayout(); menuModal.classList.add("show"); };
     /* 바깥을 누르면 닫는다 — 다른 모달과 같은 동작 */
     menuModal.addEventListener("click", e=>{ if(e.target===menuModal) menuModal.classList.remove("show"); });
     /* 메뉴에서 무엇을 고르든 창은 닫는다(그 버튼이 여는 모달만 남게) */
