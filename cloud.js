@@ -240,7 +240,12 @@
     /* ⚠ `__segDrag` = 간트 막대를 끄는 중(2026-12-11). 드래그는 pointerup 에서야 save() 를 부르므로
          그 전까지 dirty 가 false 다 → 폴링이 통과해 render() 가 막대를 다시 그리면 드래그가 끊기고
          바꾼 일정이 저장되지 않은 채 되돌아간다. */
-    const busy=()=> dirty || focusedControl() || !!window.__segDrag;   // 편집 중: 백그라운드 갱신 보류
+    /* ⚠ `pushing` = 저장(PUT) 왕복이 진행 중 (2026-12-14, build 2026121402).
+         [stated] "일정 완료 체크 혹은 담당자 일정 배정을 좀 빠르게 적용시키면 되돌아갑니다."
+         저장 왕복이 디바운스(800ms)보다 길면 doPush 가 **겹쳐서 두 개** 돌았고,
+         늦게 끝난 쪽이 옛 version/base 를 덮어써 그 사이 변경이 조용히 사라졌다. */
+    let pushing = false;
+    const busy=()=> dirty || pushing || focusedControl() || !!window.__segDrag;   // 편집 중·저장 중: 백그라운드 갱신 보류
     /* 폴링 1회 = 요청 1회. 접속자 하트비트·목록을 같은 응답에 실어 받는다(예전엔 /api/presence 2개를 따로 호출).
        ?v=<내 버전> 을 보내 서버와 같으면 서버가 본문을 생략(unchanged) → 전송량도 절감. */
     let lastBeat = 0;
@@ -282,23 +287,32 @@
     const doPush = async () => {
       clearTimeout(remote._t); remote._t=null;
       if(maxTimer){ clearTimeout(maxTimer); maxTimer=null; }
+      /* 이미 저장 중이면 **겹쳐 돌리지 않는다**. 밀린 변경은 끝난 뒤(finally)에 이어서 저장된다. */
+      if(pushing){ if(dirty) remote.push(); return; }
       if(_blocked){ dirty=false; return; }
       if(!canEdit()){ if(dirty) note("읽기 전용 권한이라 변경 내용이 서버에 저장되지 않습니다. 하단의 ‘편집 권한 요청’을 눌러 주세요."); dirty=false; return; }
+      pushing = true;
       try{
         for(let attempt=0; attempt<5; attempt++){
           const r0 = await fetch("/api/state", { credentials:"same-origin", headers:{ "X-App-Version": APPVER() } });   // 저장 직전 서버 최신
           if(r0.status===426){ blockOldVersion(); return; }
           if(r0.status===401){ blockSessionExpired(); return; }
           if(r0.ok){ const j0 = await r0.json(); if(j0 && j0.data){ state = (typeof mergeState3==="function") ? mergeState3(remote.base, state, j0.data) : state; remote.base = clone(j0.data); remote.version = j0.version; } }
-          const merged = state;
+          /* ⚠⚠ 보낸 것과 base 가 **같은 스냅샷**이어야 한다 (2026-12-14).
+               예전엔 `const merged = state` 로 **살아 있는 참조**를 잡아 두고 저장 성공 뒤
+               `remote.base = clone(merged)` 를 했다 → PUT 하는 동안 사용자가 누른 변경까지 base 에 찍혀
+               "내가 안 건드렸다"로 판정되어 다음 병합에서 조용히 사라졌다. */
+          dirty = false;                      // 지금까지의 변경은 이 스냅샷이 가져간다
+          const snap = clone(state);
           const r = await fetch("/api/state", { method:"PUT", credentials:"same-origin",
-            headers:{ "content-type":"application/json", "X-App-Version": APPVER() }, body: JSON.stringify({ data: merged, baseVersion: remote.version }) });
+            headers:{ "content-type":"application/json", "X-App-Version": APPVER() }, body: JSON.stringify({ data: snap, baseVersion: remote.version }) });
           if(r.status===426){ blockOldVersion(); return; }
           if(r.status===401){ blockSessionExpired(); return; }   // 저장분이 조용히 사라지지 않도록 알린다
           if(r.status===403){ note("저장 권한이 없어 서버에 반영되지 않았습니다. 편집 권한을 요청해 주세요."); dirty=false; return; }
           if(r.status===409){   // 충돌: 서버 최신으로 재병합 후 재시도(내 변경·남의 변경 모두 보존)
             let cj=null; try{ cj = await r.json(); }catch(_){}
             if(cj && cj.data){ state = (typeof mergeState3==="function") ? mergeState3(remote.base, state, cj.data) : state; remote.base = clone(cj.data); remote.version = cj.version; }
+            dirty = true;                     // 아직 반영 전 — 재시도에서 다시 스냅샷을 뜬다
             continue;
           }
           if(r.ok){ const j = await r.json();
@@ -315,11 +329,18 @@
               try{ await remote.pull(true); }catch(_){}
               return;
             }
-            remote.version = j.version; state = merged; remote.base = clone(merged); dirty=false; showLastEdit(j.updatedBy, j.updatedAt); buildTimeline(); if(!focusedControl()) render(); return; }
+            /* state 는 건드리지 않는다 — PUT 하는 동안 들어온 변경을 지우지 않기 위해.
+               그 변경은 base(=snap)에 없으므로 다음 병합에서 "내 변경"으로 올바르게 살아남고,
+               dirty 가 다시 켜져 있으면 아래 finally 가 이어서 저장한다. */
+            remote.version = j.version; remote.base = clone(snap); showLastEdit(j.updatedBy, j.updatedAt); buildTimeline(); if(!focusedControl()) render(); return; }
           dirty=false; note("저장에 실패했습니다 (오류 "+r.status+"). 잠시 후 다시 시도해 주세요."); return;   // 기타 오류
         }
         dirty=false; note("저장이 여러 번 충돌해 이번 변경은 반영되지 않았습니다. 다시 한 번 수정해 주세요.");   // 재시도 소진
       }catch(_){ dirty=false; }
+      finally{
+        pushing = false;
+        if(dirty) remote.push();              // 저장하는 동안 들어온 변경을 이어서 저장
+      }
     };
     remote.push = function(){
       if(!canEdit() || _blocked) return;            // 뷰어는 저장 불가(서버도 차단)
