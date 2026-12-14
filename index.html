@@ -567,9 +567,9 @@
   .lab-scroll{ overflow:auto; border:1px solid var(--line); border-radius:11px; background:var(--bg); flex:1 1 0; min-height:0; }
   .lab-grid{ min-width:100%; }
   .lab-row{ display:flex; align-items:stretch; border-bottom:1px solid var(--grid); height:30px; }
-  .lab-nm{ flex:0 0 168px; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:11.5px; font-weight:800;
+  .lab-nm{ flex:0 0 192px; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:11.5px; font-weight:800;
      color:var(--text); border-right:1px solid var(--line); background:var(--panel); position:sticky; left:0; z-index:3; }
-  .lab-nm.ind{ padding-left:58px; }
+  .lab-nm.ind{ padding-left:44px; }
   .lab-nm .ro{ margin-left:auto; font-size:9.5px; font-weight:800; color:var(--dim); }
   .lab-nm .ld{ margin-left:auto; font-size:9px; font-weight:800; color:var(--accent); border:1px solid var(--accent);
      border-radius:999px; padding:1px 6px; opacity:.85; }
@@ -580,6 +580,21 @@
   body.light .lab-cl.alt{ background:rgba(0,0,0,.034); }
   /* 월요일 = 한 주의 첫 칸 → 왼쪽에 또렷한 선. 교대색과 함께 보면 월~금이 한 덩어리로 읽힌다 */
   .lab-cl.mon, .lab-hc.mon{ border-left:1px solid var(--line); }
+  /* 겹친 날짜 구간 — 줄을 두껍게 만들지 않고 '여기가 겹쳤다'만 알린다 (사용자 선택 C안)
+     ⚠ pointer-events:none — 안 그러면 빈 칸 클릭을 먹는다(.lab-lane 과 같은 사고). */
+  .lab-ovz{ position:absolute; top:0; bottom:0; z-index:1; pointer-events:none;
+     background:repeating-linear-gradient(115deg, rgba(239,68,68,.26) 0 4px, rgba(239,68,68,.08) 4px 9px);
+     box-shadow:inset 1px 0 0 rgba(239,68,68,.55), inset -1px 0 0 rgba(239,68,68,.55); }
+  body.light .lab-ovz{ background:repeating-linear-gradient(115deg, rgba(220,38,38,.2) 0 4px, rgba(220,38,38,.06) 4px 9px); }
+  .lab-nm .nn{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lab-nm .ovn{ margin-left:auto; flex:0 0 auto; font-size:9px; font-weight:800; color:#f87171;
+     border:1px solid rgba(248,113,113,.55); border-radius:999px; padding:1px 6px; }
+  body.light .lab-nm .ovn{ color:#b91c1c; border-color:rgba(185,28,28,.45); }
+  .lab-nm .ld + .ovn, .lab-nm .ro + .ovn{ margin-left:5px; }
+  /* 겹쳐 가려질 막대는 글자를 겹치기 직전까지만 쓴다 → 뭉개짐 방지. 올려놓으면 전부 보여 준다 */
+  .lab-bar.ovl .tx{ max-width:var(--cut); }
+  .lab-bar:hover{ z-index:12; }
+  .lab-bar:hover .tx{ max-width:none; }
   /* 막대를 끌어 올려놓을 줄 — 어디에 떨어지는지 보여 준다 (2026-12-14) */
   .lab-row.lab-drop .lab-track{ box-shadow:inset 0 0 0 2px rgba(99,102,241,.8); border-radius:4px; }
   .lab-row.lab-drop .lab-nm{ color:var(--accent); background:rgba(99,102,241,.14); }
@@ -610,9 +625,13 @@
   .lab-hc.tod b, .lab-hc.tod i{ color:#fbbf24; }
   body.light .lab-hc.tod b, body.light .lab-hc.tod i{ color:#a16207; }
   /* Cell 묶음 — 좌측 세로 색 띠 + 첫 줄에만 이름 */
+  /* ⚠ Cell 띠는 `.lab-band` 기준 absolute 라 **가로로 스크롤하면 왼쪽 밖으로 밀려나 사라진다.**
+     `.lab-nm` 처럼 sticky 로 만들 수 없어(세로로 band 전체를 덮어야 한다) 스크롤 양을 `--sx` 로 받아 따라간다.
+     `labSyncBand()` 가 scroll 때마다 넣는다. (2026-12-14 사용자 제보 "cell 구분이 없어졌습니다") */
   .lab-band{ position:relative; }
-  .lab-band > .bd{ position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:0 3px 3px 0; z-index:4; }
-  .lab-band > .bl{ position:absolute; left:9px; top:4px; font-size:9.5px; font-weight:800; letter-spacing:.3px; z-index:4; }
+  .lab-band > .bd{ position:absolute; left:var(--sx,0px); top:0; bottom:0; width:4px; border-radius:0 3px 3px 0; z-index:4; }
+  .lab-band > .bl{ position:absolute; left:calc(var(--sx,0px) + 9px); top:4px; font-size:9.5px; font-weight:800;
+     letter-spacing:.3px; z-index:4; }
   .lab-foot{ display:flex; align-items:center; gap:9px; margin-top:10px; font-size:11.5px; font-weight:700; color:var(--muted); flex-wrap:wrap; }
   .lab-chip{ background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
   .lab-chip b{ color:var(--text); }
@@ -9751,6 +9770,36 @@ function labIdx(it){
   return { s, e:Math.max(s,e) };
 }
 function labItemsOf(who){ return labState().items.filter(it => it && it.who === who); }
+/* 한 사람의 겹침 (2026-12-14, build 2026121415) — 사용자 선택 C안
+   [stated] "C안이 좋습니다. 줄이 많이 생기면 스크롤 해야하는 것이 관리하기 힘들고
+             한눈에 잘 들어오는 것이 베스트입니다."
+   → **줄 높이 30px 는 그대로 둔다.** 겹친 것을 쌓지(A안)도, 얇게 나누지(B안)도 않는다.
+   대신 ① 겹친 날짜 구간에 빗금 ② 이름 옆 「겹침 N일」 ③ 막대 글자를 **다음 막대 시작 전까지만** 써서
+   포개져도 글자가 뭉개지지 않게 한다(C안 단독의 유일한 약점이었다). */
+function labOverlap(who, R){
+  const rows = labItemsOf(who).map(it=>({ it, g:labIdx(it) }))
+    .filter(x => x.g && x.g.e>=R.s && x.g.s<=R.e)
+    .sort((a,b)=> a.g.s-b.g.s || a.g.e-b.g.e);
+  const cnt = {};
+  rows.forEach(x=>{ for(let i=Math.max(x.g.s,R.s); i<=Math.min(x.g.e,R.e); i++) cnt[i]=(cnt[i]||0)+1; });
+  /* 2건 이상 깔린 날을 연속 구간으로 묶는다 */
+  const zones = []; let run = null;
+  for(let i=R.s; i<=R.e+1; i++){
+    const on = (cnt[i]||0) > 1;
+    if(on && run===null) run = i;
+    if(!on && run!==null){ zones.push({ s:run, e:i-1 }); run = null; }
+  }
+  /* 막대마다 '글자를 쓸 수 있는 칸 수' = 나보다 뒤에서 시작하며 나와 겹치는 가장 이른 막대까지 */
+  rows.forEach((x,i)=>{
+    let cut = Math.min(x.g.e, R.e) + 1;
+    for(let j=i+1; j<rows.length; j++){
+      if(rows[j].g.s > x.g.e) break;
+      if(rows[j].g.s > x.g.s){ cut = Math.min(cut, rows[j].g.s); break; }
+    }
+    x.cut = Math.max(1, cut - Math.max(x.g.s, R.s));          /* 칸 수 */
+  });
+  return { rows, zones, days: Object.values(cnt).filter(v=>v>1).length };
+}
 function labTaskName(it){
   const t = findTask(it.taskId);
   return t ? t.name : "(없어진 일감)";
@@ -9783,35 +9832,43 @@ function labHeadHtml(R){
   }
   return h+'</div>';
 }
-function labTrackHtml(who, R){
+function labTrackHtml(who, R, ov){
   const W = R.e - R.s + 1;
-  let cells = '';
   const base = labWeekNo(R.s);
   const td0 = indexOfToday();
+  let cells = '';
   for(let i=R.s; i<=R.e; i++) cells += '<div class="lab-cl'+labColCls(i,base)+(i===td0?' tod':'')+'" data-labwho="'+escapeHtml(who)+'" data-labi="'+i+'"></div>';
-  const bars = labItemsOf(who).map(it=>{
-    const g = labIdx(it); if(!g) return "";
-    if(g.e < R.s || g.s > R.e) return "";                  // 이 마일스톤 구간 밖
+  /* 겹친 날짜 구간 — 칸 위, 막대 아래. 포인터는 통과시킨다(빈 칸 클릭을 먹지 않게) */
+  const zones = ov.zones.map(z=>{
+    const l = ((z.s-R.s)/W)*100, w = ((z.e-z.s+1)/W)*100;
+    return '<div class="lab-ovz" style="left:'+l+'%;width:'+w+'%" title="일정이 겹칩니다 ('+(z.e-z.s+1)+'영업일)"></div>';
+  }).join("");
+  const bars = ov.rows.map(x=>{
+    const it = x.it, g = x.g;
     const s = Math.max(g.s, R.s), e = Math.min(g.e, R.e);
     const l = ((s-R.s)/W)*100, w = ((e-s+1)/W)*100;
     const c = labTaskColor(it), gone = !findTask(it.taskId);
     const nm = labTaskName(it);
-    return '<div class="lab-bar'+(gone?' gone':'')+'" data-labitem="'+escapeHtml(it.id)+'"'
-      + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;background:'+c+'2e;border-color:'+c+'"'
+    /* 글자 폭을 겹치기 직전까지로 묶는다 → 뒤 막대에 가려 글자가 뭉개지지 않는다 */
+    const cutPct = (x.cut / (e-s+1)) * 100;
+    return '<div class="lab-bar'+(gone?' gone':'')+(x.cut < (e-s+1) ? ' ovl':'')+'" data-labitem="'+escapeHtml(it.id)+'"'
+      + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;--cut:'+cutPct.toFixed(2)+'%;background:'+c+'2e;border-color:'+c+'"'
       + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)
       + (labCanEdit()?'\n끌면 이동(위아래로 끌면 담당자 바꾸기) · 양 끝을 잡으면 기간 조절 · 클릭하면 빼기':'')+'">'
       + (labCanEdit()?'<span class="h l"></span>':'')
       + '<span class="tx">'+escapeHtml(nm)+'</span>'
       + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
   }).join("");
-  return '<div class="lab-track">'+cells+'<div class="lab-lane">'+bars+'</div></div>';
+  return '<div class="lab-track">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
 }
 function labRowHtml(who, R, lead, cellLead){
-  return '<div class="lab-row"><div class="lab-nm'+(lead?'':' ind')+'">'
+  const ov = labOverlap(who, R);
+  return '<div class="lab-row'+(ov.days?' ovr':'')+'"><div class="lab-nm'+(lead?'':' ind')+'">'
     + (lead ? '<span class="lab-dot" style="background:#6366f1"></span>' : '')
-    + escapeHtml(who)
+    + '<span class="nn">'+escapeHtml(who)+'</span>'
     + (lead ? '<span class="ro">Lab Lead</span>' : (cellLead ? '<span class="ld">Lead</span>' : ''))
-    + '</div>' + labTrackHtml(who, R) + '</div>';
+    + (ov.days ? '<span class="ovn" title="일정이 겹치는 날이 '+ov.days+'영업일 있습니다">겹침 '+ov.days+'일</span>' : '')
+    + '</div>' + labTrackHtml(who, R, ov) + '</div>';
 }
 function renderLab(){
   const grid = document.getElementById("labGrid"); if(!grid) return;
@@ -9833,7 +9890,8 @@ function renderLab(){
        + '</div>';
   });
   grid.innerHTML = h;
-  grid.style.minWidth = (168 + (R.e-R.s+1)*62) + "px";
+  grid.style.minWidth = (192 + (R.e-R.s+1)*62) + "px";
+  labSyncBand();
 
   const list = labMsList();
   document.getElementById("labTools").innerHTML =
@@ -9852,15 +9910,23 @@ function renderLab(){
     '<span class="lab-chip">인원 <b>'+ros.total+'</b></span>'
     + '<span class="lab-chip">이 구간 배치 <b>'+inView.length+'</b>건</span>'
     + '<span class="lab-chip">전체 배치 <b>'+labState().items.length+'</b>건</span>'
+    + (()=>{ const n = ros.cells.reduce((a,c)=>a+c.members.filter(m=>labOverlap(m.name,R).days).length, 0)
+                   + ros.lead.filter(n2=>labOverlap(n2,R).days).length;
+             return n ? '<span class="lab-chip warn">일정 겹침 <b>'+n+'</b>명</span>' : ''; })()
     + (gone ? '<span class="lab-chip warn">없어진 일감 <b>'+gone+'</b>건</span>' : '');
 }
 /* 창을 열 때 가로 스크롤을 오늘 칸으로 (2026-12-14, build 2026121412)
    [stated] "기획 1 Lab 일정 팝업이 열릴 때는 오늘 날짜 기준으로 타임 라인이 시작되었으면 합니다."
    ⚠ renderLab() 은 배치·마일스톤 변경 때도 돈다 → **열 때 한 번만** 맞춘다(보던 자리가 튀면 안 된다). */
+function labSyncBand(){                       /* Cell 띠가 가로 스크롤을 따라오게 */
+  const sc = document.querySelector("#labModal .lab-scroll"), g = document.getElementById("labGrid");
+  if(sc && g) g.style.setProperty("--sx", sc.scrollLeft+"px");
+}
 function labScrollToday(){
   const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
   const R = labRange(), td = indexOfToday();
   sc.scrollLeft = (td>=R.s && td<=R.e) ? (td-R.s)*62 : 0;
+  labSyncBand();
 }
 function openLab(){
   if(!labCanSee()){ flashNote("기획 1 Lab 소속만 볼 수 있습니다."); return; }
@@ -10057,6 +10123,8 @@ function labBarDrag(bar, ev){
   bar.addEventListener("pointercancel", onUp);
   ev.preventDefault();
 }
+(function(){ const sc=document.querySelector("#labModal .lab-scroll");
+  if(sc) sc.addEventListener("scroll", labSyncBand, { passive:true }); })();
 document.getElementById("labGrid").addEventListener("pointerdown", e=>{
   const bar = e.target.closest("[data-labitem]");
   if(!bar) return;
