@@ -1789,6 +1789,10 @@
      판별은 트랙 이름(`b-build` = 빌드 버전 / `b-nc` = 이름에 '납품'). */
   .sp-bar.b-build{ color:#ffffff; font-weight:800; letter-spacing:.2px; }
   .sp-bar.b-build .dt{ color:#cbd5e1; opacity:.85; }
+  /* ⚠ 라이트에서는 흰 글자가 흰 바탕에 묻힌다 (2026-12-14, 빌드 버전 줄을 상단 고정하면서 드러남).
+     막대 배경이 rgba(…,.18) 이라 거의 흰색이다 — 어두운 글자로 뒤집는다. */
+  body.light .sp-bar.b-build{ color:#0f172a; }
+  body.light .sp-bar.b-build .dt{ color:#475569; opacity:1; }
   .sp-bar.b-nc{ color:#fcd34d; font-weight:800; }
   .sp-bar.b-nc .dt{ color:#fcd34d; opacity:.6; }
   /* 빌드 / CDN 구분색 (2026-11-04). 납품·업데이트 유형 두 트랙에 같은 색을 쓴다 —
@@ -1818,6 +1822,16 @@
   /* 헤더 */
   .sp-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); }
   .sp-head .sp-lab{ background:var(--panel); }
+  /* 📌 상단 고정 트랙 (2026-12-14, build 2026121403)
+     [stated] "위 레이아웃 처럼, 빌드 버전을 상단에 고정시킬 수 있도록 해주세요."
+     「빌드 버전」은 다른 트랙을 읽을 때의 기준선인데 세로로 스크롤하면 위로 사라졌다.
+     ⚠ `top` 은 헤더 높이만큼 내려야 하는데 헤더는 **버전 단위·실제 날짜 토글에 따라 높이가 바뀐다**
+        → CSS 에 숫자를 박지 말고 `spSyncPin()` 이 실측해 `--sp-head-h` 에 넣는다. */
+  .sp-row.sp-pin{ position:sticky; top:var(--sp-head-h,76px); z-index:5; background:var(--panel);
+     box-shadow:0 4px 10px rgba(0,0,0,.42); }
+  .sp-row.sp-pin .sp-lab{ background:var(--panel); }
+  .sp-row.sp-pin .sp-lab .pin{ font-size:9.5px; opacity:.75; margin-left:1px; }
+  body.light .sp-row.sp-pin{ box-shadow:0 4px 9px rgba(0,0,0,.13); }
   .sp-hstack{ flex:1 1 0; min-width:0; }
   .sp-hstack > div{ display:flex; }
   .sp-hv{ display:flex; align-items:center; justify-content:center; height:21px; font-size:10.5px; font-weight:800; color:#fff;
@@ -9181,10 +9195,11 @@ function spRowHtml(row, ed){
       `${showD?`<em class="dt">${escapeHtml(rg.label)}</em>`:''}${ed?'<span class="h r"></span>':''}</div>`;
   }).join("");
   let cells=""; for(let i=0;i<W;i++) cells+=`<div class="sp-wk ${Math.floor(i/3)%2?'alt':''}"></div>`;
-  return `<div class="sp-row" style="height:${H}px" data-sprow="${row.id}">`+
+  return `<div class="sp-row${isBuild?" sp-pin":""}" style="height:${H}px" data-sprow="${row.id}">`+
     `<div class="sp-lab" ${ed?`draggable="true" data-sprowdrag="${row.id}"`:""}>`+
     `${ed?`<span class="sp-handle" title="드래그하여 순서 변경">⠿</span>`:""}`+
     `<i style="background:${row.color}"></i><span class="nm">${escapeHtml(row.name)}</span>`+
+    `${isBuild?`<span class="pin" title="세로로 스크롤해도 맨 위에 붙어 있습니다">📌</span>`:""}`+
     `<span class="sp-cyc">${escapeHtml(row.cycle||"")}</span>`+
     `${ed?`<button class="sp-redit" data-sprowedit="${row.id}" title="트랙 이름·주기·색">✎</button>`:""}</div>`+
     `<div class="sp-track">${cells}<div class="sp-lane">${bars}</div></div></div>`;
@@ -9219,6 +9234,7 @@ function renderPlan(){
   const grid=document.getElementById("spGrid");
   grid.innerHTML=html;
   grid.style.minWidth=(206+W*SP_COL_W)+"px";
+  spSyncPin();
   const tw=spTodayWeek();
   if(tw!==null) grid.querySelectorAll(".sp-row:not(.sp-head) .sp-track").forEach((el,i)=>{
     const d=document.createElement("div"); d.className="sp-today"+(i===0?" lbl":"");
@@ -9241,9 +9257,19 @@ function renderPlan(){
       `<span>일</span>`
     : `<span>런칭 ${escapeHtml(pl.launch||"")} 기준 ${W}주</span>`;
 }
+/* 📌 고정 트랙이 헤더에 겹치지 않도록 헤더 실제 높이를 잰다.
+   ⚠ 창이 아직 `display:none` 이면 높이가 0 이다 → show 를 붙인 뒤에도 한 번 더 부른다. */
+function spSyncPin(){
+  const grid=document.getElementById("spGrid"); if(!grid) return;
+  const head=grid.querySelector(".sp-head"); if(!head) return;
+  const h=Math.round(head.getBoundingClientRect().height);
+  if(h>0) grid.style.setProperty("--sp-head-h", h+"px");
+}
 function openPlan(){ const fresh=!state.plan; planState();
   if(fresh && spCanEdit()) save();          // 첫 열람에서 시드를 한 번 저장해 모두가 같은 표를 본다
-  renderPlan(); planModal.classList.add("show"); }
+  renderPlan(); planModal.classList.add("show");
+  requestAnimationFrame(spSyncPin);         // 창이 보이고 나서 실측 (숨은 상태에서는 0 이 나온다)
+}
 
 /* ===== 「업데이트 폴더」 탭 (2026-11-12, build 2026111201) ======================
    사용자 지시: "서비스 플랜의 1_1_a, 1_1_b 의 업데이트 폴더에 들어갈 볼륨을 기재할거야.
