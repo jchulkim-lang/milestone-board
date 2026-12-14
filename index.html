@@ -69,7 +69,7 @@
   .dash-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11px;color:var(--muted);}
   .dash-legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:middle;}
   .dash-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
-  .dash-row-l{width:90px;flex:0 0 auto;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;}
+  .dash-row-l{width:150px;flex:0 0 auto;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;}
   .dash-row-l i{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
   .dash-row-r{width:70px;flex:0 0 auto;text-align:right;font-size:11px;color:var(--muted);font-weight:600;}
   .dbar{flex:1;height:14px;background:var(--panel2);border-radius:5px;overflow:hidden;}
@@ -465,7 +465,8 @@
   /* 📅 날짜별 알림 보내기 (2026-12-09) */
   /* ⚠ 이 블록은 `.modal{width:380px}` 보다 **위**에 있다 → 같은 특정도면 뒤가 이긴다.
      그래서 폭은 `.modal.dn-modal` 로 특정도를 올려 둔다. 옮기지 말고 이 형태를 지킬 것. */
-  .modal.dn-modal{width:780px;}
+  /* 2026-12-14 사용자 지시: 「팝업은 작게 만들지 말고 크게크게 영역 잡아줘」 → 일감 이름이 잘리지 않게 넓게. */
+  .modal.dn-modal{width:min(1340px,95vw);}
   .dn-sub2{opacity:.72;}
   .dn-tools{display:flex;align-items:center;gap:6px;margin:2px 0 10px;flex-wrap:wrap;}
   .dn-tb{font-size:11.5px;padding:6px 11px;border-radius:8px;background:var(--panel2);
@@ -473,20 +474,20 @@
   .dn-tb:hover{border-color:var(--accent);color:var(--text);}
   .dn-sp{flex:1 1 auto;}
   .dn-note{font-size:10.5px;color:var(--dim);font-weight:700;}
-  .dn-list{border:1px solid var(--line);border-radius:11px;overflow:auto;max-height:46vh;}
-  .dn-row{display:flex;align-items:center;gap:9px;padding:7px 11px;border-bottom:1px solid var(--grid);font-size:12.5px;}
+  .dn-list{border:1px solid var(--line);border-radius:11px;overflow:auto;max-height:64vh;}
+  .dn-row{display:flex;align-items:center;gap:11px;padding:9px 14px;border-bottom:1px solid var(--grid);font-size:13px;}
   .dn-row:last-child{border-bottom:0;}
   .dn-row.off{opacity:.45;}
   .dn-ck{margin:0 !important;flex:0 0 auto;display:flex;}
   .dn-ck input{width:14px !important;height:14px;cursor:pointer;}
-  .dn-d{flex:0 0 64px;text-align:center;font-size:10.5px;font-weight:800;padding:3px 0;border-radius:6px;}
+  .dn-d{flex:0 0 76px;text-align:center;font-size:10.5px;font-weight:800;padding:3px 0;border-radius:6px;}
   .dn-d.over{color:#f87171;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);}
   .dn-d.tod{color:#fbbf24;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);}
   .dn-nm{flex:1 1 0;min-width:0;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   /* 2026-12-11 사람별 판정으로 「조립1 · 조동욱」이 들어가면서 46px 로는 두 줄로 접혔다 → 넓히고 줄바꿈 금지 */
-  .dn-dep{flex:0 0 118px;font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;background:var(--panel2);border-radius:6px;padding:3px 6px;
+  .dn-dep{flex:0 0 150px;font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;background:var(--panel2);border-radius:6px;padding:3px 6px;
      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .dn-to{flex:0 0 250px;display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
+  .dn-to{flex:0 0 330px;display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
   .dn-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(99,102,241,.14);
      border:1px solid rgba(99,102,241,.42);color:#c7d2fe;white-space:nowrap;}
   .dn-chip.bad{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.45);color:#fbbf24;}
@@ -501,9 +502,9 @@
   .dn-wc.warn{color:#fbbf24;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08);}
   .dn-msg{font-size:11.5px;font-weight:700;margin-top:9px;line-height:1.6;min-height:0;}
   .dn-msg.warn{color:#fbbf24;} .dn-msg.err{color:#f87171;} .dn-msg.ok{color:#34d399;}
-  .modal.dn-pv{width:540px;}
-  .pv-box{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px 16px;
-     font-size:12px;line-height:1.7;color:var(--text);max-height:48vh;overflow:auto;}
+  .modal.dn-pv{width:min(980px,92vw);}
+  .pv-box{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:16px 18px;
+     font-size:12.5px;line-height:1.7;color:var(--text);max-height:64vh;overflow:auto;}
   .pv-box hr{border:0;border-top:1px solid var(--line);margin:8px 0;}
   .pv-g{margin-top:8px;font-size:12px;}
   .pv-g.over b{color:#f87171;} .pv-g.tod b{color:#fbbf24;}
@@ -2982,18 +2983,20 @@ body.noassign #planModal [data-spitem],
   /* 부서 관리 — 분류 배지 */
   .dm-track{ font-size:10px; font-weight:800; color:var(--muted); background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:2px 8px; margin-left:8px; white-space:nowrap; }
 
-  /* 팝업(모달) 폭 조정 — 내용량에 맞춤 */
-  .modal{ width:440px; }
-  #deptMgrModal .modal{ width:620px; }
-  #dashModal .modal{ width:640px; }
+  /* 팝업(모달) 폭 조정 — 내용량에 맞춤
+     ⚠ 2026-12-14 사용자 상시 지시: **팝업은 작게 잡지 말고 크게크게**.
+        새 팝업을 만들 때도 여기 값들보다 좁게 잡지 말 것. 좁은 화면 대비는 min(…, vw) 으로. */
+  .modal{ width:min(560px,94vw); }
+  #deptMgrModal .modal{ width:min(860px,94vw); }
+  #dashModal .modal{ width:min(900px,94vw); }
   #deptModal .modal, #schedModal .modal, #notifyModal .modal,
-  #noticeEditModal .modal, #historyModal .modal{ width:540px; }
+  #noticeEditModal .modal, #historyModal .modal{ width:min(720px,94vw); }
   /* 마일스톤 설정 — 목록에 날짜 스트립이 들어가 넓혀야 한다 (2026-10-16). 편집칸은 2열. */
 
   #msModal .ms-edit-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
   #msModal .ms-edit-grid > div{ min-width:0; }
   /* 공지 팝업 — 넓게 + 제목/내용 구분선 */
-  #noticePopup .modal{ width:680px; }
+  #noticePopup .modal{ width:min(900px,94vw); }
   #noticePopup .modal h3{ padding-bottom:13px; border-bottom:1px solid var(--line); margin-bottom:16px; font-size:16px; }
   #noticePopup .notice-body{ font-size:14.5px; line-height:1.75; max-height:60vh; }
 
@@ -3422,7 +3425,7 @@ body.noassign #planModal [data-spitem],
   <!-- 🎯 획득처 관리 (2026-12-02, build 2026120207) — 데이터는 deploy/dropplace.json(창을 열 때만 받음) -->
   <!-- 🎮 캐릭터 뷰어 — 원본 게임 리소스(약 2GB)가 들어 있어 웹에 올리지 않는다. 관리자가 「뷰어배포.bat」으로 SVN 배포 폴더에 올린 배포본만 유저가 받는다 (2026-12-03 변경: 각자 갱신 → 관리자 배포) -->
   <div class="modal-bg" id="cvModal">
-    <div class="modal" style="max-width:620px">
+    <div class="modal" style="max-width:min(900px,94vw)">
       <h3>🎮 캐릭터 뷰어</h3>
       <div class="msub">실제 게임 모델 · 모션으로 캐릭터 스킬을 보고, 훈련장에서 PC 판 조작 그대로 써 볼 수 있는 뷰어입니다.<br>
         원본 게임 리소스가 들어 있어 <b>웹에는 올리지 않고 SVN 으로 받습니다.</b> 관리자가 배포한 버전만 보입니다.</div>
@@ -3519,13 +3522,13 @@ body.noassign #planModal [data-spitem],
     </div>
   </div>
   <div class="modal-bg" id="dashModal">
-    <div class="modal" style="width:520px"><h3>대시보드 📊</h3>
+    <div class="modal" style="width:min(900px,94vw)"><h3>대시보드 📊</h3>
       <div class="msub" style="display:flex;align-items:center;gap:8px">마일스톤 <select id="dashMs" style="width:auto;flex:1"></select></div>
       <div id="dashBody"></div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
   </div>
   <div class="modal-bg" id="historyModal">
-    <div class="modal" style="width:480px"><h3>변경 히스토리 🕘</h3>
+    <div class="modal" style="width:min(860px,94vw)"><h3>변경 히스토리 🕘</h3>
       <div class="msub">저장된 시점으로 되돌릴 수 있습니다. 되돌리면 현재 상태도 히스토리에 보관됩니다. (최근 50개 보관)</div>
       <div id="historyList" class="ms-list-wrap" style="max-height:320px"></div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
