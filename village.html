@@ -252,15 +252,23 @@ function labDiffOf(t, who, ed){
 }
 function boardRanges(t, name){            // 그 사람이 담당자로 들어간 부서 칸(완료 아닌 것)의 기간
   const D = t.depts || {}, out = [];
-  Object.keys(D).forEach(k => { const g = D[k]; if(!g || !g.on || g.done || !(g.assignees || []).includes(name)) return; const r = rangeOf(g, name); if(r) out.push(Object.assign({ dep:k }, r)); });
+  Object.keys(D).forEach(k => { const g = D[k]; if(!g || !g.on || asgDone(g, name) || !(g.assignees || []).includes(name)) return; const r = rangeOf(g, name); if(r) out.push(Object.assign({ dep:k }, r)); });
   return out.sort((a, b) => (a.dep === "기획" ? -1 : 0) - (b.dep === "기획" ? -1 : 0));
 }
 /* 그 사람 몫이 끝났는가 — 그 사람이 담당자인 부서 칸이 전부 ✓(seg.done)이면 끝난 것.
    [stated] 2026-12-15 "기획 및 조립 일정이 완료 처리되었는데 말풍선이 노출" → Lab 일정 막대가 남아 있어도 숨긴다.
    담당 칸이 하나도 없으면(보드에 이름 없음) 판단할 근거가 없으니 숨기지 않는다. */
+/* 보드 asgDone 과 같은 규칙 — 부서 완료(seg.done) 이거나, **개별 일정을 가진 사람의 개별 완료**(asgSched[이름].done).
+   ⚠ 2026-12-15 사고: seg.done 만 봐서, 담당자별로 ✓ 한 일감이 계속 「오늘 마감」으로 떴다. */
+function asgDone(seg, name){
+  if(!seg) return false;
+  if(seg.done) return true;
+  const m = seg.asgSched && seg.asgSched[name];
+  return !!(m && YMD.test(m.sd || "") && YMD.test(m.ed || "") && m.done);
+}
 function myPartDone(t, who){
   const D = t.depts || {}, mine = Object.keys(D).filter(k => D[k] && D[k].on && (D[k].assignees || []).includes(who));
-  return mine.length > 0 && mine.every(k => D[k].done);
+  return mine.length > 0 && mine.every(k => asgDone(D[k], who));
 }
 const isAsm = k => /^조립/.test(k), isPlan = k => k === "기획";
 function handoff(t, today){                  // 내가 기획한 일감의 개발 현황 + 조립 인계
