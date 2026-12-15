@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시뮬레이션 요청 · BR</title>
+<style>
+/* ══ 시뮬레이션 요청 — VicSim 케이스를 요청 단위로 조정·승인·실행 (시안 2 · 2026-12-15) ══════════
+   요청 한 건 = 원본 케이스 + 바꾼 값 + 실행 환경. 실행은 **요청자 PC** 의 VicSim 이 한다
+   (PC 의 로컬 중계기 simhelper 가 sim.py 를 돌림). 색은 보드 「슬레이트」 팔레트. */
+:root{
+  --bg:#171c28; --panel:#1f2535; --panel2:#2a3246; --line:#39425a;
+  --text:#eef1f8; --muted:#9fabc4; --accent:#6366f1;
+  --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --hold:#94a3b8; --reset:#f43f5e;
+}
+:root.light{
+  --bg:#f6f7f9; --panel:#ffffff; --panel2:#f3f4f6; --line:#e5e7eb;
+  --text:#111827; --muted:#6b7280; --accent:#2563eb;
+  --ok:#16a34a; --bad:#dc2626; --warn:#b45309; --hold:#64748b; --reset:#e11d48;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.5 Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.top{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
+.top .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.chip.warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);color:var(--warn)}
+.chip.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent);color:var(--ok)}
+.chip.bad{border-color:color-mix(in srgb,var(--bad) 55%,transparent);color:var(--bad)}
+.chip.click{cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn.del{color:var(--bad)}
+.btn.okb{border-color:var(--ok);color:var(--ok)}
+.main{flex:1;display:grid;grid-template-columns:minmax(520px,1fr) minmax(500px,1.1fr);min-height:0}
+.list{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.filters{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:3px 9px;cursor:pointer;font-size:12px;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--text);font-weight:600}
+.seg button+button{border-left:1px solid var(--line)}
+.filters input[type=search]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 9px}
+.tbl{flex:1;overflow:auto}
+table.rq{width:100%;border-collapse:collapse;table-layout:fixed}
+table.rq th{position:sticky;top:0;background:var(--bg);z-index:1;text-align:left;font-weight:600;font-size:11.5px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+table.rq td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rq tbody tr{cursor:pointer}
+table.rq tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
+table.rq tr.sel td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ttl{font-weight:600}
+.sub{color:var(--muted);font-size:11.5px}
+.st{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11.5px;font-weight:600;border:1px solid currentColor}
+.st.open{color:var(--accent)} .st.pending{color:var(--warn)} .st.approved{color:var(--ok)} .st.rejected{color:var(--bad)} .st.done{color:var(--ok)} .st.hold{color:var(--hold)}
+.rs{font-weight:700}
+.rs.passed,.rs.reproduced{color:var(--ok)} .rs.failed,.rs.error,.rs.check_failed{color:var(--bad)} .rs.stopped{color:var(--warn)} .rs.running{color:var(--accent)} .rs.none,.rs.quit,.rs.not_reproduced{color:var(--muted);font-weight:400}
+.risk{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:4px;margin-right:3px}
+.risk.reset{background:color-mix(in srgb,var(--reset) 18%,transparent);color:var(--reset)}
+.risk.cheat{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.det{overflow:auto;min-height:0;padding:14px 18px 40px}
+.det h2{font-size:16px;margin:0;letter-spacing:-.2px}
+.sec{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.sec>.hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:12.5px;flex-wrap:wrap}
+.sec>.hd .sp{flex:1}
+.sec>.bd{padding:10px 12px}
+.frm{display:grid;grid-template-columns:110px 1fr;gap:7px 10px;align-items:center}
+.frm label{color:var(--muted);font-size:12px}
+.frm input,.frm select,.frm textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.frm textarea{resize:vertical;min-height:52px}
+.help{color:var(--muted);font-size:11.5px}
+.frm .help{grid-column:2;margin-top:-4px}
+.note{color:var(--muted);font-size:11.5px}
+.banner{margin-top:10px;border-radius:8px;padding:8px 11px;border:1px solid;font-size:12.5px}
+.banner.reset{border-color:color-mix(in srgb,var(--reset) 60%,transparent);background:color-mix(in srgb,var(--reset) 9%,transparent)}
+.banner.cheat{border-color:color-mix(in srgb,var(--warn) 60%,transparent);background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.banner.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.banner.info{border-color:var(--line);background:var(--panel2)}
+table.mini{border-collapse:collapse;width:100%}
+table.mini th,table.mini td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:12px;vertical-align:top}
+table.mini th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+table.mini td.v{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.was{text-decoration:line-through;color:var(--muted)}
+.chg{color:var(--accent);font-weight:700}
+.lv input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:2px 6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.lv input.changed{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
+.lvwrap{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.grp td{background:var(--panel2);font-weight:700;font-size:11.5px;color:var(--muted)}
+.live{margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 9px;max-height:220px;overflow:auto;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--muted)}
+.runrow td{vertical-align:top}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:7px 14px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;z-index:9}
+.back{display:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:1060px){
+  .main{grid-template-columns:1fr}
+  .list{border-right:0}
+  .main.detail .list{display:none}
+  .main:not(.detail) .det{display:none}
+  .back{display:inline-block}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>🧪 시뮬레이션 요청</h1>
+  <span class="chip click" id="helperChip" title="내 PC 의 VicSim 로컬 중계기(simhelper)">🔌 중계기 확인 중…</span>
+  <span class="chip" id="storeChip">💾 …</span>
+  <button class="btn ghost sm" id="reloadBtn" title="목록 새로 받기 (다른 사람의 요청·승인 반영)">⟳</button>
+  <span class="sp"></span>
+  <label class="chip click" id="apprWrap" title="로컬 모드 전용 — 보드에서 열면 역할(부관리자 이상)로 정해진다"><input type="checkbox" id="apprMode" style="margin:0"> 승인자로 보기</label>
+  <span class="chip click" id="meChip">👤 <span id="meName">—</span></span>
+  <button class="btn ghost sm" id="themeBtn" title="라이트/다크">◐</button>
+  <button class="btn pri" id="newBtn">＋ 새 요청</button>
+</div>
+<div class="main" id="main">
+  <div class="list">
+    <div class="filters">
+      <div class="seg" id="fSt"></div>
+      <input type="search" id="fQ" placeholder="제목 · 케이스 · 요청자 검색">
+    </div>
+    <div class="tbl" id="tbl"></div>
+  </div>
+  <div class="det" id="det"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ═════════════════════════════════════════════════════════════════════════════
+   0. 공통
+   ═════════════════════════════════════════════════════════════════════════════ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now=()=>new Date().toISOString();
+const p2=n=>String(n).padStart(2,"0");
+const fmtAt=s=>{ if(!s) return "—"; const d=new Date(s); return `${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const dur=sec=>{ sec=Math.max(0,Math.round(sec||0)); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return h?`${h}시간 ${m}분`:m?`${m}분 ${s}초`:`${s}초`; };
+function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display="none",2600); }
+const clone=o=>JSON.parse(JSON.stringify(o));
+/* 바꾼 값까지 넣은 케이스의 지문 — 승인은 이 지문에 묶인다(승인 뒤 값을 고치면 승인이 풀린다) */
+function hashOf(o){ const s=JSON.stringify(o); let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(16); }
+function getPath(o,path){ return path.split("/").slice(1).reduce((a,k)=>a==null?a:a[k],o); }
+function setPath(o,path,v){ const ks=path.split("/").slice(1); const last=ks.pop(); const t=ks.reduce((a,k)=>a[k],o); t[last]=v; }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   1. 로컬 중계기 (tools/simhelper) — 내 PC 의 VicSim 과 말하는 유일한 곳
+      http://127.0.0.1 은 HTTPS 페이지에서도 허용되는 예외(ufhelper 와 같은 방식)
+   ═════════════════════════════════════════════════════════════════════════════ */
+const HELPER="http://127.0.0.1:8788";
+const HELP={ ok:false, info:null, cases:null, job:null, err:"" };
+async function hx(path,body){
+  const r=await fetch(HELPER+path, body===undefined?{cache:"no-store"}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:"응답을 읽지 못함"}));
+  if(!r.ok) throw Object.assign(new Error(j.error||("HTTP "+r.status)),{status:r.status,body:j});
+  return j;
+}
+async function pingHelper(reload){
+  const was=HELP.ok;
+  try{ HELP.info=await hx("/ping"); HELP.ok=!!HELP.info.ok; HELP.err=HELP.info.root_ok?"":"VicSim 폴더를 찾지 못함: "+HELP.info.root; }
+  catch(e){ HELP.ok=false; HELP.err="중계기에 연결하지 못했습니다"; }
+  renderHelperChip();
+  if(!HELP.ok) HELP.job=null;                              /* 꺼진 중계기의 지난 실행 상태로 버튼을 그리지 않는다 */
+  if(HELP.ok&&(reload||!HELP.cases)) await loadCases();
+  else if(was!==HELP.ok&&!EDIT){ renderList(); renderDetail(); }
+  return HELP.ok;
+}
+async function loadCases(){
+  try{ const j=await hx("/cases"); HELP.cases={}; j.cases.forEach(c=>HELP.cases[c.id]=c); }
+  catch(e){ HELP.cases=null; toast("케이스 목록을 못 읽었습니다: "+e.message); }
+  renderDetail();
+}
+function renderHelperChip(){
+  const c=$("#helperChip"), j=HELP.job;
+  if(!HELP.ok){ c.className="chip bad click"; c.textContent="🔌 중계기 꺼짐"; c.title=HELP.err+" — tools\\simhelper.bat 을 실행하세요. 클릭하면 다시 확인"; return; }
+  if(HELP.err){ c.className="chip warn click"; c.textContent="🔌 "+HELP.err; return; }
+  c.className="chip ok click";
+  c.textContent= j&&j.state==="running" ? "🔌 내 PC — 실행 중" : `🔌 내 PC 연결 · 케이스 ${HELP.cases?Object.keys(HELP.cases).length:"…"}개`;
+  c.title="VicSim: "+HELP.info.root+"\n파이썬: "+HELP.info.python+"\n중계기 "+HELP.info.ver;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   2. 요청 모델
+   { id,no,title,question,memo, base:케이스 id, baseHash:원본 지문, env:"win"|"pie",
+     ov:{경로:값}, status, requester, approval:{by,at,hash}|null, reject:{by,at,why}|null,
+     runs:[{at,by,env,measure,code,status,why,stopped,run_dir,secs,hash,result}] }
+   상태: open 접수 · pending 승인 대기 · approved 승인 · rejected 반려 · done 완료 · hold 보류
+   ═════════════════════════════════════════════════════════════════════════════ */
+const ST={open:"접수",pending:"승인 대기",approved:"승인됨",rejected:"반려",done:"완료",hold:"보류"};
+const RS={passed:"통과",failed:"실패",stopped:"멈춤",error:"오류",check_failed:"검사 실패",quit:"그만",reproduced:"재현",not_reproduced:"미재현",running:"실행 중"};
+const RUN_KEEP=20;
+let REQ=[], SEL=null, EDIT=false, DRAFT=null, ME="", BUSY="", flt={st:"all",q:""}, onlyChanged=false, leafQ="";
+const NARROW=matchMedia("(max-width:1060px)");
+/* 저장소 — 보드(/sim)에서 열면 서버(/api/sim, 공유), 파일로 열면 이 브라우저(로컬) */
+const API={ mode:"local", me:null, at:0 };
+const isApprover=()=>API.mode==="server" ? !!(API.me&&API.me.approver) : $("#apprMode").checked;
+const canEditReq=r=>API.mode!=="server" || !r.owner || r.owner===API.me.email || API.me.approver;
+const LKEY="br_vicsim_requests_v1", PKEY="br_vicsim_pending";
+function pendingGet(id){ try{ return (JSON.parse(localStorage.getItem(PKEY)||"{}"))[id]||null; }catch(_){ return null; } }
+function pendingSet(id,v){ try{ const m=JSON.parse(localStorage.getItem(PKEY)||"{}"); if(v) m[id]=v; else delete m[id]; localStorage.setItem(PKEY,JSON.stringify(m)); }catch(_){} }
+const strip=it=>{ const o={}; for(const k in it) if(k[0]!=="_") o[k]=it[k]; return o; };
+async function loadAll(){
+  try{
+    const r=await fetch("/api/sim",{credentials:"same-origin",cache:"no-store"});
+    if(r.status===401){ loginWall(); return false; }
+    if(r.ok){ const j=await r.json(); API.mode="server"; API.me=j.me; API.at=Date.now();
+      const keep={}; REQ.forEach(x=>{ if(x._check) keep[x.id]=x._check; });            /* 검사 결과는 이 화면에서만 */
+      REQ=j.items.map(x=>{ if(keep[x.id]) x._check=keep[x.id]; return x; }); ME=j.me.name||j.me.email; return true; }
+  }catch(_){}
+  API.mode="local"; try{ REQ=JSON.parse(localStorage.getItem(LKEY)||"[]"); }catch(_){ REQ=[]; }
+  return true;
+}
+function loginWall(){
+  $("#main").innerHTML=`<div class="empty" style="grid-column:1/-1">보드에 로그인돼 있지 않거나 세션이 끝났습니다.<br><br><a class="btn pri" href="/" target="_blank" rel="noopener">보드에서 로그인</a><br><br><span class="note">로그인한 뒤 이 창을 새로고침해 주세요.</span></div>`;
+}
+/* 한 건 저장. 서버는 ver 로 겹침을 막는다 — 409 면 최신을 받아 again(최신) 을 한 번 더 적용해 다시 쓴다 */
+async function saveItem(it, again){
+  it.updatedAt=now();
+  if(API.mode!=="server"){ const i=REQ.findIndex(x=>x.id===it.id); if(i<0) REQ.push(it); else REQ[i]=it;
+    try{ localStorage.setItem(LKEY,JSON.stringify(REQ)); }catch(e){ toast("저장 실패: "+e.message); return false; } return true; }
+  for(let tryN=0; tryN<2; tryN++){
+    let r, j;
+    try{ r=await fetch("/api/sim",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({item:strip(it),ver:it.ver})});
+         j=await r.json().catch(()=>({})); }
+    catch(e){ toast("저장하지 못했습니다(네트워크) — 다시 시도해 주세요"); return false; }
+    if(r.status===401){ loginWall(); return false; }
+    if(r.ok){ const keep=it._check; const i=REQ.findIndex(x=>x.id===it.id); j.item._check=keep; if(i<0) REQ.push(j.item); else REQ[i]=j.item; return true; }
+    if(r.status===409&&j.item){
+      const i=REQ.findIndex(x=>x.id===it.id); if(i>=0) REQ[i]=j.item;
+      if(again&&tryN===0){ const fresh=clone(j.item); again(fresh); it=fresh; continue; }
+      toast("다른 사람이 먼저 고쳐서 최신 내용으로 바꿨습니다 — 다시 확인해 주세요"); return false;
+    }
+    toast("저장하지 못했습니다: "+(j.error||r.status)); return false;
+  }
+  return false;
+}
+async function deleteItem(id){
+  if(API.mode==="server"){ const r=await fetch("/api/sim?id="+encodeURIComponent(id),{method:"DELETE",credentials:"same-origin"});
+    if(!r.ok){ toast(r.status===403?"요청한 사람이나 부관리자 이상만 지울 수 있습니다":"지우지 못했습니다"); return false; } }
+  REQ=REQ.filter(x=>x.id!==id);
+  if(API.mode!=="server") try{ localStorage.setItem(LKEY,JSON.stringify(REQ)); }catch(_){}
+  return true;
+}
+function renderStoreChip(){
+  const c=$("#storeChip");
+  if(API.mode==="server"){ c.className="chip ok"; c.textContent="💾 본부 공유"; c.title="요청은 보드 서버에 저장되어 모두가 본다. 승인은 부관리자 이상"; $("#apprWrap").style.display="none"; }
+  else { c.className="chip warn"; c.textContent="💾 이 브라우저에만 (로컬)"; c.title="파일로 열었거나 서버에 닿지 않아 이 브라우저에만 저장한다. 공유하려면 보드의 /sim 에서 여세요"; }
+}
+
+function caseOf(r){ const C=HELP.cases&&HELP.cases[r.base]; if(!C) return null;
+  const c=clone(C.case); for(const p in r.ov) setPath(c,p,r.ov[p]);
+  c.name=(C.name||r.base)+` [요청 #${r.no}]`; return c; }
+/* 위험 — 원본 케이스가 계정 초기화에 닿으면 늘 승인. 치트로 가는 값을 바꿨으면 승인 */
+function riskOf(r){
+  const C=HELP.cases&&HELP.cases[r.base]; const out={reset:false,irrev:false,cheatChanged:[],cheatBase:false,known:!!C};
+  if(r.riskSnap&&!C) return r.riskSnap;                  /* 중계기가 꺼졌을 때는 저장해 둔 판정 */
+  if(!C) return out;
+  out.reset=C.risk.includes("reset"); out.irrev=!out.reset&&C.risk.includes("irrev"); out.cheatBase=C.risk.includes("cheat")||C.risk.includes("kill");
+  const lv={}; C.leaves.forEach(l=>lv[l.path]=l);
+  out.cheatChanged=Object.keys(r.ov).filter(p=>lv[p]&&lv[p].cheat);
+  return out;
+}
+const needsApproval=r=>{ const k=riskOf(r); return k.reset||k.irrev||k.cheatChanged.length>0; };
+/* 승인 지문 = 요청이 바꾸는 것(원본 케이스 이름 + 바꾼 값 + 환경). 원본 케이스 내용은 넣지 않는다 —
+   승인자와 요청자의 SVN 리비전이 달라도 승인이 풀리지 않게(원본이 바뀐 것은 따로 ⚠ 로 알린다) */
+const approvalKey=r=>hashOf({base:r.base,ov:r.ov||{},env:r.env});
+function approvedNow(r){ return !!(r.approval&&r.approval.hash===approvalKey(r)); }
+function canRun(r){ return HELP.ok&&!!caseOf(r)&&(!needsApproval(r)||approvedNow(r))&&r.status!=="rejected"; }
+function lastRun(r){ return (r.runs&&r.runs[0])||null; }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   3. 부팅
+   ═════════════════════════════════════════════════════════════════════════════ */
+async function boot(){
+  try{ if(localStorage.getItem("br_sim_theme")==="light") document.documentElement.classList.add("light"); }catch(_){}
+  try{ $("#apprMode").checked=localStorage.getItem("br_sim_appr")==="1"; }catch(_){}
+  ME=await whoAmI();
+  if(!(await loadAll())) return;
+  $("#meName").textContent=ME||"이름 없음"; renderStoreChip();
+  $("#reloadBtn").onclick=async()=>{ if(EDIT){ toast("고치는 중에는 새로 받지 않습니다"); return; } await loadAll(); renderFilters(); renderList(); renderDetail(); toast("목록을 새로 받았습니다"); };
+  document.addEventListener("visibilitychange",async()=>{ if(!document.hidden&&API.mode==="server"&&!EDIT&&Date.now()-API.at>60000){ await loadAll(); renderFilters(); renderList(); renderDetail(); } });
+  $("#newBtn").onclick=newReq;
+  $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_sim_theme",l?"light":"dark"); }catch(_){} };
+  $("#meChip").onclick=()=>{ if(API.mode==="server") return; const v=prompt("요청자 이름",ME||""); if(v!=null){ ME=v.trim(); try{ localStorage.setItem("br_sim_me",ME); }catch(_){} $("#meName").textContent=ME||"이름 없음"; } };
+  $("#apprMode").onchange=()=>{ try{ localStorage.setItem("br_sim_appr",isApprover()?"1":"0"); }catch(_){} renderDetail(); };
+  $("#helperChip").onclick=()=>pingHelper(true);
+  $("#fQ").oninput=e=>{ flt.q=e.target.value.trim(); renderList(); };
+  NARROW.addEventListener("change",()=>renderList());
+  renderFilters(); renderList(); renderDetail();
+  await pingHelper(); await pollJob();
+  setInterval(()=>{ if(!document.hidden) pingHelper(); },15000);
+}
+async function whoAmI(){
+  try{ const r=await fetch("/api/me",{credentials:"same-origin"}); if(r.ok){ const j=await r.json(); if(j&&j.user) return j.user.name||j.user.email; } }catch(_){}
+  try{ return localStorage.getItem("br_sim_me")||""; }catch(_){ return ""; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   4. 목록
+   ═════════════════════════════════════════════════════════════════════════════ */
+function renderFilters(){
+  const cnt=k=>REQ.filter(r=>k==="all"||r.status===k).length;
+  $("#fSt").innerHTML=[["all","전체"]].concat(Object.entries(ST)).map(([k,l])=>`<button data-k="${k}" class="${flt.st===k?"on":""}">${l} <span class="num">${cnt(k)}</span></button>`).join("");
+  $("#fSt").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; flt.st=b.dataset.k; renderFilters(); renderList(); };
+}
+function riskBadges(r){ const k=riskOf(r); return (k.reset?`<span class="risk reset" title="공용 테스트 계정을 되돌릴 수 없이 지운다">초기화</span>`:"")+(k.irrev?`<span class="risk reset" title="케이스·레시피 설명에 「되돌릴 수 없음」이 적힌 행위(장비 회수 등)">비가역</span>`:"")+(k.cheatChanged.length?`<span class="risk cheat" title="치트로 가는 값을 바꿨다">치트 ${k.cheatChanged.length}</span>`:""); }
+function resultCell(r){ const j=HELP.job; if(j&&j.state==="running"&&j.req===r.id) return `<span class="rs running"><span class="spin"></span> 실행 중</span>`;
+  const L=lastRun(r); return L?`<span class="rs ${esc(L.status)}">${esc(RS[L.status]||L.status)}</span>`:`<span class="rs none">미실행</span>`; }
+function renderList(){
+  const q=flt.q.toLowerCase();
+  const rows=REQ.filter(r=>(flt.st==="all"||r.status===flt.st)&&(!q||[r.title,r.base,r.requester,r.baseName].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
+  if(!REQ.length){ $("#tbl").innerHTML=`<div class="empty">아직 요청이 없습니다.<br><br><button class="btn pri" onclick="newReq()">＋ 첫 요청 만들기</button></div>`; return; }
+  if(!rows.length){ $("#tbl").innerHTML=`<div class="empty">조건에 맞는 요청이 없습니다.</div>`; return; }
+  const W=h=>NARROW.matches?"":h;
+  $("#tbl").innerHTML=`<table class="rq"><colgroup><col style="width:42px"><col>${W('<col style="width:72px">')}<col style="width:86px"><col style="width:70px"><col style="width:74px"><col style="width:92px"></colgroup>
+  <thead><tr><th>#</th><th>요청 · 케이스</th>${W("<th>요청자</th>")}<th>위험</th><th>상태</th><th>결과</th><th>최근 실행</th></tr></thead><tbody>`+
+  rows.map(r=>{ const L=lastRun(r), nch=Object.keys(r.ov||{}).length;
+    return `<tr data-id="${r.id}" class="${SEL===r.id?"sel":""}" title="${esc(r.title+"\n"+(r.question||""))}">
+      <td class="num sub">${r.no}</td>
+      <td><div class="ttl">${esc(r.title)}</div><div class="sub">${esc(r.baseName||r.base)} <span class="mono">${esc(r.base)}</span>${nch?` · 값 ${nch}개 바꿈`:""} · ${esc(r.env)}</div></td>
+      ${W(`<td>${esc(r.requester||"—")}</td>`)}
+      <td>${riskBadges(r)||`<span class="sub">—</span>`}</td>
+      <td><span class="st ${r.status}">${ST[r.status]}</span></td>
+      <td>${resultCell(r)}</td>
+      <td class="sub num">${L?`${fmtAt(L.at)}<div>${r.runs.length}회 · ${esc(L.by||"")}</div>`:"—"}</td></tr>`; }).join("")+`</tbody></table>`;
+  $("#tbl").querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=()=>select(tr.dataset.id));
+}
+function select(id){
+  if(EDIT&&!confirm("고치던 내용이 사라집니다. 이동할까요?")) return;
+  EDIT=false; DRAFT=null; SEL=id; $("#main").classList.add("detail"); renderList(); renderDetail(); $("#det").scrollTop=0;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   5. 상세 (보기)
+   ═════════════════════════════════════════════════════════════════════════════ */
+function cur(){ return EDIT?DRAFT:REQ.find(r=>r.id===SEL); }
+function renderDetail(){
+  const el=$("#det"), r=cur();
+  if(!r){ el.innerHTML=guideHtml(); return; }
+  if(EDIT){ el.innerHTML=editHtml(r); bindEdit(r); return; }
+  const C=HELP.cases&&HELP.cases[r.base], k=riskOf(r), c=caseOf(r);
+  const baseMoved=C&&r.baseHash&&r.baseHash!==hashOf(C.case);
+  const j=HELP.job, mine=j&&j.req===r.id, running=j&&j.state==="running";
+  el.innerHTML=`
+  <div class="row"><button class="btn sm back" onclick="back()">← 목록</button><span class="sub num">#${r.no}</span>
+    <h2 style="flex:1;min-width:0">${esc(r.title)}</h2>
+    ${canEditReq(r)?`<button class="btn sm ghost del" onclick="delReq()" ${mine&&running?"disabled":""}>삭제</button><button class="btn" onclick="startEdit()" ${mine&&running?"disabled":""}>고치기</button>`:`<span class="note" title="요청한 사람과 부관리자 이상만 고칠 수 있습니다">🔒 ${esc(r.requester||"")}의 요청</span>`}</div>
+  <div class="row" style="margin-top:6px">${["open","done","hold"].includes(r.status)?"":`<span class="st ${r.status}">${ST[r.status]}</span>`}
+    <div class="seg" id="f_st">${["open","done","hold"].map(s=>`<button data-k="${s}" class="${r.status===s?"on":""}">${ST[s]}</button>`).join("")}</div>
+    <span class="sub">${esc(r.requester||"—")} · 만든 날 ${fmtAt(r.createdAt)} · 고친 날 ${fmtAt(r.updatedAt)}</span></div>
+  ${r.question?`<div style="margin-top:10px;white-space:pre-wrap">${esc(r.question)}</div>`:""}
+  ${r.memo?`<div class="note" style="margin-top:4px;white-space:pre-wrap">📝 ${esc(r.memo)}</div>`:""}
+
+  <div class="sec"><div class="hd">케이스 <span class="mono">${esc(r.base)}</span> <span class="note">${esc(r.env==="pie"?"에디터 PIE":"Windows 패키지")}</span><span class="sp"></span>
+    ${C?"":`<span class="chip bad">${HELP.ok?"원본 케이스가 없음":"중계기가 꺼져 원본을 못 읽음"}</span>`}</div>
+    <div class="bd">
+      <div><b>${esc(C?C.name:r.baseName||r.base)}</b></div>
+      ${C&&(C.goal||C.desc)?`<div class="note" style="margin-top:2px">${esc(C.goal||"")} ${esc((C.desc||"").slice(0,220))}${(C.desc||"").length>220?"…":""}</div>`:""}
+      ${baseMoved?`<div class="banner cheat">⚠ 요청을 만든 뒤 원본 케이스가 바뀌었습니다(SVN 갱신 등). 바꾼 값이 아직 맞는지 고치기에서 확인하세요.</div>`:""}
+      ${diffHtml(r,C)}
+      ${approvalHtml(r,k)}
+    </div></div>
+
+  <div class="sec"><div class="hd">내 PC 에서 실행 <span class="sp"></span>
+      <button class="btn" id="chkBtn" ${!c||!HELP.ok||BUSY?"disabled":""} title="sim.py check — 이름·인자·조건·실측 도장을 미리 본다">${BUSY==="check"?`<span class="spin"></span> 검사 중`:"검사"}</button>
+      <button class="btn pri" id="runBtn" ${!canRun(r)||running||BUSY?"disabled":""} title="${esc(runBlockWhy(r,running))}">▶ 실행</button></div>
+    <div class="bd">${liveHtml(r)}${checkHtml(r)}</div></div>
+
+  <div class="sec"><div class="hd">실행 기록 <span class="note">최근 ${RUN_KEEP}개 · 결과 원본은 실행한 PC 의 VicSim runs/ 폴더</span></div>
+    <div class="bd" style="padding:0">${runsHtml(r)}</div></div>`;
+  bindView(r);
+}
+function runBlockWhy(r,running){
+  if(!HELP.ok) return "내 PC 중계기가 꺼져 있습니다";
+  if(!caseOf(r)) return "원본 케이스를 읽지 못했습니다";
+  if(r.status==="rejected") return "반려된 요청입니다 — 고친 뒤 다시 승인 요청";
+  if(needsApproval(r)&&!approvedNow(r)) return "승인이 필요합니다";
+  if(running) return "이 PC 에서 다른 실행이 돌고 있습니다";
+  return "이 PC 의 VicSim 으로 실행합니다";
+}
+function diffHtml(r,C){
+  const ps=Object.keys(r.ov||{});
+  if(!ps.length) return `<div class="note" style="margin-top:8px">바꾼 값 없음 — 원본 케이스 그대로 돌립니다.</div>`;
+  const lv={}; (C?C.leaves:[]).forEach(l=>lv[l.path]=l);
+  for(const p of ps) if(!lv[p]&&r.ovMeta&&r.ovMeta[p]) lv[p]=r.ovMeta[p];      /* 중계기가 꺼져도 저장해 둔 원래 값으로 */
+  return `<table class="mini" style="margin-top:8px"><tr><th>바꾼 값</th><th>원래</th><th>바꾼 값</th></tr>${ps.map(p=>{ const l=lv[p];
+    return `<tr><td>${esc(l?l.label:p)} ${l&&l.cheat?`<span class="risk cheat">치트</span>`:""}<div class="sub mono">${esc(p)}</div></td><td class="v was">${esc(JSON.stringify(l?l.value:"?"))}</td><td class="v chg">${esc(JSON.stringify(r.ov[p]))}</td></tr>`; }).join("")}</table>`;
+}
+function approvalHtml(r,k){
+  if(!k.known&&!r.riskSnap) return "";
+  const why=[]; if(k.reset) why.push("<b>계정 초기화</b> — 이 케이스는 실행한 PC 의 테스트 계정을 프롤로그로 되돌립니다(되돌릴 수 없음)");
+  if(k.irrev) why.push("<b>되돌릴 수 없는 행위</b> — 케이스·레시피 설명에 「되돌릴 수 없음」이 적힌 행위(장비 회수 등)를 합니다");
+  if(k.cheatChanged.length) why.push(`<b>치트 값 변경 ${k.cheatChanged.length}건</b> — 지급량·퀘스트 점프 등 치트로 가는 값을 바꿨습니다`);
+  if(!why.length) return `<div class="banner ok">✔ 승인 없이 실행할 수 있습니다${k.cheatBase?" — 원본 케이스에 이미 있는 치트(지급·점프·처치)는 그대로 씁니다":""}.</div>`;
+  const ok=approvedNow(r), wasApproved=r.approval&&!ok;
+  let tail="";
+  if(ok) tail=`<div style="margin-top:6px">✔ 승인: <b>${esc(r.approval.by)}</b> · ${fmtAt(r.approval.at)}</div>`;
+  else if(r.status==="rejected"&&r.reject) tail=`<div style="margin-top:6px;color:var(--bad)">✖ 반려: ${esc(r.reject.by)} · ${fmtAt(r.reject.at)}${r.reject.why?" — "+esc(r.reject.why):""}</div>`;
+  else tail=`<div style="margin-top:6px">${wasApproved?"⚠ 승인 뒤 값이 바뀌어 승인이 풀렸습니다. ":""}승인 대기 — 부관리자 이상이 승인해야 실행할 수 있습니다.</div>`;
+  const acts=isApprover()&&!ok?`<div class="row" style="margin-top:8px"><button class="btn okb sm" onclick="approve()">승인</button><button class="btn sm del" onclick="reject()">반려</button><span class="note">승인은 지금 값에 묶입니다 — 값을 고치면 다시 승인해야 합니다</span></div>`
+          :isApprover()&&ok?`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="unapprove()">승인 취소</button></div>`:"";
+  return `<div class="banner ${k.reset||k.irrev?"reset":"cheat"}">${why.map(w=>"⚠ "+w).join("<br>")}${tail}${acts}</div>`;
+}
+function liveHtml(r){
+  const j=HELP.job; if(!j||j.req!==r.id) return HELP.ok?"":`<div class="banner info">이 PC 의 중계기가 꺼져 있습니다. <span class="mono">tools\\simhelper.bat</span> 을 실행하면 이 PC 에서 돌릴 수 있습니다.</div>`;
+  if(j.state==="running"){ const el=(Date.now()/1000-j.started);
+    return `<div class="row"><span class="rs running"><span class="spin"></span> 실행 중</span><span class="sub num">${dur(el)} · ${esc(j.env)}${j.measure?" · 실측 모드":""} · ${esc(j.run_dir||"실행 폴더 기다리는 중")}</span><span class="sp" style="flex:1"></span>
+      <button class="btn sm" onclick="stopRun(false)" title="하던 작은 레시피가 끝나면 멈춘다">멈춰</button><button class="btn sm del" onclick="stopRun(true)" title="기다리지 않는다(Ctrl+C 와 같음)">바로 멈춰</button></div>
+      <div class="live">${esc((j.log||[]).slice(-14).map(logLine).join("\n")||j.out||"…")}</div>`; }
+  if(j.state==="done"&&j.result&&j.result.status==="stopped")
+    return `<div class="banner cheat">멈춘 실행의 게임이 아직 켜져 있을 수 있습니다. 확인을 마쳤으면 <button class="btn sm" onclick="quitRun()">그만(정리하고 끔)</button></div>`;
+  return "";
+}
+/* runner.log 한 줄(JSON 사건) → 사람이 읽는 줄. 모르는 모양이면 그대로 */
+function logLine(s){ try{ const o=JSON.parse(s); const t=String(o.t||"").slice(11,19);
+  const what=o.recipe||o.name||o.call||o.small||""; const tail=o.reason||o.why||o.result||(o.ok===false?"안 됨":"");
+  return [t,o.ev,what,tail].filter(Boolean).join("  "); }catch(_){ return s; } }
+function checkHtml(r){
+  const k=r._check; if(!k) return `<div class="note" style="margin-top:6px">실행 전에 「검사」로 이름·인자·조건·실측 도장을 확인합니다. 도장이 없는 레시피가 있으면 실행은 자동으로 <b>실측 모드(--measure)</b>로 돕니다.</div>`;
+  if(!k.result) return `<div class="banner reset" style="margin-top:8px">검사를 끝내지 못했습니다 (코드 ${k.code})<div class="live">${esc((k.stderr||"").split("\n").slice(-8).join("\n"))}</div></div>`;
+  const x=k.result;
+  return `<div class="banner ${x.ok?"ok":"reset"}" style="margin-top:8px">${x.ok?"✔ 검사 통과":"✖ 검사 실패 "+(x.errors||[]).length+"건"} · ${fmtAt(k.at)}
+    ${(x.errors||[]).length?`<ul style="margin:4px 0 0 18px">${x.errors.slice(0,12).map(e=>`<li>${esc(typeof e==="string"?e:JSON.stringify(e))}</li>`).join("")}</ul>`:""}
+    ${(x.unmeasured||[]).length?`<div style="margin-top:4px">실측 도장 없음 ${x.unmeasured.length}개 → 실행은 실측 모드로: <span class="mono">${esc(x.unmeasured.slice(0,8).join(", "))}${x.unmeasured.length>8?" …":""}</span></div>`:""}
+    <div class="note mono" style="margin-top:4px">${esc(k.case_file||"")}</div></div>`;
+}
+function stoppedTxt(sa){ if(!sa) return ""; try{ return Object.entries(sa).map(([seat,v])=>`${seat}: ${v.reason||""}${v.small?" · "+v.small:""}${v.recipe?" · "+v.recipe:""}`).join(" / "); }catch(_){ return JSON.stringify(sa).slice(0,200); } }
+function runsHtml(r){
+  if(!(r.runs||[]).length) return `<div class="note" style="padding:10px 12px">아직 실행하지 않았습니다.</div>`;
+  const n=r.runs.length;
+  return `<table class="mini"><tr><th>차수</th><th>시각 · 실행자</th><th>결과</th><th>멈춘 자리 · 까닭</th><th>실행 폴더</th></tr>${r.runs.map((x,i)=>`<tr class="runrow">
+    <td class="num">${n-i}차${x.hash&&i<n-1&&x.hash!==r.runs[i+1].hash?` <span class="note" title="이전 실행과 케이스 값이 다르다">값↺</span>`:""}</td>
+    <td class="num">${fmtAt(x.at)} · ${esc(x.by||"—")}<div class="sub">${esc(x.env)}${x.measure?" · 실측":""} · ${dur(x.secs)}</div></td>
+    <td><span class="rs ${esc(x.status)}">${esc(RS[x.status]||x.status||"?")}</span>${x.code!=null?`<div class="sub">종료 코드 ${x.code}</div>`:""}</td>
+    <td>${esc(x.why||"")}${x.stopped?`<div class="sub">${esc(x.stopped)}</div>`:""}${x.crashes?`<div class="sub" style="color:var(--bad)">크래시 ${x.crashes}건</div>`:""}</td>
+    <td class="mono sub">${esc(x.run_dir||"—")}</td></tr>`).join("")}</table>`;
+}
+function guideHtml(){
+  return `<div class="empty" style="text-align:left;max-width:600px;margin:24px auto">
+  <h2 style="font-size:16px;color:var(--text)">요청 한 건 = VicSim 케이스 한 번 실행</h2>
+  <ol style="line-height:1.9">
+    <li><b>＋ 새 요청</b> — 원본 케이스를 고르고, 바꿀 값(params · 반복 회차 · 단계 인자)을 바꾼다</li>
+    <li><b>승인</b> — 계정 초기화가 든 케이스, 치트 값을 바꾼 요청은 부관리자 이상이 승인해야 돈다</li>
+    <li><b>검사 → ▶ 실행</b> — 요청자 PC 의 VicSim 이 실제 게임을 켜고 돌린다(중계기 필요)</li>
+    <li><b>결과</b> — 통과 · 실패 · 멈춘 자리가 실행 기록으로 쌓인다. 고쳐서 다시 돌리면 나란히 남는다</li>
+  </ol>
+  <div class="banner info">처음이면 이 PC 에서 <span class="mono">tools\\simhelper.bat</span> 을 실행하세요. 브라우저에서 <span class="mono">http://127.0.0.1:8788/ping</span> 이 열리면 준비된 것입니다.</div></div>`;
+}
+function bindView(r){
+  const s=$("#f_st"); if(s) s.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(!canEditReq(r)){ toast("요청한 사람과 부관리자 이상만 상태를 바꿀 수 있습니다"); return; } r.status=b.dataset.k; touch(r); };
+  const cb=$("#chkBtn"); if(cb) cb.onclick=()=>doCheck(r);
+  const rb=$("#runBtn"); if(rb) rb.onclick=()=>doRun(r);
+}
+async function touch(r,again){ await saveItem(r,again); renderFilters(); renderList(); renderDetail(); }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   6. 편집 — 원본 케이스 + 바꾼 값(ov). 케이스 구조는 못 바꾼다(steps 조립은 2단계)
+   ═════════════════════════════════════════════════════════════════════════════ */
+function newReq(){
+  if(EDIT&&!confirm("고치던 내용이 사라집니다. 새로 만들까요?")) return;
+  if(!ME){ const v=prompt("요청자 이름을 적어 주세요 (이 브라우저에 기억합니다)",""); if(v){ ME=v.trim(); try{ localStorage.setItem("br_sim_me",ME); }catch(_){} $("#meName").textContent=ME; } }
+  const no=API.mode==="server"?"새":REQ.reduce((m,r)=>Math.max(m,r.no||0),0)+1;      /* 서버 모드는 저장할 때 서버가 번호를 준다 */
+  DRAFT={ id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), no, title:"", question:"", memo:"", base:"", baseName:"", baseHash:"", env:"win", ov:{},
+          status:"open", requester:ME||"", approval:null, reject:null, createdAt:now(), updatedAt:now(), runs:[], _new:true };
+  EDIT=true; SEL=DRAFT.id; leafQ=""; onlyChanged=false; $("#main").classList.add("detail"); renderList(); renderDetail();
+}
+function startEdit(){ const r=REQ.find(x=>x.id===SEL); DRAFT=clone(r); delete DRAFT._check; EDIT=true; leafQ=""; onlyChanged=false; renderDetail(); }
+function cancelEdit(){ const wasNew=DRAFT&&DRAFT._new; EDIT=false; DRAFT=null; if(wasNew){ SEL=null; $("#main").classList.remove("detail"); } renderList(); renderDetail(); }
+function back(){ if(EDIT&&!confirm("고치던 내용이 사라집니다. 목록으로 갈까요?")) return; EDIT=false; DRAFT=null; $("#main").classList.remove("detail"); renderDetail(); }
+const WHERE={params:"params",case:"케이스",needs:"needs (시작 조건 · 채움)",setup:"setup",steps:"steps",cleanup:"cleanup",cheats:"cheats (처치 치트)"};
+function editHtml(r){
+  const cases=HELP.cases?Object.values(HELP.cases):null, C=cases&&HELP.cases[r.base];
+  const k=riskOf(r);
+  let leafTbl="";
+  if(C){
+    const q=leafQ.toLowerCase(); let lastW="";
+    const rows=C.leaves.filter(l=>(!onlyChanged||l.path in r.ov)&&(!q||(l.label+" "+l.path+" "+JSON.stringify(l.value)).toLowerCase().includes(q)));
+    leafTbl=`<div class="row" style="margin:8px 0 6px"><input type="search" id="lq" placeholder="값 · 레시피 이름 찾기" value="${esc(leafQ)}" style="flex:1;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px">
+      <label class="note"><input type="checkbox" id="onlyCh" ${onlyChanged?"checked":""}> 바꾼 것만</label><span class="note num">${rows.length}/${C.leaves.length}칸</span>
+      ${Object.keys(r.ov).length?`<button class="btn sm" id="resetOv">모두 원래대로</button>`:""}</div>
+    <div class="lvwrap"><table class="mini lv"><tr><th style="width:44%">어디 · 무엇</th><th>값</th></tr>${rows.map(l=>{
+      const g=l.where!==lastW?`<tr class="grp"><td colspan="2">${esc(WHERE[l.where]||l.where)}</td></tr>`:""; lastW=l.where;
+      const ch=l.path in r.ov, v=ch?r.ov[l.path]:l.value;
+      return g+`<tr><td>${esc(l.label)} ${l.cheat?`<span class="risk cheat" title="이 값을 바꾸면 승인이 필요합니다">치트</span>`:""}<div class="sub mono">${esc(l.path)}</div></td>
+        <td><input data-lp="${esc(l.path)}" data-ty="${typeof l.value}" class="${ch?"changed":""}" value="${esc(v)}">${ch?`<div class="sub">원래 <span class="was mono">${esc(l.value)}</span></div>`:""}</td></tr>`; }).join("")||`<tr><td colspan="2" class="note">맞는 칸이 없습니다.</td></tr>`}</table></div>`;
+  }
+  return `
+  <div class="row"><button class="btn sm back" onclick="back()">← 목록</button><span class="sub num">#${r.no}</span>
+    <h2 style="flex:1">${r._new?"새 요청":"요청 고치기"}</h2>
+    <button class="btn" onclick="cancelEdit()">취소</button><button class="btn pri" id="saveBtn">저장</button></div>
+  <div class="sec"><div class="hd">요청</div><div class="bd frm">
+    <label>제목</label><input id="f_title" value="${esc(r.title)}" placeholder="예: 스톤 드레이크 I — 요청서 3장으로 3회">
+    <label>질문 · 의도</label><textarea id="f_q" placeholder="무엇을 확인하고 싶은가, 어떻게 나와야 의도대로인가">${esc(r.question)}</textarea>
+    <label>메모</label><textarea id="f_memo" style="min-height:36px" placeholder="결론 · 후속 조치">${esc(r.memo)}</textarea>
+  </div></div>
+  <div class="sec"><div class="hd">케이스 · 값 <span class="sp"></span><span class="note">구조(steps 순서·레시피)는 그대로, 값만 바꿉니다</span></div><div class="bd">
+    ${!cases?`<div class="banner reset">내 PC 중계기가 꺼져 있어 케이스 목록을 읽을 수 없습니다. <span class="mono">tools\\simhelper.bat</span> 을 실행한 뒤 <button class="btn sm" onclick="pingHelper(true)">다시 확인</button></div>`:`
+    <div class="frm">
+      <label>원본 케이스</label><select id="f_base"><option value="">— 고르세요 —</option>${cases.sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko")).map(c=>`<option value="${esc(c.id)}" ${c.id===r.base?"selected":""}>${esc(c.name||c.id)} · ${esc(c.id)}${c.risk.includes("reset")?" ⚠초기화":c.risk.includes("irrev")?" ⚠비가역":""}</option>`).join("")}</select>
+      <label>환경</label><select id="f_env"><option value="win" ${r.env==="win"?"selected":""}>Windows 패키지 (win)</option><option value="pie" ${r.env==="pie"?"selected":""}>에디터 PIE (pie)</option></select>
+    </div>
+    ${C?`<div class="note" style="margin-top:6px">${esc(C.goal||"")} ${esc(C.desc||"")}</div>`:""}
+    ${C?approvalHint(k):""}
+    ${leafTbl}`}
+  </div></div>`;
+}
+function approvalHint(k){
+  if(k.reset) return `<div class="banner reset">⚠ 이 케이스는 <b>계정 초기화</b>에 닿습니다 — 값을 안 바꿔도 승인이 필요합니다.</div>`;
+  if(k.irrev) return `<div class="banner reset">⚠ 이 케이스는 <b>되돌릴 수 없는 행위</b>(설명에 명시)를 합니다 — 값을 안 바꿔도 승인이 필요합니다.</div>`;
+  if(k.cheatChanged.length) return `<div class="banner cheat">⚠ 치트로 가는 값을 ${k.cheatChanged.length}개 바꿨습니다 — 저장하면 승인 대기가 됩니다.</div>`;
+  return `<div class="banner ok">치트 표시(<span class="risk cheat">치트</span>)가 없는 값만 바꾸면 승인 없이 바로 돌릴 수 있습니다.</div>`;
+}
+function pullForm(){ const t=$("#f_title"); if(!t) return; DRAFT.title=t.value; DRAFT.question=$("#f_q").value; DRAFT.memo=$("#f_memo").value; }
+function bindEdit(r){
+  $("#saveBtn").onclick=saveEdit;
+  const b=$("#f_base"); if(b) b.onchange=()=>{ pullForm(); if(Object.keys(DRAFT.ov).length&&!confirm("케이스를 바꾸면 바꾼 값이 모두 지워집니다.")){ b.value=DRAFT.base; return; }
+    DRAFT.base=b.value; DRAFT.ov={}; const C=HELP.cases[b.value]; DRAFT.baseName=C?C.name:""; DRAFT.baseHash=C?hashOf(C.case):""; renderDetail(); };
+  const e=$("#f_env"); if(e) e.onchange=()=>{ DRAFT.env=e.value; };
+  const lq=$("#lq"); if(lq) lq.oninput=()=>{ pullForm(); leafQ=lq.value; const pos=lq.selectionStart; renderDetail(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); };
+  const oc=$("#onlyCh"); if(oc) oc.onchange=()=>{ pullForm(); onlyChanged=oc.checked; renderDetail(); };
+  const ro=$("#resetOv"); if(ro) ro.onclick=()=>{ pullForm(); DRAFT.ov={}; renderDetail(); };
+  document.querySelectorAll("[data-lp]").forEach(inp=>inp.onchange=()=>{
+    if(!EDIT||!DRAFT||!inp.isConnected) return; pullForm();
+    const C=HELP.cases[DRAFT.base]; const l=C.leaves.find(x=>x.path===inp.dataset.lp); if(!l) return;
+    let v=inp.value;
+    if(inp.dataset.ty==="number"){ if(v.trim()===""||isNaN(+v)){ toast("숫자만 넣을 수 있습니다 — "+l.label); inp.value=l.path in DRAFT.ov?DRAFT.ov[l.path]:l.value; return; } v=+v; }
+    if(v===l.value) delete DRAFT.ov[l.path]; else DRAFT.ov[l.path]=v;
+    renderDetail();
+  });
+}
+async function saveEdit(){
+  pullForm(); DRAFT.title=DRAFT.title.trim();
+  if(!DRAFT.title){ toast("제목을 적어 주세요"); $("#f_title").focus(); return; }
+  if(!DRAFT.base){ toast("원본 케이스를 고르세요"); return; }
+  const isNew=DRAFT._new; delete DRAFT._new;
+  const k=riskOf(DRAFT); DRAFT.riskSnap=k;
+  const Cb=HELP.cases&&HELP.cases[DRAFT.base]; if(Cb){ DRAFT.ovMeta={}; Cb.leaves.forEach(l=>{ if(l.path in DRAFT.ov) DRAFT.ovMeta[l.path]={label:l.label,value:l.value,cheat:l.cheat}; }); }                       /* 중계기가 없는 사람도 목록에서 위험을 보게 */
+  if(needsApproval(DRAFT)){ if(!approvedNow(DRAFT)&&!["done","hold"].includes(DRAFT.status)) DRAFT.status="pending"; }
+  else if(["pending","approved","rejected"].includes(DRAFT.status)) DRAFT.status="open";
+  if(DRAFT.status==="rejected") DRAFT.status="pending";           /* 고쳐서 저장 = 다시 승인 요청 */
+  DRAFT.updatedAt=now();
+  const it=DRAFT; if(!(await saveItem(it))){ if(isNew) it._new=true; return; }
+  EDIT=false; DRAFT=null; renderFilters(); renderList(); renderDetail(); toast("저장했습니다");
+}
+async function delReq(){
+  const r=REQ.find(x=>x.id===SEL); if(!r||!confirm(`#${r.no} 「${r.title}」 을 지울까요? 실행 기록도 함께 지워집니다.\n(실행한 PC 의 runs/ 폴더와 local/cases/req_${r.id}.json 은 남습니다)`)) return;
+  if(!(await deleteItem(SEL))) return; SEL=null; $("#main").classList.remove("detail"); renderFilters(); renderList(); renderDetail();
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   7. 승인 — 부관리자 이상(공유 저장소를 붙이면 서버가 판정). 승인은 케이스 지문에 묶인다
+   ═════════════════════════════════════════════════════════════════════════════ */
+async function approve(){ const r=REQ.find(x=>x.id===SEL);
+  r.approval={by:ME||"승인자",at:now(),hash:approvalKey(r)}; r.reject=null; r.status="approved"; await touch(r); toast("승인했습니다"); }
+async function reject(){ const r=REQ.find(x=>x.id===SEL); const why=prompt("반려 까닭 (요청자에게 보입니다)",""); if(why==null) return;
+  r.reject={by:ME||"승인자",at:now(),why:why.trim()}; r.approval=null; r.status="rejected"; await touch(r); }
+async function unapprove(){ const r=REQ.find(x=>x.id===SEL); r.approval=null; r.status="pending"; await touch(r); }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   8. 검사 · 실행 · 결과 받기
+   ═════════════════════════════════════════════════════════════════════════════ */
+async function doCheck(r){
+  const c=caseOf(r); if(!c) return; BUSY="check"; renderDetail();
+  try{ const k=await hx("/check",{req:r.id,case:c,env:r.env}); r._check={...k,at:now(),hash:hashOf(c)}; }
+  catch(e){ r._check={code:-1,stderr:e.message,at:now()}; }
+  BUSY=""; renderDetail();
+}
+async function doRun(r){
+  if(!canRun(r)) return;
+  const c=caseOf(r); BUSY="run"; renderDetail();
+  try{
+    let k=r._check&&r._check.result; const fresh=r._check&&r._check.hash===hashOf(c);
+    if(!k||!fresh){ const x=await hx("/check",{req:r.id,case:c,env:r.env}); r._check={...x,at:now(),hash:hashOf(c)}; k=x.result; }
+    if(!k||!k.ok){ BUSY=""; renderDetail(); toast("검사를 통과하지 못해 실행하지 않았습니다"); return; }
+    const measure=(k.unmeasured||[]).length>0;
+    if(!confirm(`이 PC 에서 실제 게임을 켜고 돌립니다.\n\n케이스: ${c.name}\n환경: ${r.env}${measure?"\n실측 모드(--measure): 도장 없는 레시피 "+k.unmeasured.length+"개":""}${riskOf(r).reset?"\n\n⚠ 이 PC 의 테스트 계정이 초기화됩니다(되돌릴 수 없음)":""}\n\n도는 동안 게임 창을 건드리지 마세요. 진행할까요?`)){ BUSY=""; renderDetail(); return; }
+    HELP.job=await hx("/run",{req:r.id,case:c,env:r.env,measure});
+    pendingSet(r.id,{hash:hashOf(c),measure,env:r.env,by:ME});
+    toast("실행을 시작했습니다");
+  }catch(e){ toast(e.status===409?"이 PC 에서 이미 다른 실행이 돌고 있습니다":("실행하지 못했습니다: "+e.message)); }
+  BUSY=""; renderList(); renderDetail(); pollJob();
+}
+/* 실행 상태 — 돌 때만 2초마다(로컬 요청이라 Cloudflare 한도와 무관). 끝나면 그 요청에 기록 한 줄 */
+let pollT=0;
+async function pollJob(){
+  clearTimeout(pollT);
+  if(!HELP.ok) return;
+  try{ HELP.job=await hx("/job"); }catch(_){ return; }
+  const j=HELP.job;
+  if(j.state==="done"&&j.req) await recordJob(j);
+  renderHelperChip(); renderList(); if(!EDIT) renderDetail();
+  if(j.state==="running") pollT=setTimeout(pollJob, document.hidden?10000:2000);
+}
+async function recordJob(j){
+  const r=REQ.find(x=>x.id===j.req); if(!r) return;
+  const key=String(j.started); if((r.runs||[]).some(x=>x.key===key)) return;     /* 페이지를 다시 열어도 한 번만 */
+  const res=j.result||{}, fin=j.final||{};
+  const pr=pendingGet(r.id)||{};
+  const row={ key, at:new Date(j.started*1000).toISOString(), by:pr.by||ME, env:j.env, measure:!!j.measure, code:j.code,
+            status:res.status||fin.status||(j.code===0?"passed":"error"), why:res.why||fin.why||fin.error||"",
+            stopped:stoppedTxt(res.stopped_at||fin.stopped_at), crashes:(res.crashes||[]).length||0,
+            run_dir:j.run_dir||res.run_dir||"", secs:(j.ended||j.started)-j.started, hash:pr.hash||"", rounds:res.rounds??null };
+  /* 결과 원본(result.json)은 PC 의 runs/ 에 있다 — 서버에는 요약만(행 크기 · 무료 D1) */
+  const add=x=>{ if((x.runs||[]).some(y=>y.key===key)) return; x.runs=[row].concat(x.runs||[]).slice(0,RUN_KEEP); };
+  add(r); pendingSet(r.id,null);
+  await saveItem(r, add); renderFilters();
+  toast(`#${r.no} 실행 끝 — ${RS[row.status]||row.status}`);
+}
+async function stopRun(now_){ if(now_&&!confirm("바로 멈출까요? 하던 작은 레시피가 '안 됨'으로 끝납니다.")) return;
+  try{ await hx("/stop",{now:!!now_}); toast(now_?"바로 멈춤을 보냈습니다":"멈춤을 보냈습니다 — 하던 작은 레시피가 끝나면 멈춥니다"); }catch(e){ toast("멈추지 못했습니다: "+e.message); } }
+async function quitRun(){ if(!confirm("멈춘 실행을 정리(cleanup)하고 게임을 끕니다.")) return;
+  try{ await hx("/quit",{}); toast("그만을 보냈습니다"); }catch(e){ toast("실패: "+e.message); } pollJob(); }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&HELP.job&&HELP.job.state==="running") pollJob(); });
+boot();
+</script>
+</body>
+</html>

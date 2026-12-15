@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121505;
+const APP_BUILD = 2026121506;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -55,6 +55,8 @@ async function ensureDb(env){
      별도 표가 필요했다. 표를 처음 만들 때 last_seen 으로 1인 1건만 씨딩한다(소급 불가). */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS visit_days (email TEXT NOT NULL, d TEXT NOT NULL, PRIMARY KEY (email, d))").run();
   try{ await env.DB.prepare("INSERT OR IGNORE INTO visit_days (email,d) SELECT email, date(last_seen,'+9 hours') FROM users WHERE last_seen IS NOT NULL").run(); }catch(_){}
+  /* 시뮬레이션 요청(2026-12-15) — 요청 1건 = 행 1개(통째 JSON). 목록은 열 때 1회, 쓰기는 건별. 폴링 없음 */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sim_requests (id TEXT PRIMARY KEY, no INTEGER, owner TEXT, data TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1, updated_at TEXT, updated_by TEXT)").run();
   DB_READY = true;
 }
 /* 표/열이 없어서 실패한 경우에만 ensureDb 후 1회 재시도 */
@@ -963,6 +965,73 @@ async function handleApi(request, env, url, ctx){
      · 월별 '접속자' = 그 달에 한 번이라도 들어온 **고유 인원**, '접속 일수' = 행 수(인원 x 날)
      · 합계의 '접속자' 도 전체 기간 **고유 인원**이라 월별 합과 다르다(같은 사람이 여러 달 등장).
      집계 쿼리 4개뿐이고 열어 볼 때만 돈다 — 무료 읽기 한도(2,500만/일)에 영향 없음. */
+  /* ===== 시뮬레이션 요청 (2026-12-15, build 2026121506) =========================================
+     [stated] "요청 리스트를 작성하여 건바이건으로 시뮬레이터를 돌릴 수 있는 기반" · "실제 게임이 구동" ·
+              "요청자 각자 PC" · "되돌릴 수 없는 조작은 승인 후 실행"  → 페이지 /sim, 실행은 PC 의 simhelper(SVN)
+     권한(서버가 덮어쓴다 — 거부 대신 덮어쓰기 패턴, roles):
+       · 누구나(로그인) 새 요청을 만든다. 주인 = 만든 사람
+       · 주인 · 부관리자 이상만 내용을 고친다. 그 밖의 사람은 **실행 기록(runs)만** 더할 수 있다(남의 요청을 내 PC 로 돌림)
+       · 승인 · 반려(approval · reject · 상태 approved/rejected)는 **부관리자 이상만**
+       · 지우기는 주인 · 부관리자 이상
+     요청 수: 페이지 열 때 GET 1회 + 행동마다 PUT 1회. 폴링 없음(free_tier_budget) */
+  if(p === "/api/sim" && request.method === "GET"){
+    const role = await effectiveRole(env, user.email);
+    const { results } = await env.DB.prepare("SELECT id,no,owner,data,ver FROM sim_requests ORDER BY updated_at DESC LIMIT 500").all();
+    const items = [];
+    for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; d.no = r.no; d.owner = r.owner; d.ver = r.ver; items.push(d); }catch(_){} }
+    return json({ ok:true, me:{ email:user.email, name:user.name||"", role, approver:isAdmin(role) }, items });
+  }
+  if(p === "/api/sim" && request.method === "PUT"){
+    let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const it = b && b.item;
+    if(!it || typeof it !== "object" || !/^[A-Za-z0-9_-]{1,40}$/.test(String(it.id||""))) return json({ error:"bad item" }, 400);
+    const role = await effectiveRole(env, user.email), appr = isAdmin(role);
+    const prevRow = await env.DB.prepare("SELECT id,no,owner,data,ver FROM sim_requests WHERE id=?").bind(it.id).first();
+    let prev = null; if(prevRow){ try{ prev = JSON.parse(prevRow.data); }catch(_){ prev = {}; } }
+    if(prevRow && Number(b.ver) !== prevRow.ver){
+      prev.id=prevRow.id; prev.no=prevRow.no; prev.owner=prevRow.owner; prev.ver=prevRow.ver;
+      return json({ error:"conflict", reason:"stale", item: prev }, 409);
+    }
+    const owner = prevRow ? prevRow.owner : user.email;
+    const mine  = owner === user.email;
+    const STAT  = ["open","pending","approved","rejected","done","hold"];
+    let next = { ...it };
+    delete next.id; delete next.no; delete next.owner; delete next.ver;
+    if(prevRow && !mine && !appr){                       // 남의 요청: 실행 기록만 받는다
+      next = { ...prev, runs: Array.isArray(it.runs) ? it.runs : prev.runs, updatedAt: it.updatedAt || prev.updatedAt };
+    }
+    if(!appr){                                            // 승인 칸은 부관리자 이상만
+      next.approval = prev ? (prev.approval || null) : null;
+      next.reject   = prev ? (prev.reject   || null) : null;
+      const ps = prev ? prev.status : "open";
+      if(next.status === "approved" || next.status === "rejected"){ if(next.status !== ps) next.status = ps; }
+    }
+    if(!STAT.includes(next.status)) next.status = prev ? prev.status : "open";
+    if(prev){ next.requester = prev.requester; next.createdAt = prev.createdAt; }
+    else { next.requester = user.name || user.email; next.createdAt = new Date().toISOString(); }
+    if(Array.isArray(next.runs) && next.runs.length > 30) next.runs = next.runs.slice(0, 30);
+    const data = JSON.stringify(next);
+    if(data.length > 400000) return json({ error:"too large", reason:"size" }, 413);
+    if(prevRow){
+      const r = await env.DB.prepare("UPDATE sim_requests SET data=?, ver=ver+1, updated_at=datetime('now'), updated_by=? WHERE id=? AND ver=?").bind(data, user.email, it.id, prevRow.ver).run();
+      if(!(r && r.meta && r.meta.changes)) return json({ error:"conflict", reason:"race" }, 409);
+      next.id = it.id; next.no = prevRow.no; next.owner = owner; next.ver = prevRow.ver + 1;
+    }else{
+      const mx = await env.DB.prepare("SELECT COALESCE(MAX(no),0) AS n FROM sim_requests").first();
+      const no = ((mx && mx.n) || 0) + 1;
+      await env.DB.prepare("INSERT INTO sim_requests (id,no,owner,data,ver,updated_at,updated_by) VALUES (?,?,?,?,1,datetime('now'),?)").bind(it.id, no, owner, data, user.email).run();
+      next.id = it.id; next.no = no; next.owner = owner; next.ver = 1;
+    }
+    return json({ ok:true, item: next });
+  }
+  if(p === "/api/sim" && request.method === "DELETE"){
+    const id = url.searchParams.get("id") || "";
+    const row = await env.DB.prepare("SELECT owner FROM sim_requests WHERE id=?").bind(id).first();
+    if(!row) return json({ ok:true });
+    if(row.owner !== user.email && !isAdmin(await effectiveRole(env, user.email))) return json({ error:"forbidden", reason:"not-owner" }, 403);
+    await env.DB.prepare("DELETE FROM sim_requests WHERE id=?").bind(id).run();
+    return json({ ok:true });
+  }
   if(p === "/api/visits" && request.method === "GET"){
     if(!isAdmin(await effectiveRole(env, user.email))) return json({ error:"forbidden" }, 403);
     const today = kstDay(), ym = today.slice(0,7);
@@ -1730,6 +1799,17 @@ export default {
     // Pages 정적 자산은 /village.html → /village 로 리다이렉트하므로 /village 로 받아 온다.
     if(url.pathname === "/village" || url.pathname === "/village/" || url.pathname === "/village.html"){
       const res = await env.ASSETS.fetch(new Request(new URL("/village", url).toString(), request));
+      const ct = res.headers.get("content-type") || "";
+      if(res.ok && ct.includes("text/html")){
+        const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));
+        const h = new Headers(res.headers); h.set("cache-control", "no-cache, must-revalidate");
+        return new Response(html, { status: res.status, headers: h });
+      }
+      return res;
+    }
+    // 시뮬레이션 요청 페이지(2026-12-15) — /village 와 같은 방식(Pages 가 /sim.html → /sim 으로 리다이렉트)
+    if(url.pathname === "/sim" || url.pathname === "/sim/" || url.pathname === "/sim.html"){
+      const res = await env.ASSETS.fetch(new Request(new URL("/sim", url).toString(), request));
       const ct = res.headers.get("content-type") || "";
       if(res.ok && ct.includes("text/html")){
         const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));
