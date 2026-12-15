@@ -558,7 +558,12 @@
                타임 라인 기준으로 별도로 관리예정. 이건 누구든 기획 1 Lab 부서만 볼 수 있게 할거야."
      [stated] 시안 ②안 채택 — "좌측열에는 이름을 넣을거에요. 그리고 우측에는 task를 배치할거에요"
               Cell 구분은 **머리글 줄 없이 좌측 세로 색 띠**로(세로 공간 절약). [[layout-density]] */
-  #labModal .modal{ width:min(1560px,96vw); height:88vh; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  /* [stated] "기획 1 Lab 일정 팝업을 거의 전체로 해줄 수 있나." (2026-12-15)
+     ⚠⚠ 높이를 `auto` 로 하면 **본체가 0 높이로 찌그러져 하단 버튼 줄이 그리드를 덮는다**
+        (`.lab-wrap{flex:1 1 0}` 의 basis 0 이 auto 높이 부모에서 그대로 0 이 된다 — 실제로 밟았다).
+        → **반드시 고정 높이**로 둘 것. 줄이 적으면 아래가 남지만 그게 안전하다. */
+  #labModal .modal{ width:98vw; max-width:98vw; height:96vh; max-height:96vh;
+     display:flex; flex-direction:column; overflow:hidden; }
   #labModal .modal > *{ flex:0 0 auto; }
   /* ⚠ 바로 위 규칙이 직계 자식을 전부 `flex:0 0 auto` 로 만든다(일정 허브와 같은 함정 [[service-plan]])
        → 늘어나야 하는 본체는 **특정도를 올려** 되돌린다. 순서를 믿지 말 것. */
@@ -659,6 +664,14 @@
   .lab-bar .h{ position:absolute; top:0; bottom:0; width:9px; cursor:ew-resize; }
   .lab-bar .h.l{ left:0; } .lab-bar .h.r{ right:0; }
   .lab-bar .tx{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
+  /* ✕ — 오른쪽 끝에 고정 자리. 기간 조절 핸들(.h.r 9px)보다 안쪽에 둔다 */
+  .lab-bar .del{ flex:0 0 auto; margin-left:auto; margin-right:7px; font-size:11px; font-weight:800;
+     line-height:1; padding:2px 4px; border-radius:5px; color:var(--dim); cursor:pointer;
+     background:rgba(0,0,0,.28); }
+  body.light .lab-bar .del{ background:rgba(255,255,255,.6); }
+  .lab-bar .del:hover{ color:#fff; background:#ef4444; }
+  .lab-bar.ovl .del{ display:none; }        /* 겹쳐 잘린 막대에서는 글자 자리를 더 준다 */
+  .lab-bar.ovl:hover .del{ display:block; }
   .lab-bar:hover{ filter:brightness(1.18); }
   .lab-bar.gone{ opacity:.5; font-style:italic; }
   .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
@@ -10048,10 +10061,11 @@ function labTrackHtml(who, R, ov, DF){
       + ((df.kind!=="ok" && df.kind!=="gone") ? ' d-'+df.kind : '')+'" data-labitem="'+escapeHtml(it.id)+'"'
       + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;--cut:'+cutPct.toFixed(2)+'%;background:'+c+'2e;border-color:'+c+'"'
       + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)+escapeHtml(dfTip)
-      + (labCanEdit()?'\n끌면 이동(위아래로 끌면 담당자 바꾸기) · 양 끝을 잡으면 기간 조절 · 클릭하면 빼기':'')+'">'
+      + (labCanEdit()?'\n클릭하면 오른쪽 목록에서 고릅니다 · 끌면 이동(위아래로 끌면 담당자 바꾸기) · 양 끝을 잡으면 기간 조절 · \u2715 로 뺍니다':'')+'">'
       + (labCanEdit()?'<span class="h l"></span>':'')
       + dfBadge
       + '<span class="tx">'+escapeHtml(nm)+'</span>'
+      + (labCanEdit()?'<b class="del" data-labdel="'+escapeHtml(it.id)+'" title="이 배치를 뺍니다">\u2715</b>':'')
       + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
   }).join("");
   return '<div class="lab-track">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
@@ -10202,10 +10216,15 @@ function labSyncBand(){                       /* Cell 띠가 가로 스크롤을
   const sc = document.querySelector("#labModal .lab-scroll"), g = document.getElementById("labGrid");
   if(sc && g) g.style.setProperty("--sx", sc.scrollLeft+"px");
 }
+/* 창을 열 때 — **오늘 자리**로. 오늘이 보는 구간 밖이면 **구간 안에서 가장 가까운 날**로 간다.
+   [stated] "오늘 연 날짜에 맞춰서 팝업을 열었을 때 타임라인이 위치해있으면 좋겠고,
+             만약에 그 타임라인이 마일스톤에 없으면 가장 가까운 날짜로 위치해줘" (2026-12-15)
+   예전엔 구간 밖이면 무조건 `0`(맨 왼쪽)이라, 오늘이 마일스톤보다 **뒤**일 때 엉뚱하게 맨 앞을 보여 줬다. */
 function labScrollToday(){
   const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
-  const R = labRange(), td = indexOfToday();
-  sc.scrollLeft = (td>=R.s && td<=R.e) ? (td-R.s)*labColWidth() : 0;
+  const R = labRange(), td = indexOfToday(), w = labColWidth();
+  const at = (td < 0) ? R.s : Math.min(R.e, Math.max(R.s, td));   /* 구간에 맞춰 가장 가까운 날 */
+  sc.scrollLeft = Math.max(0, (at - R.s - 2) * w);                /* 앞 2칸은 남겨 둔다 */
   labSyncBand();
 }
 /* 마일스톤을 **바꿨을 때**는 그 마일스톤이 보이는 자리로 간다.
@@ -10363,7 +10382,25 @@ function labPlace(who, i){
 /* 배치한 막대를 누르면 — 기간 입력 창을 띄우지 않고 **뺄지만** 묻는다 (2026-12-14, build 2026121413)
    [stated] "일감 배치한 후에 터치할 경우 팝업 노출필요 없습니다. 지울거냐만 확인해주시면 됩니다."
    기간은 막대를 끌어서(양 끝 핸들) 바꾸므로 입력 창이 할 일이 없어졌다 → 창·저장·삭제 함수를 통째로 뺐다. */
-function labItemAsk(id){
+/* 막대를 누르면 **우측 목록에서 그 일감이 선택된다**. 지우기는 막대의 ✕ 버튼으로 따로 한다.
+   [stated] "등록되어 일감을 클릭하면 현재는 바로 지우기 팝업이 나오는데 그렇게 하지 않고
+             우측에 선택된 일감 목록이 자동으로 선택되게 해주세요.
+             그리고 지우기 버튼은 별도의 버튼 공간을 넣어서 삭제할 수 있도록" (2026-12-15) */
+function labItemPick(id){
+  const it = labState().items.find(x=>x && x.id===id); if(!it) return;
+  const t = findTask(it.taskId);
+  if(!t){ flashNote("없어진 일감입니다. ✕ 로 뺄 수 있습니다."); return; }
+  /* 그 일감이 목록에 안 보이면(다른 마일스톤·담당 필터·검색) 보이게 풀어 준다 */
+  if(labPick.ms && t.milestoneId !== labPick.ms) labPick.ms = t.milestoneId || "";
+  if(labPick.q) labPick.q = "";
+  if(!labPickRows().some(x=>x.id===t.id)) labPickAll = true;
+  labPick.sel = t.id;
+  const q = document.getElementById("lpQ"); if(q) q.value = "";
+  renderLabPick();
+  const row = document.querySelector('.pk-row.on');
+  if(row) row.scrollIntoView({ block:"nearest" });
+}
+function labItemDel(id){
   const it = labState().items.find(x=>x && x.id===id); if(!it) return;
   if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
   if(!confirm(labTaskName(it)+"\n"+it.sd+" ~ "+it.ed+"\n\n이 배치를 뺄까요?")) return;
@@ -10435,7 +10472,7 @@ function labBarDrag(bar, ev){
     window.__segDrag = false; clearTimeout(window.__segDragT);
     rows.forEach(r=>r.el.classList.remove("lab-drop"));
     bar.style.transform = ""; bar.style.zIndex = "";
-    if(!moved){ labItemAsk(id); return; }                     // 안 움직였으면 평범한 클릭 → 뺄지만 묻는다
+    if(!moved){ labItemPick(id); return; }                    // 안 움직였으면 평범한 클릭 → 우측에서 고른다
     const from = it.who;
     it.sd = ymd(dateOf(cur.s)); it.ed = ymd(dateOf(cur.e));
     it.who = who2;
@@ -10450,12 +10487,15 @@ function labBarDrag(bar, ev){
 (function(){ const sc=document.querySelector("#labModal .lab-scroll");
   if(sc) sc.addEventListener("scroll", labSyncBand, { passive:true }); })();
 document.getElementById("labGrid").addEventListener("pointerdown", e=>{
+  if(e.target.closest("[data-labdel]")) return;               /* ✕ 는 click 에서 처리 — 끌기 시작 금지 */
   const bar = e.target.closest("[data-labitem]");
   if(!bar) return;
   if(!labCanEdit()){ return; }
   labBarDrag(bar, e);
 });
 document.getElementById("labGrid").addEventListener("click", e=>{
+  const del = e.target.closest("[data-labdel]");
+  if(del){ e.stopPropagation(); labItemDel(del.dataset.labdel); return; }
   if(e.target.closest("[data-labitem]")) return;              // 막대는 pointerdown 에서 처리한다
   const cl = e.target.closest("[data-labwho]");
   if(cl){ labPlace(cl.dataset.labwho, Number(cl.dataset.labi)||0); }
