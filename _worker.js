@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121601;
+const APP_BUILD = 2026121602;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -900,12 +900,13 @@ async function trelloImportAll(env, who, opts){
 
 /* 보드에서 연결된 Task 를 지우면 트렐로 카드도 삭제 (PUT /api/state 이후 백그라운드) */
 /* 캐릭터 꾸미기 값 — village.html 의 AV_OPT 와 **같은 목록**이어야 한다(값이 늘면 둘 다 고칠 것) */
-const AV_OPT = { hair:["short","spiky","bob","long","pony"], top:["tee","hoodie","jacket"], bottom:["pants","shorts","skirt"],
-                 acc:["none","glasses","cap","headphones"], hairColor:8, skin:4, topColor:11, bottomColor:8 };
+const AV_OPT = { hair:["short","spiky","bob","long","pony","sidepart","twin","bun","curly"], face:["round","dot","smile","sharp","sleepy"],
+                 top:["tee","hoodie","jacket","shirt","knit","dress"], bottom:["pants","shorts","skirt","longskirt"],
+                 acc:["none","glasses","cap","headphones","sunglasses","beanie","ribbon","catears"], hairColor:8, skin:4, topColor:11, bottomColor:8 };
 function avClean(a){
   if(!a || typeof a !== "object") return null;
   const o = {};
-  ["hair","top","bottom","acc"].forEach(k=>{ o[k] = AV_OPT[k].includes(a[k]) ? a[k] : AV_OPT[k][0]; });
+  ["hair","face","top","bottom","acc"].forEach(k=>{ o[k] = AV_OPT[k].includes(a[k]) ? a[k] : AV_OPT[k][0]; });
   ["hairColor","skin","topColor","bottomColor"].forEach(k=>{ const n = Number(a[k]); o[k] = (Number.isInteger(n) && n>=0 && n<AV_OPT[k]) ? n : 0; });
   return o;
 }

@@ -59,10 +59,10 @@ button,input{font:inherit}
 .more{font-family:'Squada',sans-serif;font-size:12px;line-height:1;color:#fffaf0;background:#2a1a08;padding:1px 5px;border-radius:2px}
 .quest{position:absolute;left:50%;bottom:100%;margin-bottom:4px;animation:qb 1.1s steps(2) infinite;font-size:15px;line-height:1;background:#fde047;color:#2a1a08;border:2px solid #2a1a08;padding:1px 6px;border-radius:2px}
 @keyframes qb{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
-.body{position:relative;width:48px;height:64px;border-radius:4px}
+.body{position:relative;width:48px;height:78px;border-radius:4px}
 .p.hit .body{outline:3px solid #fde047;outline-offset:3px}
 .shadow{position:absolute;left:6px;bottom:-3px;width:36px;height:9px;border-radius:50%;background:rgba(29,20,8,.35)}
-.spr{position:absolute;left:0;top:0;width:48px;height:64px;image-rendering:pixelated;transform-origin:50% 100%}
+.spr{position:absolute;left:0;top:0;width:48px;height:78px;image-rendering:pixelated;transform-origin:50% 100%}
 .sw{position:absolute;width:6px;height:8px;background:#7dd3fc;border:2px solid #0c4a6e;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;opacity:0}
 @keyframes swL{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(-14px,16px);opacity:0}}
 @keyframes swR{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(14px,14px);opacity:0}}
@@ -97,9 +97,9 @@ button,input{font:inherit}
 .rule b{font-family:'Squada',sans-serif;font-weight:400;font-size:13px;text-align:center;border-radius:2px;color:#fff}
 #avM{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,12,9,.72);z-index:9500}
 #avM.on{display:flex}
-#avM .box{width:760px;max-width:96vw;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:18px 20px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px}
+#avM .box{width:840px;max-width:96vw;max-height:94vh;overflow:auto;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:18px 20px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px}
 #avM .pv{display:flex;flex-direction:column;align-items:center;gap:10px;background:#7cb342;border:3px solid #3d2614;border-radius:4px;padding:14px 0}
-#avM .pv div{width:96px;height:128px;image-rendering:pixelated;background-size:864px 128px}
+#avM .pv div{width:96px;height:156px;image-rendering:pixelated;background-size:864px 156px}
 #avM .opts{display:flex;flex-direction:column;gap:9px;font-size:13px}
 #avM .row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center}
 #avM .row>span{color:#c9b48a;font-size:12px}
@@ -518,76 +518,119 @@ function roofOf(k){
   const hw = st.hw, hx = st.right ? b(z.x + z.w) - hw - 6 : b(z.x) + 6;
   return { x:(hx + hw / 2) * S, y:(b(z.y) + 8) * S + (hw > 50 ? 9 : 4) };
 }
-/* ---------------- 캐릭터 스프라이트 — 파츠 조합 (브라우저에서 생성, 이미지 요청 0) ----------------
- * [stated] 2026-12-16 "유저=캐릭터 별로 커스터마이징 … 여자로도 바꿀 수 있고" · "헤어 / 상의 / 하의 3개의 파츠"
- * 한 프레임 12×16 기준 픽셀(×4 확대). 머리 6줄 + 몸 8줄. 프레임 9개 = 서기 1 + 걷기 4 + 지친 질주 4.
- * ⚠ 어떤 조합이든 **지친 얼굴(눈 감음·볼 빨강·벌린 입)과 땀**이 나와야 한다 — 바쁨 표현이 꾸미기에 가려지면 안 된다. */
-const AV_OPT = { hair:["short","spiky","bob","long","pony"], top:["tee","hoodie","jacket"], bottom:["pants","shorts","skirt"],
-                 acc:["none","glasses","cap","headphones"], hairColor:8, skin:4, topColor:11, bottomColor:8 };   // ⚠ 워커 AV_OPT 와 같게
-const AV_NAME = { hair:{ short:"짧은 머리", spiky:"삐죽 머리", bob:"단발", long:"긴 머리", pony:"묶은 머리" },
-                  top:{ tee:"티셔츠", hoodie:"후드", jacket:"재킷" }, bottom:{ pants:"바지", shorts:"반바지", skirt:"치마" },
-                  acc:{ none:"없음", glasses:"안경", cap:"모자", headphones:"헤드폰" } };
+/* ---------------- 캐릭터 스프라이트 — 파츠 조합 16×26 (브라우저에서 생성, 이미지 요청 0) ----------------
+ * [stated] 2026-12-16 "유저=캐릭터 별로 커스터마이징 … 여자로도" · "헤어 / 상의 / 하의 3개의 파츠"
+ *          → "캐릭터 픽셀을 좀 더 써서 다양한 커스터마이징 … 지금은 좀 구분이 안가네"
+ * 한 프레임 16×26 기준 픽셀(×3 확대 = 48×78). 프레임 9개 = 서기 1 + 걷기 4 + 지친 질주 4.
+ * 그리는 순서: 뒷머리 → 후드 → 몸·팔 → 하의 → 얼굴 → 앞머리 → 소품 → 땀 → 외곽선.
+ * ⚠ 어떤 조합이든 **지친 얼굴(질끈 감은 눈·볼 빨강·벌린 입)과 땀**이 나와야 한다 — 바쁨 표현이 꾸미기에 가려지면 안 된다.
+ * ⚠ 값 목록(AV_OPT)은 워커의 AV_OPT 와 **같아야** 한다. 예전 값은 전부 그대로 남아 있다(저장된 꾸미기 호환). */
+const AV_OPT = { hair:["short","spiky","bob","long","pony","sidepart","twin","bun","curly"], face:["round","dot","smile","sharp","sleepy"],
+                 top:["tee","hoodie","jacket","shirt","knit","dress"], bottom:["pants","shorts","skirt","longskirt"],
+                 acc:["none","glasses","cap","headphones","sunglasses","beanie","ribbon","catears"], hairColor:8, skin:4, topColor:11, bottomColor:8 };
+const AV_NAME = { hair:{ short:"짧은 머리", spiky:"삐죽 머리", sidepart:"가르마", curly:"곱슬", bob:"단발", long:"긴 머리", pony:"포니테일", twin:"양갈래", bun:"똥머리" },
+                  face:{ round:"동글 눈", dot:"점 눈", smile:"웃는 눈", sharp:"날카로운 눈", sleepy:"졸린 눈" },
+                  top:{ tee:"티셔츠", shirt:"셔츠·넥타이", knit:"줄무늬 니트", hoodie:"후드", jacket:"재킷", dress:"원피스" },
+                  bottom:{ pants:"바지", shorts:"반바지", skirt:"치마", longskirt:"긴 치마" },
+                  acc:{ none:"없음", glasses:"안경", sunglasses:"선글라스", cap:"모자", beanie:"비니", headphones:"헤드폰", ribbon:"리본", catears:"고양이 귀" } };
+const AV_ORDER = { hair:["short","spiky","sidepart","curly","bob","long","pony","twin","bun"], top:["tee","shirt","knit","hoodie","jacket","dress"] };
 const HAIRC = ["#1d1f24", "#3b2a20", "#6b4423", "#a0522d", "#d6a75a", "#d1d5db", "#7c3aed", "#db2777"];
-const SKINC = ["#f6d7b8", "#f2c9a0", "#d9a274", "#a86b45"];
+const SKINC = ["#f8dcc0", "#f2c9a0", "#d9a274", "#a86b45"];
 const TOPC = [null, "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#f1f5f9", "#374151"];   // 0 = Cell 색
 const BOTC = ["#3a3d56", "#1f2937", "#1e3a8a", "#78350f", "#9ca3af", "#7f1d1d", "#ec4899", "#f1f5f9"];
-/* 기본 모습 = 예전과 같다(짧은 머리 · 이름으로 정해지는 머리색 · Cell 색 티셔츠 · 바지) */
-const avDefault = name => ({ hair:"short", hairColor:[1, 0, 2, 0, 3][(name.charCodeAt(0) + name.length) % 5], skin:1, top:"tee", topColor:0, bottom:"pants", bottomColor:0, acc:"none" });
+/* 기본 모습 — 짧은 머리 · 이름으로 정해지는 머리색 · Cell 색 티셔츠 · 바지 */
+const avDefault = name => ({ hair:"short", face:"round", hairColor:[1, 0, 2, 0, 3][(name.charCodeAt(0) + name.length) % 5], skin:1, top:"tee", topColor:0, bottom:"pants", bottomColor:0, acc:"none" });
 const SPR = (() => {
-  const HAIR = {
-    short:["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH."],
-    spiky:[".H.HH.HH.H", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH."],
-    bob:  ["..HHHHHH..", ".HHHHHHHH.", "HHHSSSSHHH", "HHSSSSSSHH"],
-    long: ["..HHHHHH..", ".HHHHHHHH.", "HHHSSSSHHH", "HHSSSSSSHH"],
-    pony: ["..HHHHHH..", ".HHHHHHHHH", ".HHSSSSHHH", ".HSSSSSSHH"]
-  };
-  const FACE = [".SSESSESS.", "..SSSSSS.."], TIRED = [".SEESSEES.", "..RSOOSR.."];
-  const BODY = {
-    idle:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "..PP..PP..", "..KK..KK.."],
-    w1:["..BBBBBB..", "SBBBBBBBB.", "SBBBBBBBBS", ".BBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", ".PP....PP.", ".KK....KK."],
-    w2:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "..PP.PP...", "..KK.KK..."],
-    w3:["..BBBBBB..", ".BBBBBBBBS", "SBBBBBBBBS", "SBBBBBBDB.", ".BBBBBBDD.", "..PP..PP..", ".PP....PP.", ".KK....KK."],
-    w4:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "...PP.PP..", "...KK.KK.."]
-  };
-  const FR = [["idle", 0, 0], ["w1", 0, 0], ["w2", -1, 0], ["w3", 0, 0], ["w4", -1, 0], ["w1", 0, 1], ["w2", -2, 1], ["w3", 0, 1], ["w4", -2, 1]];
+  const SW = 16, SH = 26, OY = 2, SC = 3;
+  // 프레임: [다리 자세, 왼팔 dy, 오른팔 dy, 몸 들썩, 지침]
+  const FR = [["stand", 0, 0, 0, 0], ["spread", 1, -1, 0, 0], ["crossA", 0, 0, -1, 0], ["spread", -1, 1, 0, 0], ["crossB", 0, 0, -1, 0],
+              ["spread", 1, -1, 0, 1], ["crossA", 0, 0, -2, 1], ["spread", -1, 1, 0, 1], ["crossB", 0, 0, -2, 1]];
+  const LEGS = { stand:[[5, 0], [9, 0]], spread:[[4, 0], [10, 0]], crossA:[[5, 0], [8, 1]], crossB:[[6, 1], [9, 0]] };   // [왼쪽 열, 들림]
   const cache = {};
   const shade = (h, k) => { const v = parseInt(h.slice(1), 16); return "#" + [v >> 16, (v >> 8) & 255, v & 255].map(c => Math.max(0, Math.min(255, Math.round(c * k)))).map(c => c.toString(16).padStart(2, "0")).join(""); };
-  const grid = (av, f, tired) => {          // 머리 6줄 + 몸 8줄 = 14줄 × 11칸(오른쪽 1칸은 묶은 머리용)
-    const G = [];
-    const hairRows = HAIR[av.hair] || HAIR.short;
-    for(let r = 0; r < 4; r++) G.push([...(hairRows[r] + "..").slice(0, 11)]);
-    const face = tired ? TIRED : FACE;
-    for(let r = 0; r < 2; r++) G.push([...(face[r] + ".")]);
-    if(av.hair === "bob" || av.hair === "long"){ G[4][0] = G[4][9] = "H"; G[5][0] = G[5][9] = "H"; }
-    if(av.hair === "pony"){ G[1][10] = G[2][10] = G[3][10] = "H"; G[4][10] = "H"; }
-    if(tired){ G[2][9] = "W"; G[3][9] = "W"; }
-    BODY[f].forEach(row => G.push([...(row + ".")]));
-    const b = 6;                            // 몸 시작 줄
-    if(av.hair === "long"){ G[b][1] = G[b][8] = "H"; G[b + 1][1] = G[b + 1][8] = "H"; G[b + 2][1] = G[b + 2][8] = "H"; }
-    if(av.top === "hoodie"){ for(let r = 1; r <= 3; r++){ if(G[r][0] === ".") G[r][0] = "B"; if(G[r][9] === ".") G[r][9] = "B"; } G[b + 1][4] = G[b + 1][5] = "N"; G[b + 3][3] = G[b + 3][4] = G[b + 3][5] = "D"; }
-    if(av.top === "jacket"){ for(let r = b; r <= b + 4; r++){ if(G[r][4] !== ".") G[r][4] = "N"; if(G[r][5] !== ".") G[r][5] = "N"; } G[b][3] = G[b][6] = "D"; }
-    // 하의: 몸 5·6줄(엉덩이·다리)
-    if(av.bottom === "shorts") G[b + 6] = G[b + 6].map(c => c === "P" ? "S" : c);
-    if(av.bottom === "skirt"){ G[b + 5] = [..."PPPPPPPPPP."].map((c, x) => x === 0 || x === 9 ? "." : c); G[b + 5][1] = G[b + 5][8] = "Q"; G[b + 6] = G[b + 6].map(c => c === "P" ? "S" : c); }
-    if(av.acc === "glasses"){ [2, 4, 5, 7].forEach(x => G[4][x] = "G"); }
-    if(av.acc === "cap"){ G[0] = [..."..CCCCCC..."]; G[1] = [...".CCCCCCCC.."]; G[2] = G[2].map((c, x) => x >= 0 && x <= 8 && c !== "." ? "c" : c); G[2][0] = "c"; }
-    if(av.acc === "headphones"){ for(let x = 2; x <= 7; x++) G[0][x] = "G"; G[1][1] = G[1][8] = "G"; G[3][0] = G[4][0] = "A"; G[3][9] = G[4][9] = "A"; }
+  function frame(av, legs, al, ar, tired){
+    const G = Array.from({ length:24 }, () => Array(SW).fill(""));
+    const P = (x, y, k) => { if(x >= 0 && x < SW && y >= 0 && y < 24) G[y][x] = k; };
+    const R = (x0, y0, x1, y1, k) => { for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++) P(x, y, k); };
+    const hair = av.hair, top = av.top, bot = top === "dress" ? "dress" : av.bottom;
+    // 1) 뒷머리
+    if(hair === "long") R(2, 6, 13, 16, "H");
+    if(hair === "pony"){ R(13, 4, 14, 12, "H"); P(14, 13, "H"); P(13, 4, "h"); }
+    if(top === "hoodie") R(2, 9, 13, 12, "B");
+    // 2) 몸통 · 팔
+    R(4, 12, 11, 17, "B"); R(11, 13, 11, 17, "D"); R(4, 17, 11, 17, "D");
+    const sleeve = top === "tee" || top === "dress" ? 2 : 4;
+    [[3, al], [12, ar]].forEach(([x, dy]) => { for(let i = 0; i < 4; i++) P(x, 13 + i + dy, i < sleeve ? "B" : "S"); P(x, 17 + dy, "S"); });
+    if(top === "tee"){ P(6, 12, "D"); P(9, 12, "D"); R(7, 12, 8, 12, "S"); }
+    if(top === "shirt"){ R(4, 12, 11, 17, "B"); P(6, 12, "N"); P(9, 12, "N"); P(5, 12, "N"); P(10, 12, "N"); R(7, 12, 8, 15, "T"); P(7, 16, "T"); R(11, 13, 11, 17, "D"); }
+    if(top === "knit"){ R(4, 13, 11, 13, "L"); R(4, 15, 11, 15, "L"); R(5, 12, 10, 12, "D"); }
+    if(top === "hoodie"){ P(6, 13, "N"); P(6, 14, "N"); P(9, 13, "N"); P(9, 14, "N"); R(5, 15, 10, 15, "D"); P(5, 16, "D"); P(10, 16, "D"); }
+    if(top === "jacket"){ R(7, 12, 8, 17, "N"); P(6, 12, "D"); P(9, 12, "D"); P(6, 13, "D"); P(9, 13, "D"); P(6, 15, "D"); P(9, 15, "D"); }
+    if(top === "dress"){ P(6, 12, "D"); P(9, 12, "D"); R(7, 12, 8, 12, "S"); R(4, 16, 11, 16, "D"); }
+    // 3) 하의 · 다리 · 신발
+    const [[lx, lu], [rx, ru]] = LEGS[legs];
+    const leg = (x, up, top0, k) => { R(x, top0, x + 1, 21 - up, k); R(x, 22 - up, x + 1, 22 - up, "K"); P(x + 2, 22 - up, "K"); };
+    if(bot === "pants"){ R(4, 18, 11, 18, "P"); leg(lx, lu, 19, "P"); leg(rx, ru, 19, "P"); R(lx, 21 - lu, lx + 1, 21 - lu, "Q"); R(rx, 21 - ru, rx + 1, 21 - ru, "Q"); }
+    if(bot === "shorts"){ R(4, 18, 11, 18, "P"); leg(lx, lu, 19, "S"); leg(rx, ru, 19, "S"); R(lx, 19, lx + 1, 19, "P"); R(rx, 19, rx + 1, 19, "P"); }
+    if(bot === "skirt"){ leg(lx, lu, 19, "S"); leg(rx, ru, 19, "S"); R(4, 18, 11, 18, "P"); R(3, 19, 12, 19, "P"); P(3, 19, "Q"); P(12, 19, "Q"); R(4, 19, 11, 19, "P"); P(6, 19, "Q"); P(9, 19, "Q"); }
+    if(bot === "longskirt"){ leg(lx, lu, 19, "S"); leg(rx, ru, 19, "S"); R(4, 18, 11, 18, "P"); R(3, 19, 12, 21, "P"); R(3, 21, 12, 21, "Q"); P(6, 20, "Q"); P(9, 20, "Q"); }
+    if(bot === "dress"){ leg(lx, lu, 19, "S"); leg(rx, ru, 19, "S"); R(4, 18, 11, 18, "B"); R(3, 19, 12, 20, "B"); R(3, 20, 12, 20, "D"); }
+    // 4) 머리(피부) · 귀 · 얼굴
+    R(3, 3, 12, 11, "S"); P(3, 3, ""); P(12, 3, ""); P(3, 11, ""); P(12, 11, ""); R(4, 11, 11, 11, "s");
+    P(2, 7, "S"); P(2, 8, "s"); P(13, 7, "S"); P(13, 8, "s");
+    if(tired){
+      P(5, 7, "E"); P(6, 8, "E"); P(5, 9, "E"); P(10, 7, "E"); P(9, 8, "E"); P(10, 9, "E");          // > <  질끈
+      P(4, 9, "r"); P(11, 9, "r"); P(4, 10, "r"); P(11, 10, "r");
+      R(7, 10, 8, 11, "O"); P(7, 10, "M");
+    } else {
+      const f = av.face;
+      if(f === "round"){ R(5, 7, 6, 8, "E"); R(9, 7, 10, 8, "E"); P(5, 7, "e"); P(9, 7, "e"); P(4, 9, "r"); P(11, 9, "r"); }
+      if(f === "dot"){ P(6, 7, "E"); P(6, 8, "E"); P(9, 7, "E"); P(9, 8, "E"); }
+      if(f === "smile"){ P(5, 8, "E"); P(6, 7, "E"); P(7, 8, "E"); P(8, 8, "E"); P(9, 7, "E"); P(10, 8, "E"); P(7, 8, "S"); P(8, 8, "S"); P(4, 9, "r"); P(11, 9, "r"); }
+      if(f === "sharp"){ P(5, 8, "E"); P(6, 8, "E"); P(6, 7, "E"); P(9, 7, "E"); P(9, 8, "E"); P(10, 8, "E"); P(4, 6, "h"); P(5, 6, "h"); P(10, 6, "h"); P(11, 6, "h"); }
+      if(f === "sleepy"){ R(5, 8, 6, 8, "E"); R(9, 8, 10, 8, "E"); P(4, 9, "r"); P(11, 9, "r"); }
+      R(7, 10, 8, 10, "M");
+      if(f === "smile"){ P(6, 10, "M"); P(9, 10, "M"); R(7, 10, 8, 10, "S"); R(7, 11, 8, 11, "M"); }
+    }
+    // 5) 앞머리
+    const crown = () => { R(4, 2, 11, 2, "H"); R(3, 3, 12, 4, "H"); };
+    if(hair === "short" || hair === "spiky" || hair === "pony" || hair === "bun"){ crown(); P(3, 5, "H"); P(12, 5, "H"); P(3, 6, "H"); P(12, 6, "H"); [4, 5, 7, 8, 10, 11].forEach(x => P(x, 5, "H")); P(6, 4, "h"); P(9, 4, "h"); }
+    if(hair === "spiky"){ [4, 6, 9, 11].forEach(x => P(x, 1, "H")); P(5, 0, "H"); P(10, 0, "H"); P(7, 1, "H"); }
+    if(hair === "bun"){ R(6, 0, 9, 1, "H"); P(6, 0, ""); P(9, 0, ""); P(7, 0, "h"); }
+    if(hair === "pony"){ P(12, 4, "h"); }
+    if(hair === "sidepart"){ crown(); R(3, 5, 8, 5, "H"); R(3, 6, 5, 6, "H"); P(12, 5, "H"); P(12, 6, "H"); P(9, 2, "h"); P(9, 3, "h"); P(8, 4, "h"); }
+    if(hair === "curly"){ R(3, 1, 12, 5, "H"); R(2, 2, 13, 6, "H"); P(2, 7, "H"); P(13, 7, "H"); [[4, 2], [7, 1], [10, 2], [3, 4], [6, 3], [9, 4], [12, 4], [5, 5], [11, 6]].forEach(([x, y]) => P(x, y, "h")); R(6, 6, 9, 6, "S"); R(5, 6, 5, 6, "H"); }
+    if(hair === "bob" || hair === "long" || hair === "twin"){ crown(); R(3, 5, 12, 5, "H"); P(7, 5, "h"); R(2, 4, 3, 11, "H"); R(12, 4, 13, 11, "H"); P(2, 11, "h"); P(13, 11, "h"); }
+    if(hair === "twin"){ R(0, 5, 1, 13, "H"); R(14, 5, 15, 13, "H"); P(1, 5, "A"); P(14, 5, "A"); P(0, 14, "H"); P(15, 14, "H"); }
+    // 6) 소품
+    const a = av.acc;
+    if(a === "glasses"){ [4, 7, 8, 11].forEach(x => { P(x, 7, "G"); P(x, 8, "G"); }); [5, 6, 9, 10].forEach(x => { P(x, 6, "G"); P(x, 9, "G"); }); }   // 테만 — 렌즈 안은 눈
+    if(a === "sunglasses"){ R(4, 7, 7, 8, "G"); R(8, 7, 11, 8, "G"); P(5, 7, "e"); P(9, 7, "e"); }
+    if(a === "cap"){ R(4, 1, 11, 1, "C"); R(3, 2, 12, 4, "C"); R(2, 5, 13, 5, "c"); P(7, 2, "c"); P(8, 2, "c"); }
+    if(a === "beanie"){ R(4, 1, 11, 1, "C"); R(3, 2, 12, 3, "C"); R(3, 4, 12, 5, "c"); R(7, 0, 8, 0, "N"); for(let x = 3; x <= 12; x += 2) P(x, 4, "C"); }
+    if(a === "headphones"){ R(4, 1, 11, 1, "G"); P(3, 2, "G"); P(12, 2, "G"); R(1, 6, 2, 9, "A"); R(13, 6, 14, 9, "A"); P(1, 6, "G"); P(14, 6, "G"); }
+    if(a === "ribbon"){ R(10, 1, 11, 3, "A"); R(13, 1, 14, 3, "A"); P(12, 2, "a"); P(11, 2, "a"); P(13, 2, "a"); }
+    if(a === "catears"){ P(4, 0, "H"); R(3, 1, 5, 1, "H"); P(4, 1, "r"); P(11, 0, "H"); R(10, 1, 12, 1, "H"); P(11, 1, "r"); }
+    // 7) 땀 (지친 프레임은 소품보다 위)
+    if(tired){ P(14, 4, "W"); P(14, 5, "W"); P(15, 6, "W"); P(1, 3, "W"); }
     return G;
-  };
+  }
   return (av, cellColor) => {
     const key = JSON.stringify(av) + cellColor; if(cache[key]) return cache[key];
-    const top = TOPC[av.topColor] || cellColor, bot = BOTC[av.bottomColor] || BOTC[0];
-    const pal = { H:HAIRC[av.hairColor] || HAIRC[0], S:SKINC[av.skin] || SKINC[1], E:"#1d1f24", B:top, D:shade(top, .7), N:av.top === "jacket" ? "#f8fafc" : shade(top, 1.35),
-                  P:bot, Q:shade(bot, .75), K:"#2a1a10", R:"#ef6b6b", O:"#5a1a1a", W:"#7dd3fc", G:"#30343f", C:top, c:shade(top, .7), A:shade(top, .85) };
-    const SW = 12, SH = 16, cv = document.createElement("canvas"); cv.width = SW * 9; cv.height = SH;
+    const top = TOPC[av.topColor] || cellColor, botc = BOTC[av.bottomColor] || BOTC[0], hc = HAIRC[av.hairColor] || HAIRC[0], sk = SKINC[av.skin] || SKINC[1];
+    const acc = av.top === "dress" || av.top === "tee" ? "#f472b6" : shade(top, 1.25);
+    const pal = { H:hc, h:shade(hc, hc === "#1d1f24" ? 1.9 : .72), S:sk, s:shade(sk, .88), E:"#1d1f24", e:"#ffffff", r:"#f7a1a1", M:"#b4533c", O:"#5a1a1a",
+                  B:top, D:shade(top, .72), L:shade(top, 1.3), N:av.top === "jacket" || av.top === "shirt" ? "#f8fafc" : shade(top, 1.45), T:"#b91c1c",
+                  P:botc, Q:shade(botc, .75), K:"#2a1a10", W:"#7dd3fc", G:"#2b2f3a", C:top, c:shade(top, .72), A:acc, a:shade(acc, .7) };
+    const cv = document.createElement("canvas"); cv.width = SW * 9; cv.height = SH;
     const g = cv.getContext("2d");
-    FR.forEach(([f, bob, tired], fi) => {
-      const T = grid(av, f, tired), oy = 2 + bob, mask = [];
-      T.forEach((row, y) => row.forEach((ch, x) => { if(pal[ch] && y + oy >= 0 && y + oy < SH && x + 1 < SW){ g.fillStyle = pal[ch]; g.fillRect(fi * SW + x + 1, y + oy, 1, 1); (mask[y + oy] = mask[y + oy] || [])[x + 1] = 1; } }));
+    FR.forEach(([legs, al, ar, bob, tired], fi) => {
+      const G = frame(av, legs, al, ar, tired), oy = OY + bob, mask = [];
+      G.forEach((row, y) => row.forEach((k, x) => { if(!k || !pal[k]) return; const yy = y + oy; if(yy < 0 || yy >= SH) return; g.fillStyle = pal[k]; g.fillRect(fi * SW + x, yy, 1, 1); (mask[yy] = mask[yy] || [])[x] = 1; }));
       g.fillStyle = "#1d1410";
-      for(let y = 0; y < SH; y++) for(let x = 0; x < SW; x++){ if(mask[y] && mask[y][x]) continue; if([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => mask[y + c] && mask[y + c][x + a])) g.fillRect(fi * SW + x, y, 1, 1); }
+      for(let y = 0; y < SH; y++) for(let x = 0; x < SW; x++){ if(mask[y] && mask[y][x]) continue; if([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => mask[y + dy] && mask[y + dy][x + dx])) g.fillRect(fi * SW + x, y, 1, 1); }
     });
-    const big = document.createElement("canvas"); big.width = SW * 9 * 4; big.height = SH * 4;
+    const big = document.createElement("canvas"); big.width = SW * 9 * SC; big.height = SH * SC;
     const bg = big.getContext("2d"); bg.imageSmoothingEnabled = false; bg.drawImage(cv, 0, 0, big.width, big.height);
     return (cache[key] = big.toDataURL());
   };
@@ -637,14 +680,16 @@ function avPaint(){
   const row = (t, html) => '<div class="row"><span class="px">' + t + '</span><div class="ch">' + html + '</div></div>';
   $("#avOpts").innerHTML =
       '<div class="px" style="font-size:16px;color:#fbe7b5">헤어</div>'
-    + row("모양", AV_OPT.hair.map(v => chip("hair", v, AV_NAME.hair[v])).join(""))
+    + row("모양", AV_ORDER.hair.map(v => chip("hair", v, AV_NAME.hair[v])).join(""))
     + row("색", HAIRC.map((c, i) => chip("hairColor", i, "머리색 " + (i + 1), c)).join(""))
+    + '<div class="px" style="font-size:16px;color:#fbe7b5">얼굴</div>'
+    + row("눈", AV_OPT.face.map(v => chip("face", v, AV_NAME.face[v])).join(""))
     + row("피부", SKINC.map((c, i) => chip("skin", i, "피부색 " + (i + 1), c)).join(""))
     + '<div class="px" style="font-size:16px;color:#fbe7b5">상의</div>'
-    + row("모양", AV_OPT.top.map(v => chip("top", v, AV_NAME.top[v])).join(""))
+    + row("모양", AV_ORDER.top.map(v => chip("top", v, AV_NAME.top[v])).join(""))
     + row("색", TOPC.map((c, i) => i === 0 ? chip("topColor", 0, "Cell 색") : chip("topColor", i, "상의 색 " + i, c)).join(""))
     + '<div class="px" style="font-size:16px;color:#fbe7b5">하의</div>'
-    + row("모양", AV_OPT.bottom.map(v => chip("bottom", v, AV_NAME.bottom[v])).join(""))
+    + row("모양", AV_OPT.bottom.map(v => chip("bottom", v, AV_NAME.bottom[v])).join("") + (AVD.top === "dress" ? '<span style="font-size:11px;color:#a8977a;align-self:center">원피스는 하의 대신</span>' : ""))
     + row("색", BOTC.map((c, i) => chip("bottomColor", i, "하의 색 " + (i + 1), c)).join(""))
     + '<div class="px" style="font-size:16px;color:#fbe7b5">소품</div>'
     + row("", AV_OPT.acc.map(v => chip("acc", v, AV_NAME.acc[v])).join(""));
@@ -705,7 +750,7 @@ function renderLayer(){
     if(p.planned.some(x => x.h.soon)) gate++;
     html += '<div class="p' + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
-      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 64px"></div>'
+      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
       + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
       + handBadge(p)
@@ -790,7 +835,7 @@ function animate(t){
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }
-  document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 66, dx = L.cx - x1, dy = treeGround() - 30 - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
+  document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 80, dx = L.cx - x1, dy = treeGround() - 30 - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
 }
 requestAnimationFrame(animate);
 boot();
