@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121602;
+const APP_BUILD = 2026121603;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -140,10 +140,13 @@ async function mineScanBoards(env, force){
         (chks||[]).forEach(cl=>{
           const c=byCard[cl && cl.idCard]; if(!c) return;
           (cl.checkItems||[]).forEach(ci=>{
-            if(!ci || !ci.idMember || ci.state==="complete") return;
+            if(!ci || !ci.idMember) return;
+            /* x = 완료된 체크 항목. 「내 일감」은 미완료만 쓰고(아래 /api/mine 에서 거른다),
+               Lab 마을 QA 담당 찾기는 완료 여부와 상관없이 **배정만** 본다 (2026-12-16) */
+            const x = ci.state==="complete";
             out.items.push({ b:b.key, card:c.id, cn:c.n, u:c.u, n:ci.name||"",
-                             due:ci.due?String(ci.due).slice(0,10):"", m:ci.idMember });
-            nItems++;
+                             due:ci.due?String(ci.due).slice(0,10):"", m:ci.idMember, x });
+            if(!x) nItems++;
           });
         });
       }
@@ -1110,6 +1113,24 @@ async function handleApi(request, env, url, ctx){
     return json({ ok:true, linked:tid });
   }
   /* 내 일감 본문. ?who=<이메일> 은 **매니저 이상만** (2026-11-23 사용자 선택). */
+  /* ===== Lab 마을 · QA Cell 말풍선 (2026-12-16) ==================================================
+     [stated] "QA cell Task 상태가 QA 검증으로 넘어가 있는 티켓에서 트렐로의 체크리스트를 확인하고 배정된
+              QA 담당자를 찾아서 말풍선을 노출 … QA cell 만 다른 규칙 … QA 검증에 있냐 없냐만 따지면 됩니다."
+     · 「내 일감」과 **같은 보드 스캔 캐시(mineScanBoards, 3분)** 를 쓴다 → 트렐로 호출이 늘지 않는다.
+     · 카드별 체크 항목 담당자(트렐로 멤버 id)만 돌려준다. 완료 여부는 따지지 않는다(배정만).
+     · 사람 매칭용으로 users.trello_id(계정 연결) 를 이메일과 함께 준다 — 이름 매칭은 보조.
+     · 요청 수: 마을을 열 때 1회(+ QA 상태 일감 목록이 바뀔 때). 폴링 없음. */
+  if(p === "/api/village/qa" && request.method === "GET"){
+    if(!trelloReady(env)) return json({ ok:false, reason:"not-configured" });
+    try{
+      const scan = await mineScanBoards(env, false);
+      const cards = {};
+      scan.items.forEach(i => { const a = cards[i.card] = cards[i.card] || []; if(a.indexOf(i.m) < 0) a.push(i.m); });
+      const { results } = await env.DB.prepare("SELECT email,trello_id FROM users WHERE trello_id IS NOT NULL AND trello_id<>''").all();
+      const links = {}; (results||[]).forEach(r => { links[String(r.email).toLowerCase()] = r.trello_id; });
+      return json({ ok:true, at:scan.at, cards, members:scan.members.map(m => ({ id:m.id, name:m.name, user:m.user })), links });
+    }catch(e){ return json({ ok:false, reason:"scan", detail:String((e && e.message) || e).slice(0,300) }); }
+  }
   if(p === "/api/mine" && request.method === "GET"){
     if(!trelloReady(env)) return json({ error:"trello not configured", reason:"not-configured" }, 400);
     const role = await effectiveRole(env, user.email);
@@ -1130,7 +1151,7 @@ async function handleApi(request, env, url, ctx){
       const scan  = await mineScanBoards(env, url.searchParams.get("fresh")==="1");
       const cards = scan.cards.filter(c => (c.m||[]).indexOf(tid) >= 0)
                               .map(c => ({ id:c.id, b:c.b, n:c.n, l:c.l, o:c.o, due:c.due, u:c.u, lc:!!c.lc, done:c.done }));
-      const items = scan.items.filter(i => i.m === tid)
+      const items = scan.items.filter(i => i.m === tid && !i.x)
                               .map(i => ({ b:i.b, card:i.card, cn:i.cn, u:i.u, n:i.n, due:i.due }));
       return json({ ok:true, who:target, name:nm, trelloId:tid, at:scan.at,
                     boards:scan.boards, cards, items, mine: target===user.email });
