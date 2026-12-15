@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121603;
+const APP_BUILD = 2026121605;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1125,7 +1125,11 @@ async function handleApi(request, env, url, ctx){
     try{
       const scan = await mineScanBoards(env, false);
       const cards = {};
-      scan.items.forEach(i => { const a = cards[i.card] = cards[i.card] || []; if(a.indexOf(i.m) < 0) a.push(i.m); });
+      /* [stated] 2026-12-16 "위 티켓에 join된 member를 참조해야 합니다" → 카드에 **join 된 멤버**(idMembers) +
+         체크리스트 항목 담당을 합친다. 체크리스트가 없는 카드(실측 1건)도 join 멤버로 잡힌다. */
+      const addM = (cid, mid) => { if(!cid || !mid) return; const a = cards[cid] = cards[cid] || []; if(a.indexOf(mid) < 0) a.push(mid); };
+      scan.cards.forEach(c => (c.m || []).forEach(mid => addM(c.id, mid)));
+      scan.items.forEach(i => addM(i.card, i.m));
       const { results } = await env.DB.prepare("SELECT email,trello_id FROM users WHERE trello_id IS NOT NULL AND trello_id<>''").all();
       const links = {}; (results||[]).forEach(r => { links[String(r.email).toLowerCase()] = r.trello_id; });
       return json({ ok:true, at:scan.at, cards, members:scan.members.map(m => ({ id:m.id, name:m.name, user:m.user })), links });
