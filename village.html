@@ -76,6 +76,26 @@ button,input{font:inherit}
 .hb .nm{font-size:12px;color:#c2410c}
 .dev{display:flex;gap:2px;padding:1px;background:#2a1a08;border-radius:2px}
 .dev span{width:14px;height:5px}
+.p .quest{left:0;top:2px;bottom:auto;margin:0;z-index:3}
+.board .ol{flex:1 1 auto;overflow:auto;display:flex;flex-direction:column;gap:7px;padding-right:2px}
+.board .addo{font-size:12px;background:#5a381b;color:#fbe7b5;border:2px solid #3d2614;border-radius:3px;padding:1px 8px;cursor:pointer}
+.note .who{font-size:11px;color:#7c2d12;font-weight:700}
+.note .meta2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px;font-size:11px;color:#6b4423}
+.note.done{opacity:.55}
+.note .ob{font-size:11px;border:1px solid #8a5a2b;background:#fff8e6;color:#5a381b;border-radius:3px;padding:0 5px;cursor:pointer}
+.note .ok{color:#15803d;font-weight:700}
+.ordc{background:#2a1f12;border:2px solid #b45309;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+.ordc button{align-self:flex-start;min-height:30px;font-size:12px;background:#f59e0b;color:#2a1a08;border:2px solid #b45309;border-radius:4px;padding:2px 12px;cursor:pointer}
+#ordM{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,12,9,.72);z-index:9500}
+#ordM.on{display:flex}
+#ordM .box{width:640px;max-width:96vw;max-height:92vh;overflow:auto;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+#ordM .ch{display:flex;flex-wrap:wrap;gap:5px}
+#ordM .ch button{min-height:30px;font-size:12px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;border-radius:4px;padding:2px 9px;cursor:pointer}
+#ordM .ch button.on{border-color:#fde047;box-shadow:0 0 0 2px #fde047}
+#ordM textarea,#ordM select,#ordM input{font-size:13px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;border-radius:4px;padding:6px 8px}
+#ordM .act{display:flex;gap:8px;justify-content:flex-end}
+#ordM .act button{min-height:36px;font-size:13px;border-radius:4px;padding:4px 14px;cursor:pointer;border:2px solid #8a5a2b;background:#5a381b;color:#fbe7b5}
+#ordM .act button.pri{background:#f59e0b;color:#2a1a08;border-color:#b45309}
 .legend{position:absolute;left:12px;display:flex;flex-wrap:wrap;gap:12px;background:rgba(27,23,18,.9);border:2px solid #5a381b;padding:5px 10px;border-radius:4px;font-size:11px;z-index:5}
 .card{min-width:0;background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
 .card.warn{border-color:#7f1d1d}
@@ -139,6 +159,16 @@ button,input{font:inherit}
 </div>
 <div id="over"><div id="overMsg">불러오는 중…</div></div>
 <div id="toast"></div>
+<div id="ordM" role="dialog" aria-label="지시 쓰기"><div class="box">
+  <div class="px" style="font-size:17px;color:#fbe7b5">지시 쓰기</div>
+  <div><div style="color:#c9b48a;font-size:12px;margin-bottom:4px">받는 사람</div><div id="ordTo"></div></div>
+  <label style="display:flex;flex-direction:column;gap:4px"><span style="color:#c9b48a;font-size:12px">내용 (300자까지)</span><textarea id="ordText" rows="3" maxlength="300"></textarea></label>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px">
+    <label style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="color:#c9b48a;font-size:12px">관련 Task (선택)</span><select id="ordTask"></select></label>
+    <label style="display:flex;flex-direction:column;gap:4px"><span style="color:#c9b48a;font-size:12px">기한 (선택)</span><input type="date" id="ordDue"></label>
+  </div>
+  <div class="act"><button id="ordCancel">닫기</button><button id="ordSave" class="pri">붙이기</button></div>
+</div></div>
 <div id="avM" role="dialog" aria-label="내 캐릭터 꾸미기"><div class="box">
   <div class="pv"><div id="avP1"></div><div id="avP2"></div><small style="color:#2a1a08;font-size:11px">위: 평소 · 아래: 바쁠 때</small></div>
   <div class="opts" id="avOpts"></div>
@@ -203,6 +233,7 @@ async function boot(){
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
     try{ const a = await api("/api/avatars"); AVS = a.avatars || {}; }catch(e){ if(blocked) throw e; }
     await loadQa(true);
+    await loadOrders();
     $("#over").classList.remove("on");
     rebuild(true);
     schedulePoll();
@@ -220,7 +251,9 @@ function schedulePoll(){
     schedulePoll();
   }, gap);
 }
-document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); } else clearTimeout(pollT); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
+/* 지시는 보드 데이터가 아니라 별도 저장소 — 3분마다 한 번(보일 때만). 보드 폴링에는 얹지 않는다 */
+setInterval(() => { if(!document.hidden && !blocked && M) loadOrders().then(() => { renderLayer(); renderPanel(); }); }, 180000);
 ["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { const was = Date.now() - lastInput > IDLE_AFTER; lastInput = Date.now(); if(was) schedulePoll(); }, { passive:true }));
 
 /* ---------------- 명부 ---------------- */
@@ -711,6 +744,82 @@ function rebuild(first){
 function fit(){ const w = $("#mapWrap").clientWidth, s = Math.min(1, w / L.W); $("#map").style.transform = s < 1 ? "scale(" + s + ")" : ""; $("#map").style.marginBottom = s < 1 ? (-(1 - s) * L.H) + "px" : ""; }
 addEventListener("resize", () => L && fit());
 
+/* ---------------- 지시 게시판 — 별도 저장소(/api/village/orders) ----------------
+ * [stated] 2026-12-16 "받은 사람이 확인을 누르게해주세요. 지시는 우선 저만 쓸수 있게 … 추후 셀 리드도"
+ * 쓰기·닫기·지우기는 Lab Lead(서버가 명부로 판정)만. 받은 사람은 본인 「확인」만. */
+let ORD = { items:[], lead:false, at:0 }, ordSel = new Set();
+async function loadOrders(){
+  try{ const j = await api("/api/village/orders"); ORD = { items:j.items || [], lead:!!j.lead, at:Date.now() }; }
+  catch(e){ if(blocked) throw e; ORD.at = Date.now(); }
+}
+const ordOpen = () => ORD.items.filter(o => !o.closed);
+const pEmail = p => String(p.email || "").toLowerCase();
+const ordPending = p => ordOpen().filter(o => (o.to || []).includes(pEmail(p)) && !(o.acks || {})[pEmail(p)]);
+const nameOf = em => ((M && M.people.find(p => pEmail(p) === em)) || {}).name || em.split("@")[0];
+function ordLeadLine(){
+  const o = ordOpen(); if(!o.length) return "Lab Lead";
+  const wait = o.filter(x => (x.to || []).some(em => !(x.acks || {})[em])).length;
+  return "지시 " + o.length + " · 답대기 " + wait;
+}
+async function ordSend(method, body){
+  const r = await fetch("/api/village/orders", { method, credentials:"same-origin", headers:{ "content-type":"application/json", "X-App-Version":String(BUILD) }, body:JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(j.reason === "lead-only" ? "Lab Lead 만 할 수 있습니다" : j.reason === "not-recipient" ? "받은 사람만 확인할 수 있습니다" : "실패 " + r.status);
+  return j;
+}
+async function ordAck(id){ try{ await ordSend("PUT", { id, ack:true }); await loadOrders(); renderLayer(); renderPanel(); toast("확인했습니다"); }catch(e){ toast(e.message); } }
+function boardHtml(){
+  const list = ORD.items.slice().sort((a, b) => (a.closed ? 1 : 0) - (b.closed ? 1 : 0) || String(b.at).localeCompare(String(a.at))).slice(0, 30);
+  const tname = id => { const t = (STATE.tasks || []).find(x => x && x.id === id); return t ? short(t.name) : ""; };
+  return '<div class="t px"><span>지시 게시판</span>' + (ORD.lead ? '<button class="addo px" data-ord="new">＋ 지시</button>' : '<span style="font-size:11px">' + ordOpen().length + '건</span>') + '</div>'
+    + '<div class="ol">' + (list.length ? list.map(o => {
+        const to = o.to || [], ok = to.filter(em => (o.acks || {})[em]).length;
+        return '<div class="note' + (o.closed ? " done" : "") + '"><div class="who">→ ' + esc(to.map(nameOf).join(", ")) + '</div><div>' + esc(o.text) + '</div>'
+          + '<div class="meta2">' + (o.taskId && tname(o.taskId) ? '<span>📌 ' + esc(tname(o.taskId)) + '</span>' : "") + (o.due ? '<span>기한 ' + md(o.due) + '</span>' : "")
+          + '<span class="' + (ok === to.length ? "ok" : "") + '">확인 ' + ok + '/' + to.length + '</span>'
+          + (ORD.lead ? '<button class="ob" data-ord="close" data-id="' + esc(o.id) + '">' + (o.closed ? "다시 열기" : "완료") + '</button><button class="ob" data-ord="del" data-id="' + esc(o.id) + '">지우기</button>' : "")
+          + '</div></div>';
+      }).join("") : '<div class="note">' + (ORD.lead ? "「＋ 지시」로 지시를 붙이면 받은 사람 머리 위에 <b>!</b> 가 뜹니다." : "아직 붙은 지시가 없습니다.") + '</div>') + '</div>';
+}
+function ordPanelHtml(p){
+  const mine = ordOpen().filter(o => (o.to || []).includes(pEmail(p))); if(!mine.length) return "";
+  const me = pEmail(p) === myEmail();
+  return '<div class="px" style="font-size:14px;color:#fcd34d">받은 지시 ' + mine.length + '</div>' + mine.map(o => {
+    const acked = (o.acks || {})[pEmail(p)];
+    return '<div class="ordc"><div>' + esc(o.text) + '</div><div style="font-size:11px;color:#a8977a">' + esc(o.byName || "Lab Lead") + ' · ' + String(o.at || "").slice(5, 10).replace("-", "/") + (o.due ? ' · 기한 ' + md(o.due) : "") + '</div>'
+      + (acked ? '<div style="font-size:12px;color:#86efac">✓ 확인함 ' + String(acked).slice(5, 10).replace("-", "/") + '</div>' : me ? '<button data-ack="' + esc(o.id) + '">확인</button>' : '<div style="font-size:12px;color:#fca5a5">아직 확인 안 함</div>') + '</div>';
+  }).join("");
+}
+function ordClick(e){
+  const b = e.target.closest("[data-ord]"); if(!b) return false;
+  e.stopPropagation(); const act = b.dataset.ord, id = b.dataset.id;
+  if(act === "new") ordOpenModal();
+  if(act === "close"){ const o = ORD.items.find(x => x.id === id); ordSend("PUT", { id, closed:!(o && o.closed) }).then(loadOrders).then(() => { renderLayer(); renderPanel(); }).catch(err => toast(err.message)); }
+  if(act === "del" && confirm("이 지시를 지울까요? 되돌릴 수 없습니다.")) ordSend("DELETE", { id }).then(loadOrders).then(() => { renderLayer(); renderPanel(); toast("지웠습니다"); }).catch(err => toast(err.message));
+  return true;
+}
+function ordOpenModal(){
+  ordSel = new Set();
+  const groups = [["Lab 본부", M.people.filter(p => p.cell === "hq")]].concat(M.R.cells.map(c => [c.short, M.people.filter(p => p.cell === c.short)]));
+  const drawTo = () => { $("#ordTo").innerHTML = groups.filter(g => g[1].some(p => p.email && pEmail(p) !== myEmail())).map(([g, ps]) => '<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><span style="width:56px;font-size:11px;color:#a8977a">' + esc(g) + '</span><div class="ch">'
+    + ps.filter(p => p.email && pEmail(p) !== myEmail()).map(p => '<button type="button" data-em="' + esc(pEmail(p)) + '" class="' + (ordSel.has(pEmail(p)) ? "on" : "") + '">' + esc(p.name) + '</button>').join("") + '</div></div>').join(""); };
+  drawTo();
+  $("#ordTo").onclick = e => { const x = e.target.closest("[data-em]"); if(!x) return; const em = x.dataset.em; ordSel.has(em) ? ordSel.delete(em) : ordSel.add(em); drawTo(); };
+  const ts = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t)).sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+  $("#ordTask").innerHTML = '<option value="">없음</option>' + ts.map(t => '<option value="' + esc(t.id) + '">' + esc(short(t.name)) + '</option>').join("");
+  $("#ordText").value = ""; $("#ordDue").value = "";
+  $("#ordM").classList.add("on"); setTimeout(() => $("#ordText").focus(), 50);
+}
+$("#ordCancel").addEventListener("click", () => $("#ordM").classList.remove("on"));
+$("#ordM").addEventListener("click", e => { if(e.target.id === "ordM") $("#ordM").classList.remove("on"); });
+$("#ordSave").addEventListener("click", async () => {
+  const text = $("#ordText").value.trim();
+  if(!ordSel.size) return toast("받는 사람을 골라 주세요");
+  if(!text) return toast("내용을 적어 주세요");
+  try{ await ordSend("POST", { to:[...ordSel], text, taskId:$("#ordTask").value, due:$("#ordDue").value }); $("#ordM").classList.remove("on"); await loadOrders(); renderLayer(); renderPanel(); toast("지시를 붙였습니다"); }
+  catch(e){ toast(e.message); }
+});
+
 /* ---------------- 내 캐릭터 꾸미기 — 본인만, 별도 저장소(/api/avatars) ----------------
  * 마을 명단(명부의 Lab)에 내 이메일이 있을 때만 버튼이 보인다. 서버도 세션 이메일의 행만 쓴다. */
 const myEmail = () => String((ME && ME.email) || "").toLowerCase();
@@ -778,7 +887,7 @@ function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div c
 function stackHtml(p){
   const n = p.q.length, hot = p.q.filter(z => z.hot), rest = p.q.filter(z => !z.hot);
   let win;
-  if(!n) win = [{ tier:0, t: p.cell === "hq" ? "Lab Lead" : "배정 없음" }];
+  if(!n) win = [{ tier:0, t: p.cell === "hq" ? ordLeadLine() : "배정 없음" }];
   else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
   return '<div class="list' + (n > 3 ? " up" : "") + '">' + win.map(bubHtml).join("") + '</div>' + (n > 3 ? '<span class="more">+' + (n - 3) + ' 대기</span>' : "");
@@ -795,6 +904,7 @@ function renderLayer(){
     if(p.planned.some(x => x.h.soon)) gate++;
     html += '<div class="p' + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
+      + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
       + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
       + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
@@ -808,7 +918,7 @@ function renderLayer(){
   { const T = M.tree, gx = L.cx, gy = treeGround();
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">조립 나무 · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
-  html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px"><div class="t px">지시 게시판</div><div class="note">Lab Lead 의 지시가 여기에 붙고, 받은 사람 머리 위에 <b>!</b> 가 뜹니다.<br><br><b>3단계에서 열립니다.</b></div></div>';
+  html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
   html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 오늘 일 없음</span><span>서성임 = 가벼움</span><span>걸어다님 = 보통</span><span style="color:#fdba74">제자리 질주 · 땀 = 바쁨(볼륨 점수 3+)</span><span>바쁨 점수 = 특대 3 · 대 2 · 중 1 · 소 0.5</span></div>';
   M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
@@ -821,6 +931,7 @@ function renderPanel(){
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
       + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드의 <b>QA 체크리스트</b>에 그 사람이 담당으로 들어간 것만(완료 여부 무관). 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><span class="hb px" style="position:static;justify-self:start">조립 인계<br><span class="nm">D-1</span></span><div><div>말풍선 아님 — 이름표 아래 배지</div><div style="color:#a8977a">내가 기획한 일감의 개발 마감이 D-2 이내 · 가장 급한 D- 와 건수. 점선은 가운데 조립 나무로</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
@@ -834,6 +945,7 @@ function renderPanel(){
   let h = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="px" style="font-size:21px;color:#fbe7b5">' + esc(p.name) + '</span><span style="font-size:11px;padding:2px 7px;border-radius:3px;background:' + cell.color + ';color:#1d1408">' + esc(cell.short) + '</span><span style="font-size:12px;color:#fdba74">' + MODE_TXT[p.mode] + '</span></div>';
   h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>오늘 일감</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
+  h += ordPanelHtml(p);
   if(p.qa) h += '<div style="font-size:11px;color:#a8977a">' + esc(p.qaStat) + '</div>';
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
   if(!p.items.length) h += '<div class="empty">' + (p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
@@ -848,9 +960,10 @@ function renderPanel(){
     });
   }
   B.innerHTML = h;
+  B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { const el = e.target.closest(".p"); if(!el) return; sel = el.dataset.n; tab = "p"; document.querySelectorAll(".p.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel"); renderPanel(); });
+$("#layer").addEventListener("click", e => { if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = el.dataset.n; tab = "p"; document.querySelectorAll(".p.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel"); renderPanel(); });
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
