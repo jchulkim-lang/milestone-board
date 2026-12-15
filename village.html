@@ -20,6 +20,8 @@ button,input{font:inherit}
 .nm{font-family:'Squada','Pretendard Variable',sans-serif}
 #top{height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;background:#2a2118;border-bottom:3px solid #5a381b;white-space:nowrap}
 #top h1{margin:0;font-size:20px;color:#fbe7b5}
+#msSel{font-size:13px;background:#5a381b;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 6px;cursor:pointer;outline:none;max-width:260px}
+#msSel option{background:#2a2118;color:#f3ead7}
 .chip{font-size:12px;background:#5a381b;color:#fbe7b5;padding:4px 10px;border-radius:4px}
 #q{font-size:13px;width:220px;padding:7px 10px;border-radius:4px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;outline:none}
 #q.on{border-color:#fde047}
@@ -34,8 +36,9 @@ button,input{font:inherit}
 .tabs button{flex:1;min-height:44px;border:0;background:transparent;color:#8b7d64;cursor:pointer;border-bottom:3px solid transparent;font-size:14px}
 .tabs button.on{color:#fbe7b5;border-bottom-color:#f59e0b}
 #pbody{flex:1 1 auto;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:9px;font-size:13px}
-.sign{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#8a5a2b;color:#fff3d6;border:2px solid #3d2614;box-shadow:inset 0 -3px 0 #6b4423,2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
+.sign{position:absolute;transform:translateX(-50%);font-size:15px !important;display:flex;align-items:center;gap:6px;background:#8a5a2b;color:#fff3d6;border:2px solid #3d2614;box-shadow:inset 0 -3px 0 #6b4423,2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
 .sign i{width:9px;height:9px;border:2px solid #3d2614;display:inline-block}
+#tree.bloom{filter:drop-shadow(0 0 10px rgba(253,224,71,.55))}
 .gate{position:absolute;background:#f59e0b;color:#2a1a08;border:2px solid #3d2614;box-shadow:2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
 .board{position:absolute;padding:10px 12px;display:flex;flex-direction:column;gap:7px;z-index:4;color:#2a1a08}
 .board .t{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:#3d2614}
@@ -97,7 +100,7 @@ button,input{font:inherit}
 <body>
 <div id="top">
   <h1 class="px">기획 1 Lab 마을</h1>
-  <span class="chip px" id="msChip">마일스톤 —</span>
+  <select id="msSel" class="px" title="이 마일스톤의 일감만 말풍선·바쁨 계산에 씁니다"></select>
   <span class="nm" id="today" style="font-size:17px;color:#c9b48a"></span>
   <label for="q" style="margin-left:10px;font-size:12px;color:#c9b48a">찾기</label>
   <input id="q" placeholder="사람 · 일감 · 트렐로" autocomplete="off">
@@ -219,7 +222,9 @@ function roster(){
 /* ---------------- 오늘 하는 일 (규칙) ---------------- */
 // 보드와 같은 판정: 트랙별 상태 목록의 done 플래그 + 보드 Lab 화면과 같은 「QA·검증」 숨김(labPickHide)
 const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done) || /qa|검증/i.test(String(t.status || "")); };
-const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t);
+let MS = null;                                          // 선택한 마일스톤 id ("" = 전체). null = 아직 안 정함 → 진행 중인 것
+const inMs = t => !MS || t.milestoneId === MS;
+const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t) && inMs(t);
 function rangeOf(seg, name){
   const own = seg && seg.asgSched && seg.asgSched[name];
   if(own && YMD.test(own.sd || "") && YMD.test(own.ed || "")) return { sd:own.sd, ed:own.ed };
@@ -283,13 +288,17 @@ function model(){
     planned.filter(p => p.h.soon && !items.some(x => x.t.id === p.t.id)).forEach(p => q.push({ tier:2, dd:p.h.left, task:p.t.id, t:"인계 D-" + p.h.left + " · " + short(p.t.name) }));
     q.sort((a, b) => a.tier - b.tier || a.dd - b.dd);
     const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
-    const hidden = (STATE.tasks || []).filter(t => t && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
+    const hidden = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
     people.push({ name, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
   };
   R.lead.forEach(m => add(m, "hq"));
   R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
-  const ms = (STATE.milestones || []).find(x => x && !x.free && x.start && x.end && x.start <= today && today <= x.end);
-  return { today, R, people, ms, labCount:people.filter(p => p.fromLab).length };
+  // 조립 나무: 선택한 마일스톤(전체면 전부)의 일감 중 보드에서 「완료」인 비율. QA 중은 아직 안 끝난 것으로 센다.
+  const fin = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done); };
+  const scope = (STATE.tasks || []).filter(t => t && !t.trelloClosed && inMs(t));
+  const done = scope.filter(fin).length, msObj = (STATE.milestones || []).find(m => m && m.id === MS);
+  const tree = { total:scope.length, done, stage:stageOf(done, scope.length), scope: msObj ? (msObj.name || "마일스톤") : "전체 마일스톤" };
+  return { today, R, people, tree, labCount:people.filter(p => p.fromLab).length };
 }
 function short(n){ n = String(n || ""); const m = n.match(/^(#\S+\s*)?(\[[^\]]*\]\s*)?(.*)$/); const body = (m && m[3]) || n; return body.length > 22 ? body.slice(0, 22) + "…" : body; }
 
@@ -397,12 +406,7 @@ function drawMap(L, canvas){
       rect(bx0 - 2, by0 + 2, bx0, by1 + 6, "#5a381b"); rect(bx1, by0 + 2, bx1 + 2, by1 + 6, "#5a381b"); rect(bx0, by0, bx1, by1, "#8a5a2b"); rect(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2, "#b8875a");
       for(let yy = by0 + 6; yy < by1 - 2; yy += 6) line(bx0 + 2, yy, bx1 - 2, "#a77a4f"); line(bx0 - 3, by0 - 1, bx1 + 3, "#4a3291"); line(bx0 - 2, by0 - 2, bx1 + 2, "#6d4fc2"); }
   });
-  // 큰 나무 + 우물
-  ell(cx - 20, cy + 4, cx + 22, cy + 16, "#b9a37c"); rect(cx - 2, cy - 2, cx + 2, cy + 10, "#6b4423");
-  [[-12, -14, 12], [11, -13, 12], [0, -22, 13], [-6, -6, 12], [8, -5, 11]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r, "#2f5d1f"));
-  [[-12, -14, 11], [11, -13, 11], [0, -22, 12], [-6, -6, 11], [8, -5, 10]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r - 1, cy + oy + r - 1, "#4f8a2b"));
-  [[-14, -18, 6], [-2, -27, 6], [9, -17, 5]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r, "#6fae38"));
-  for(let i = 0; i < 60; i++) P(cx - 22 + R() * 42, cy - 34 + R() * 36, "#8fcb4c");
+  // 우물 (가운데 나무는 진척도에 따라 drawTree 가 따로 그린다)
   const wx = cx + 26, wy = cy + 14; ell(wx - 5, wy - 3, wx + 5, wy + 4, "#8f8a80"); ell(wx - 3, wy - 2, wx + 3, wy + 2, "#2f6f9e"); rect(wx - 5, wy - 10, wx - 5, wy - 1, "#6b4423"); rect(wx + 5, wy - 10, wx + 5, wy - 1, "#6b4423"); line(wx - 7, wy - 11, wx + 7, "#8e3516"); line(wx - 6, wy - 12, wx + 6, "#c4552b");
   // 빈 땅 나무
   const free = (x, y, r) => { for(const k in L.Z){ const z = L.Z[k]; if(z.x == null) continue; if(b(z.x) - r - 2 < x && x < b(z.x + z.w) + r + 2 && b(z.y) - r - 2 < y && y < b(z.y + z.h) + r + 2) return false; } if(Math.abs(x - cx) < 10 + r || Math.abs(y - ry - 6) < 9 + r || y > rv - 8) return false; return (x - cx) ** 2 + (y - cy) ** 2 >= (Rr + r + 4) ** 2; };
@@ -418,6 +422,44 @@ function drawMap(L, canvas){
   const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, W * S, H * S);
 }
 
+/* ---------------- 가운데 조립 나무 — 마일스톤 진척도에 따라 자란다 ----------------
+ * 0 새싹(<20%) · 1 묘목(<45%) · 2 어린 나무(<70%) · 3 큰 나무(<100%) · 4 다 자람(100% — 꽃·열매) */
+const TREE_W = 64, TREE_H = 60, TREE_G = 54;           // 기준 픽셀(×3). 땅 높이 = TREE_G
+const TREE_NAME = ["새싹", "묘목", "어린 나무", "큰 나무", "다 자란 나무"];
+const stageOf = (d, n) => !n ? 0 : d >= n ? 4 : d / n >= .7 ? 3 : d / n >= .45 ? 2 : d / n >= .2 ? 1 : 0;
+function drawTree(cv, st){
+  cv.width = TREE_W * S; cv.height = TREE_H * S;
+  const g = cv.getContext("2d"), R = rng(11), P = (x, y, c) => { g.fillStyle = c; g.fillRect((x | 0) * S, (y | 0) * S, S, S); };
+  const ell = (cx, cy, rx, ry, c) => { for(let y = Math.floor(cy - ry); y <= cy + ry; y++) for(let x = Math.floor(cx - rx); x <= cx + rx; x++){ const a = (x - cx) / (rx + .5), b = (y - cy) / (ry + .5); if(a * a + b * b <= 1) P(x, y, c); } };
+  const trunk = (w, top) => { for(let y = top; y <= TREE_G; y++) for(let x = 32 - (w >> 1); x < 32 - (w >> 1) + w; x++) P(x, y, x === 32 - (w >> 1) ? "#4a2e14" : "#6b4423"); };
+  const crown = (list) => { list.forEach(([ox, oy, r]) => ell(32 + ox, oy, r, r, "#2f5d1f")); list.forEach(([ox, oy, r]) => ell(32 + ox, oy, r - 1, r - 1, "#4f8a2b")); list.slice(0, 3).forEach(([ox, oy, r]) => ell(32 + ox - r / 3, oy - r / 3, r / 2, r / 2, "#6fae38")); };
+  const sw = [6, 9, 13, 21, 22][st];
+  ell(32, TREE_G + 1, sw, 2 + (st > 2 ? 1 : 0), "rgba(29,20,8,.28)");
+  if(st === 0){
+    ell(32, TREE_G, 5, 1.5, "#7a5230"); ell(32, TREE_G - 1, 3, 1, "#8f6640");
+    for(let y = TREE_G - 7; y < TREE_G; y++) P(32, y, "#4f8a2b");
+    ell(29.5, TREE_G - 7, 2.5, 1.2, "#6fae38"); ell(34.5, TREE_G - 8, 2.5, 1.2, "#8fcb4c"); P(29, TREE_G - 8, "#a3e05a"); P(35, TREE_G - 9, "#c5f07a");
+    return;
+  }
+  if(st === 1){ trunk(1, TREE_G - 14); crown([[0, TREE_G - 18, 6]]); P(31, TREE_G - 22, "#8fcb4c"); return; }
+  if(st === 2){ trunk(2, TREE_G - 20); crown([[0, TREE_G - 28, 9], [-6, TREE_G - 22, 6], [6, TREE_G - 22, 6]]); for(let i = 0; i < 18; i++) P(24 + R() * 16, TREE_G - 36 + R() * 18, "#8fcb4c"); return; }
+  const cy = TREE_G - 12;
+  trunk(5, cy - 2);
+  crown([[-12, cy - 14, 12], [11, cy - 13, 12], [0, cy - 22, 13], [-6, cy - 6, 12], [8, cy - 5, 11]]);
+  [[-14, cy - 18, 6], [-2, cy - 27, 6], [9, cy - 17, 5]].forEach(([ox, oy, r]) => ell(32 + ox, oy, r, r, "#6fae38"));
+  for(let i = 0; i < 60; i++) P(10 + R() * 42, cy - 34 + R() * 36, "#8fcb4c");
+  if(st === 4){
+    for(let i = 0; i < 26; i++) P(10 + R() * 44, cy - 34 + R() * 34, ["#f9a8d4", "#fdf2f8", "#f472b6"][i % 3]);
+    for(let i = 0; i < 9; i++){ const x = 12 + R() * 40, y = cy - 26 + R() * 26; P(x, y, "#f59e0b"); P(x + 1, y, "#fcd34d"); P(x, y + 1, "#d97706"); P(x + 1, y + 1, "#f59e0b"); }
+  }
+}
+/* 팻말 자리 = 그 구역 집의 지붕 한가운데 (drawMap 의 house() 와 같은 계산) */
+function treeGround(){ return ((L.road / S | 0) + 18) * S; }   // 광장 원 중심 아래 — 원래 큰 나무 밑동 자리
+function roofOf(k){
+  const z = L.Z[k], st = STY[k] || { hw:44, right:true }, b = v => v / S | 0;
+  const hw = st.hw, hx = st.right ? b(z.x + z.w) - hw - 6 : b(z.x) + 6;
+  return { x:(hx + hw / 2) * S, y:(b(z.y) + 8) * S + (hw > 50 ? 9 : 4) };
+}
 /* ---------------- 캐릭터 스프라이트 (브라우저에서 생성) ---------------- */
 const SPR = (() => {
   const HEAD = ["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH.", ".SSESSESS.", "..SSSSSS.."];
@@ -452,14 +494,24 @@ const HAIRS = ["#3b2a20", "#1d1f24", "#6b4423", "#2b2b3a", "#7a5230"];
 
 /* ---------------- 화면 ---------------- */
 let M = null, L = null, LKEY = "", sel = "", tab = "p", tick = 0, A = {};
+function curMsId(){ const t = ymd(new Date()), m = (STATE.milestones || []).find(x => x && !x.free && x.start && x.end && x.start <= t && t <= x.end); return m ? m.id : ""; }
+function msOptions(){
+  const live = (STATE.milestones || []).filter(m => m && !m.free), cur = curMsId();
+  if(MS === null){ let saved = null; try{ saved = localStorage.getItem("vil_ms"); }catch(_){}
+    MS = (saved !== null && (saved === "" || live.some(m => m.id === saved))) ? saved : cur; }
+  if(MS && !live.some(m => m.id === MS)) MS = cur;
+  $("#msSel").innerHTML = live.map(m => '<option value="' + esc(m.id) + '"' + (m.id === MS ? " selected" : "") + '>' + esc(m.name || "마일스톤") + (m.id === cur ? " · 진행 중" : "") + '</option>').join("")
+    + '<option value=""' + (MS === "" ? " selected" : "") + '>전체 마일스톤</option>';
+}
+$("#msSel").addEventListener("change", e => { MS = e.target.value; try{ localStorage.setItem("vil_ms", MS); }catch(_){} rebuild(false); });
 function rebuild(first){
+  msOptions();
   M = model();
   if(!M){ over("명부에서 「" + LAB_ROOT_NAME + "」 부서를 찾지 못했습니다."); return; }
   const key = M.R.cells.map(c => c.short + c.members.length).join("|") + "|" + M.R.lead.length;
   if(key !== LKEY){ LKEY = key; L = layout(M.R); drawMap(L, $("#bg")); A = {}; }
   $("#map").style.width = L.W + "px"; $("#map").style.height = L.H + "px";
   $("#today").textContent = M.today.slice(5).replace("-", "/");
-  $("#msChip").textContent = M.ms ? (M.ms.name || "마일스톤") + " · 진행 중" : "진행 중인 마일스톤 없음";
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
   if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
   renderLayer(); renderPanel(); fit();
@@ -492,13 +544,16 @@ function renderLayer(){
       + '</div>';
   });
   // 간판 · 게이트 · 게시판 · 범례 · 인계 선
-  M.R.cells.forEach(c => { const z = L.Z[c.short]; html += '<div class="sign px" style="left:' + (z.x + z.w / 2) + 'px;top:' + (z.y + YARD - 30) + 'px"><i style="background:' + c.color + '"></i>' + esc(c.short) + ' <span class="nm" style="color:#fbe7b5">' + c.members.length + '명</span></div>'; });
-  const zh = L.Z.hq; html += '<div class="sign px" style="left:' + (zh.x + (L.bd.x - zh.x) / 2) + 'px;top:' + (zh.y + YARD - 30) + 'px"><i style="background:#a78bfa"></i>Lab 본부</div>';
-  html += '<div class="gate px" style="left:' + (L.cx + 50) + 'px;top:' + (L.river + 12) + 'px">조립 게이트(다리) <span class="nm">' + gate + '건</span></div>';
+  M.R.cells.forEach(c => { const r = roofOf(c.short); html += '<div class="sign px" style="left:' + r.x + 'px;top:' + r.y + 'px"><i style="background:' + c.color + '"></i>' + esc(c.short) + ' <span class="nm" style="color:#fbe7b5">' + c.members.length + '명</span></div>'; });
+  { const r = roofOf("hq"); html += '<div class="sign px" style="left:' + r.x + 'px;top:' + r.y + 'px"><i style="background:#a78bfa"></i>Lab 본부</div>'; }
+  { const T = M.tree, gx = L.cx, gy = treeGround();
+    html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
+    html += '<div class="gate px" title="' + esc(T.scope) + ' 일감 중 완료된 비율로 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">조립 나무 · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px"><div class="t px">지시 게시판</div><div class="note">Lab Lead 의 지시가 여기에 붙고, 받은 사람 머리 위에 <b>!</b> 가 뜹니다.<br><br><b>3단계에서 열립니다.</b></div></div>';
   html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 오늘 일 없음</span><span>서성임 = 가벼움</span><span>걸어다님 = 보통</span><span style="color:#fdba74">제자리 질주 · 땀 = 바쁨(볼륨 점수 3+)</span><span>바쁨 점수 = 특대 3 · 대 2 · 중 1 · 소 0.5</span></div>';
   M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
+  drawTree($("#tree"), M.tree.stage);
   $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
 }
 function renderPanel(){
@@ -565,7 +620,7 @@ function animate(t){
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }
-  document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 66, dx = L.cx - x1, dy = L.river - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
+  document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 66, dx = L.cx - x1, dy = treeGround() - 30 - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
 }
 requestAnimationFrame(animate);
 boot();
