@@ -157,7 +157,7 @@ function setPath(o,path,v){ const ks=path.split("/").slice(1); const last=ks.pop
 const HELPER="http://127.0.0.1:8788";
 /* 이 페이지가 기대하는 최소 중계기 빌드(simhelper.py 의 VER). 중계기 엔드포인트를 바꾸면
    ① 중계기 VER 올림 → ② 중계기 SVN 배포 → ③ 여기 올림 → ④ 보드 배포 순서로(반대면 유저 화면이 먼저 깨진다) */
-const HELPER_MIN=2026121502;
+const HELPER_MIN=2026121503;      /* 2026121503: 검사를 --measure 로(처음 쓰는 PC 에서 전부 막히던 것) */
 const helperOld=()=>HELP.ok&&HELP.info&&(+HELP.info.ver||0)<HELPER_MIN;
 const HELP={ ok:false, info:null, cases:null, job:null, err:"" };
 async function hx(path,body){
