@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121503;
+const APP_BUILD = 2026121504;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1718,6 +1718,18 @@ export default {
     // index.html 문서에 현재 빌드 번호 주입(클라이언트 APP_VERSION 자동 설정)
     if(url.pathname === "/" || url.pathname === "/index.html"){
       const res = await env.ASSETS.fetch(request);
+      const ct = res.headers.get("content-type") || "";
+      if(res.ok && ct.includes("text/html")){
+        const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));
+        const h = new Headers(res.headers); h.set("cache-control", "no-cache, must-revalidate");
+        return new Response(html, { status: res.status, headers: h });
+      }
+      return res;
+    }
+    // 기획 1 Lab 마을(읽기 전용) — 보드와 같은 로그인·데이터. 빌드 번호를 같은 방식으로 주입한다.
+    // Pages 정적 자산은 /village.html → /village 로 리다이렉트하므로 /village 로 받아 온다.
+    if(url.pathname === "/village" || url.pathname === "/village/" || url.pathname === "/village.html"){
+      const res = await env.ASSETS.fetch(new Request(new URL("/village", url).toString(), request));
       const ct = res.headers.get("content-type") || "";
       if(res.ok && ct.includes("text/html")){
         const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));

@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>기획 1 Lab 마을</title>
+<link rel="icon" type="image/png" href="/favicon.png?v=__APP_BUILD__">
+<!-- 글꼴은 전부 외부 CDN(jsdelivr) — 우리 워커 요청 0건. 보드와 같은 방식이다.
+     사내망에서 CDN 이 막히면 맑은 고딕으로 떨어질 뿐 화면은 깨지지 않는다.
+     Galmuri(픽셀 한글)·Squada One 은 OFL. 게임 폰트(GamwulchiFreeGothic)는 사용 허락 확인 전이라 쓰지 않는다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+@font-face{font-family:'Galmuri11';src:url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Squada';src:url(https://cdn.jsdelivr.net/npm/@fontsource/squada-one@5.0.12/files/squada-one-latin-400-normal.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1712;color:#f3ead7;font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;overflow:hidden}
+button,input{font:inherit}
+.px{font-family:'Galmuri11','Pretendard Variable','Malgun Gothic',sans-serif;font-weight:700}
+.nm{font-family:'Squada','Pretendard Variable',sans-serif}
+#top{height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;background:#2a2118;border-bottom:3px solid #5a381b;white-space:nowrap}
+#top h1{margin:0;font-size:20px;color:#fbe7b5}
+.chip{font-size:12px;background:#5a381b;color:#fbe7b5;padding:4px 10px;border-radius:4px}
+#q{font-size:13px;width:220px;padding:7px 10px;border-radius:4px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;outline:none}
+#q.on{border-color:#fde047}
+#me{margin-left:auto;font-size:12px;color:#c9b48a}
+#main{position:absolute;top:56px;left:0;right:0;bottom:0;display:flex}
+#mapWrap{flex:1 1 auto;overflow:auto;background:#3b8bc4;position:relative}
+#map{position:relative;transform-origin:0 0}
+#bg{position:absolute;left:0;top:0;image-rendering:pixelated}
+#layer{position:absolute;left:0;top:0}
+#panel{flex:0 0 360px;width:360px;overflow:hidden;display:flex;flex-direction:column;background:#241d16;border-left:3px solid #5a381b;min-height:0}
+.tabs{display:flex;border-bottom:2px solid #3d2e20}
+.tabs button{flex:1;min-height:44px;border:0;background:transparent;color:#8b7d64;cursor:pointer;border-bottom:3px solid transparent;font-size:14px}
+.tabs button.on{color:#fbe7b5;border-bottom-color:#f59e0b}
+#pbody{flex:1 1 auto;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:9px;font-size:13px}
+.sign{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#8a5a2b;color:#fff3d6;border:2px solid #3d2614;box-shadow:inset 0 -3px 0 #6b4423,2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
+.sign i{width:9px;height:9px;border:2px solid #3d2614;display:inline-block}
+.gate{position:absolute;background:#f59e0b;color:#2a1a08;border:2px solid #3d2614;box-shadow:2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
+.board{position:absolute;padding:10px 12px;display:flex;flex-direction:column;gap:7px;z-index:4;color:#2a1a08}
+.board .t{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:#3d2614}
+.note{background:#fff3d6;border:2px solid #5a381b;box-shadow:2px 2px 0 rgba(61,38,20,.35);border-radius:2px;padding:6px 8px;font-size:12px;line-height:1.4}
+.hand{position:absolute;height:0;border-top:3px dashed #f59e0b;transform-origin:0 0;pointer-events:none;z-index:3}
+.p{position:absolute;width:72px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;user-select:none}
+.p.dim{opacity:.25}
+.stack{position:absolute;bottom:100%;margin-bottom:4px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px}
+.stack .list{display:flex;flex-direction:column;align-items:center;gap:3px}
+.stack .list.up{animation:vbUp .45s steps(4)}
+@keyframes vbUp{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+.bub{display:flex;align-items:center;gap:5px;max-width:124px;font-size:11px;line-height:1.25;padding:2px 6px;border-radius:3px;border:2px solid;box-shadow:2px 2px 0 rgba(29,20,8,.3);white-space:nowrap}
+.bub b{flex:0 0 auto;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;padding:0 3px;border-radius:2px;color:#fff}
+.bub span{overflow:hidden;text-overflow:ellipsis}
+.more{font-family:'Squada',sans-serif;font-size:12px;line-height:1;color:#fffaf0;background:#2a1a08;padding:1px 5px;border-radius:2px}
+.quest{position:absolute;left:50%;bottom:100%;margin-bottom:4px;animation:qb 1.1s steps(2) infinite;font-size:15px;line-height:1;background:#fde047;color:#2a1a08;border:2px solid #2a1a08;padding:1px 6px;border-radius:2px}
+@keyframes qb{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
+.body{position:relative;width:48px;height:64px;border-radius:4px}
+.p.hit .body{outline:3px solid #fde047;outline-offset:3px}
+.shadow{position:absolute;left:6px;bottom:-3px;width:36px;height:9px;border-radius:50%;background:rgba(29,20,8,.35)}
+.spr{position:absolute;left:0;top:0;width:48px;height:64px;image-rendering:pixelated;transform-origin:50% 100%}
+.sw{position:absolute;width:6px;height:8px;background:#7dd3fc;border:2px solid #0c4a6e;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;opacity:0}
+@keyframes swL{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(-14px,16px);opacity:0}}
+@keyframes swR{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(14px,14px);opacity:0}}
+@keyframes puff{0%{transform:translate(0,0) scale(.6);opacity:.9}100%{transform:translate(10px,-6px) scale(1.3);opacity:0}}
+.tag{display:flex;align-items:center;gap:3px;background:#f6e7c1;color:#2a1a08;border:2px solid #3d2614;font-size:13px;padding:0 5px;border-radius:3px;white-space:nowrap}
+.p.sel .tag{border-color:#7c6cf0}
+.tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
+.tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
+.tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
+.dev{display:flex;gap:2px;padding:1px;background:#2a1a08;border-radius:2px}
+.dev span{width:14px;height:5px}
+.legend{position:absolute;left:12px;display:flex;flex-wrap:wrap;gap:12px;background:rgba(27,23,18,.9);border:2px solid #5a381b;padding:5px 10px;border-radius:4px;font-size:11px;z-index:5}
+.card{min-width:0;background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.card.warn{border-color:#7f1d1d}
+.card .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .n{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier{flex:0 0 auto;font-family:'Squada',sans-serif;font-size:12px;padding:0 4px;border-radius:2px;color:#fff}
+.tr{flex:0 0 auto;font-size:11px;text-decoration:none;padding:1px 6px;border-radius:3px;background:#0c4a6e;color:#bae6fd}
+.meta{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:2px;font-size:11px;color:#a8977a;white-space:nowrap}
+.src{font-size:10px;padding:0 5px;border-radius:2px;background:#3d2e20;color:#d9c9a8}
+.devs{display:flex;gap:5px;flex-wrap:wrap}
+.devs span{font-size:11px;padding:2px 7px;border-radius:3px}
+.handbox{font-size:12px;line-height:1.4;padding:6px 8px;border-radius:3px}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stat div{background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:6px 8px}
+.stat small{display:block;font-size:10px;color:#a8977a}
+.stat b{font-family:'Squada',sans-serif;font-weight:400;font-size:20px}
+.empty{font-size:13px;color:#a8977a;padding:12px;border:2px dashed #5a4632;border-radius:4px;line-height:1.5}
+.rule{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:start;background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:6px 9px;font-size:12px}
+.rule b{font-family:'Squada',sans-serif;font-weight:400;font-size:13px;text-align:center;border-radius:2px;color:#fff}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(27,23,18,.94);z-index:9999}
+#over.on{display:flex}
+#over div{max-width:520px;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:22px 24px;line-height:1.6;font-size:14px}
+#over a{color:#fde047}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#2a1a08;color:#fbe7b5;border:2px solid #f59e0b;font-size:13px;padding:8px 14px;border-radius:4px;z-index:9000;display:none}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1 class="px">기획 1 Lab 마을</h1>
+  <span class="chip px" id="msChip">마일스톤 —</span>
+  <span class="nm" id="today" style="font-size:17px;color:#c9b48a"></span>
+  <label for="q" style="margin-left:10px;font-size:12px;color:#c9b48a">찾기</label>
+  <input id="q" placeholder="사람 · 일감 · 트렐로" autocomplete="off">
+  <span id="qHit" style="font-size:12px;color:#fcd34d"></span>
+  <span class="chip" id="cover" title="오늘 Lab 일정에 배치된 인원 / 전체 — 나머지는 보드 담당자·일정으로 자동 보충"></span>
+  <span id="me"></span>
+  <a href="/" style="font-size:12px;color:#a5b4fc;text-decoration:none">← 보드</a>
+</div>
+<div id="main">
+  <div id="mapWrap"><div id="map"><canvas id="bg"></canvas><div id="layer"></div></div></div>
+  <aside id="panel">
+    <div class="tabs"><button class="px on" data-tab="p">사람 · Task</button><button class="px" data-tab="r">규칙</button></div>
+    <div id="pbody"></div>
+  </aside>
+</div>
+<div id="over"><div id="overMsg">불러오는 중…</div></div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ======================================================================
+ * 기획 1 Lab 마을 (build __APP_BUILD__)
+ * - 보드 로그인·데이터(/api/state)를 그대로 읽는다. 1~2단계는 **읽기 전용** — 보드에 아무것도 쓰지 않는다.
+ * - 요청 수: 처음 3건(/api/me · /org.json · /api/state) + 폴링(읽기 전용 간격: 활성 20초 · 5분 무조작 60초 · 숨긴 탭 0회).
+ *   지도·캐릭터 그림은 브라우저가 직접 그린다(이미지 요청 0건).
+ * ====================================================================== */
+const BUILD = Number("__APP_BUILD__") || 0;
+const LAB_ROOT_NAME = "BR 기획 1 Lab";
+const POLL_ACTIVE = 20000, POLL_IDLE = 60000, IDLE_AFTER = 5 * 60000, TICK = 3000;
+const VOLW = { xl:3, l:2, m:1, s:0.5 };                 // [stated] 바쁨 = 볼륨 가중 점수
+const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" : "run";
+const MODE_TXT = { run:"제자리에서 헉헉대며 질주 중", walk:"걸어다니는 중", stroll:"천천히 서성이는 중", stand:"서 있음" };
+const TIER = {
+  1:{ name:"경고", desc:"보드 마감과 다름 · 마감 지남", bg:"#dc2626", c:["#fee2e2","#7f1d1d","#b91c1c","solid"] },
+  2:{ name:"조립 인계", desc:"내가 기획한 일감의 개발 마감 D-2 이내", bg:"#c2410c", c:["#ffedd5","#7c2d12","#c2410c","dashed"] },
+  3:{ name:"마감 임박", desc:"오늘 진행 일감 중 마감 D-3 이내", bg:"#b45309", c:["#fef3c7","#78350f","#b45309","solid"] },
+  4:{ name:"막힘 · 리뷰 요청", desc:"본인이 올린 신호 (4단계에서 열림)", bg:"#0f766e", c:["#ccfbf1","#134e4a","#0f766e","solid"] },
+  5:{ name:"진행 중", desc:"나머지 오늘 진행 일감 (마감 가까운 순)", bg:"#4b5563", c:["#fffaf0","#2a1a08","#3d2614","solid"] },
+  6:{ name:"도움 가능 · 완료", desc:"여유 신호와 완료 축하 (4단계에서 열림)", bg:"#0369a1", c:["#e0f2fe","#075985","#0369a1","solid"] },
+  0:{ name:"", desc:"", bg:"#6b5e4c", c:["rgba(255,250,240,.78)","#5d5a52","#6b5e4c","dashed"] }
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const pd = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+const dd = (a, b) => Math.round((pd(a) - pd(b)) / 86400000);    // a - b (일)
+const md = s => s ? s.slice(5).replace("-", "/") : "—";
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/* ---------------- 네트워크 ---------------- */
+let ME = null, ORG = null, STATE = null, VERSION = null, lastInput = Date.now(), pollT = 0, blocked = false;
+function over(html){ $("#overMsg").innerHTML = html; $("#over").classList.add("on"); }
+function toast(t){ const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => e.style.display = "none", 2200); }
+async function api(path){
+  const r = await fetch(path, { credentials:"same-origin", headers:{ "X-App-Version": String(BUILD) } });
+  if(r.status === 401){ blocked = true; over('보드에 로그인돼 있지 않거나 세션이 끝났습니다.<br><a href="/">보드에서 로그인</a>한 뒤 이 창을 새로고침해 주세요.'); throw new Error("401"); }
+  if(r.status === 426){ blocked = true; over('새 버전이 배포됐습니다. <b>새로고침</b>(Ctrl+Shift+R) 해 주세요.'); throw new Error("426"); }
+  if(!r.ok) throw new Error(path + " " + r.status);
+  return r.json();
+}
+async function boot(){
+  try{
+    const me = await api("/api/me"); ME = me.user || {};
+    const r = await fetch("/org.json?v=" + BUILD, { credentials:"same-origin" });
+    if(!r.ok) throw new Error("org.json " + r.status);
+    ORG = orgIndex(await r.json());
+    const rid = labRootId(), my = String(ME.email || "").toLowerCase();
+    const inLab = rid && [...ORG.sub(rid)].some(id => String((ORG.users[id] || {}).email || "").toLowerCase() === my);
+    if(!(inLab || ME.role === "master" || ME.role === "admin")){
+      over("이 마을은 <b>기획 1 Lab</b> 소속만 볼 수 있습니다.<br>명부(org.json)에 내 이메일이 없으면 Lab Lead 에게 「📇 명부 갱신」을 요청해 주세요.<br><a href=\"/\">보드로 돌아가기</a>");
+      return;
+    }
+    $("#me").textContent = (ME.name || ME.email || "") + " · " + ({ master:"마스터", admin:"부관리자", manager:"매니저", editor:"편집", viewer:"읽기" }[ME.role] || "");
+    const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
+    $("#over").classList.remove("on");
+    rebuild(true);
+    schedulePoll();
+  }catch(e){ if(!blocked) over("불러오지 못했습니다 — " + esc(e.message || e) + '<br><a href="">다시 시도</a>'); }
+}
+function schedulePoll(){
+  clearTimeout(pollT);
+  if(blocked || document.hidden) return;                // 숨긴 탭 = 0회
+  const gap = (Date.now() - lastInput > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
+  pollT = setTimeout(async () => {
+    try{
+      const s = await api("/api/state?v=" + VERSION);
+      if(!s.unchanged && s.data){ STATE = s.data; VERSION = s.version; rebuild(false); }
+    }catch(_){}
+    schedulePoll();
+  }, gap);
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); } else clearTimeout(pollT); });
+["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { const was = Date.now() - lastInput > IDLE_AFTER; lastInput = Date.now(); if(was) schedulePoll(); }, { passive:true }));
+
+/* ---------------- 명부 ---------------- */
+function orgIndex(o){
+  const byId = {}, users = {}, kids = {};
+  (o.depts || []).forEach(d => { byId[d.id] = d; (kids[d.parentId] = kids[d.parentId] || []).push(d); });
+  Object.values(kids).forEach(a => a.sort((x, y) => (x.order || 0) - (y.order || 0)));
+  (o.users || []).forEach(u => users[u.id] = u);
+  const sub = id => { const out = new Set(); const walk = d => { (byId[d] && byId[d].members || []).forEach(m => out.add(m)); (kids[d] || []).forEach(k => walk(k.id)); }; walk(id); return out; };
+  return { byId, users, kids, sub, depts:o.depts || [] };
+}
+function labRootId(){ const d = ORG.depts.find(x => x.name === LAB_ROOT_NAME); return d ? d.id : ""; }
+const CELL_COLOR = { "전투":"#f87171", "시스템":"#60a5fa", "콘텐츠":"#34d399", "QA":"#fbbf24" };
+function roster(){
+  const rid = labRootId(); if(!rid) return null;
+  const isLead = id => /lead|리드|셀장|팀장/i.test(String((ORG.users[id] || {}).resp || ""));
+  const P = id => ({ name:(ORG.users[id] || {}).name || "", lead:isLead(id), email:(ORG.users[id] || {}).email || "" });
+  const lead = (ORG.byId[rid].members || []).map(P).filter(m => m.name).map(m => (m.lead = true, m));
+  const cells = (ORG.kids[rid] || []).map(d => {
+    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^기획\s*/, "").replace(/\s*Cell$/, "").trim();
+    const ms = [...ORG.sub(d.id)].map(P).filter(m => m.name);
+    ms.sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
+    return { id:d.id, short, color:CELL_COLOR[short] || "#a78bfa", members:ms };
+  }).filter(c => c.members.length);
+  return { lead, cells };
+}
+
+/* ---------------- 오늘 하는 일 (규칙) ---------------- */
+// 보드와 같은 판정: 트랙별 상태 목록의 done 플래그 + 보드 Lab 화면과 같은 「QA·검증」 숨김(labPickHide)
+const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done) || /qa|검증/i.test(String(t.status || "")); };
+const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t);
+function rangeOf(seg, name){
+  const own = seg && seg.asgSched && seg.asgSched[name];
+  if(own && YMD.test(own.sd || "") && YMD.test(own.ed || "")) return { sd:own.sd, ed:own.ed };
+  if(seg && YMD.test(seg.sd || "") && YMD.test(seg.ed || "")) return { sd:seg.sd, ed:seg.ed };
+  return null;
+}
+function boardRanges(t, name){            // 그 사람이 담당자로 들어간 부서 칸(완료 아닌 것)의 기간
+  const D = t.depts || {}, out = [];
+  Object.keys(D).forEach(k => { const g = D[k]; if(!g || !g.on || g.done || !(g.assignees || []).includes(name)) return; const r = rangeOf(g, name); if(r) out.push(Object.assign({ dep:k }, r)); });
+  return out.sort((a, b) => (a.dep === "기획" ? -1 : 0) - (b.dep === "기획" ? -1 : 0));
+}
+const isAsm = k => /^조립/.test(k), isPlan = k => k === "기획";
+function handoff(t, today){                  // 내가 기획한 일감의 개발 현황 + 조립 인계
+  const D = t.depts || {};
+  const dev = Object.keys(D).filter(k => !isPlan(k) && !isAsm(k) && D[k] && D[k].on);
+  if(!dev.length) return null;
+  const st = dev.map(k => { const g = D[k]; const s = g.done ? "done" : (YMD.test(g.sd || "") && g.sd <= today ? "doing" : "todo"); return { k, s, ed:g.ed || "" }; });
+  const ends = st.map(x => x.ed).filter(e => YMD.test(e)).sort(); const devEnd = ends[ends.length - 1] || "";
+  const asm = Object.keys(D).filter(k => isAsm(k) && D[k] && D[k].on).map(k => ({ k, who:(D[k].assignees || []).join("·") || "담당 미정", sd:D[k].sd || "" }));
+  const allDone = st.every(x => x.s === "done");
+  const left = devEnd ? dd(devEnd, today) : null;
+  const soon = !!devEnd && !allDone && left <= 2;
+  const a0 = asm[0];
+  const txt = devEnd ? ("개발 마감 " + md(devEnd) + " (" + (left < 0 ? "지남 " + (-left) + "일" : "D-" + left) + ")" + (a0 ? " → " + a0.k + " " + a0.who + (a0.sd ? " " + md(a0.sd) + " 시작" : "") : " · 조립 부서 없음")) : "개발 일정 미정";
+  return { st, devEnd, left, soon, txt, done:st.filter(x => x.s === "done").length, total:st.length };
+}
+function model(){
+  const today = ymd(new Date());
+  const R = roster(); if(!R) return null;
+  const tasks = new Map((STATE.tasks || []).map(t => [t.id, t]));
+  const lab = ((STATE.labPlan && STATE.labPlan.items) || []).filter(it => it && it.who && YMD.test(it.sd || "") && YMD.test(it.ed || ""));
+  const people = [];
+  const add = (m, cell) => {
+    const name = m.name, items = [], seen = new Set();
+    // ① Lab 일정 — 오늘이 막대 안
+    lab.filter(it => it.who === name && it.sd <= today && today <= it.ed).forEach(it => {
+      const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id)) return; seen.add(t.id);
+      const br = boardRanges(t, name), b = br[0];
+      const diff = !b ? "보드에 담당자로 없음" : (b.ed !== it.ed ? "보드 마감 " + md(b.ed) + " · Lab " + md(it.ed) : "");
+      items.push({ t, src:"lab", sd:it.sd, ed:it.ed, diff });
+    });
+    // ② 보드 자동 보충 — Lab 배치가 오늘 하나도 없을 때만
+    const fromLab = items.length > 0;
+    if(!fromLab) (STATE.tasks || []).forEach(t => {
+      if(!visible(t) || seen.has(t.id)) return;
+      const r = boardRanges(t, name).find(r => r.sd <= today);           // 시작했고
+      if(!r) return;
+      if(r.ed < today){ seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"마감 지남 " + (-dd(r.ed, today)) + "일" }); return; }
+      seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" });
+    });
+    // ③ 내가 기획한 일감 — 개발 현황(조립 인계)
+    const planned = (STATE.tasks || []).filter(t => visible(t) && t.depts && t.depts["기획"] && (t.depts["기획"].assignees || []).includes(name))
+      .map(t => ({ t, h:handoff(t, today) })).filter(x => x.h);
+    const q = [];
+    items.forEach(x => {
+      const left = dd(x.ed, today), x2 = planned.find(p => p.t.id === x.t.id && p.h.soon);
+      const tier = x.diff ? 1 : x2 ? 2 : left <= 3 ? 3 : 5;
+      x.tier = tier; x.left = left;
+      q.push({ tier, dd:left, task:x.t.id, t: tier === 1 ? short(x.t.name) + " · " + (x.diff.startsWith("마감 지남") ? x.diff : "보드와 다름") : tier === 2 ? "인계 D-" + x2.h.left + " · " + short(x.t.name) : short(x.t.name) + " · D-" + left });
+    });
+    planned.filter(p => p.h.soon && !items.some(x => x.t.id === p.t.id)).forEach(p => q.push({ tier:2, dd:p.h.left, task:p.t.id, t:"인계 D-" + p.h.left + " · " + short(p.t.name) }));
+    q.sort((a, b) => a.tier - b.tier || a.dd - b.dd);
+    const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
+    const hidden = (STATE.tasks || []).filter(t => t && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
+    people.push({ name, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
+  };
+  R.lead.forEach(m => add(m, "hq"));
+  R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
+  const ms = (STATE.milestones || []).find(x => x && !x.free && x.start && x.end && x.start <= today && today <= x.end);
+  return { today, R, people, ms, labCount:people.filter(p => p.fromLab).length };
+}
+function short(n){ n = String(n || ""); const m = n.match(/^(#\S+\s*)?(\[[^\]]*\]\s*)?(.*)$/); const body = (m && m[3]) || n; return body.length > 22 ? body.slice(0, 22) + "…" : body; }
+
+/* ---------------- 배치(인원 기반) ---------------- */
+const MW = 1560, S = 3, GX = 140, GY = 186, YARD = 100, HEAD = 74, MAXC = 4, PLAZA = 220, BOARD_W = 250;
+function layout(R){
+  const Rw = (MW - PLAZA - 40) / 2;
+  const size = (n, maxc) => { const rows = Math.max(1, Math.ceil(n / maxc)), cols = Math.max(1, Math.ceil(n / rows)); return { cols, rows, w:cols * GX + 40, h:YARD + HEAD + (rows - 1) * GY + 112 }; };
+  const cells = R.cells, Z = {};
+  const top = cells.slice(0, 2), rest = cells.slice(2);
+  top.forEach(c => Z[c.short] = size(c.members.length, MAXC));
+  Z.hq = size(R.lead.length || 1, MAXC);
+  // 오른쪽 아래: 1명짜리는 좁게 끝에, 나머지는 남는 폭을 나눠 쓴다
+  const small = rest.filter(c => c.members.length <= 1), big = rest.filter(c => c.members.length > 1);
+  const smallW = small.length * 196, bigW = big.length ? (Rw - smallW) / big.length : 0;
+  big.forEach(c => { const w = bigW - 16; Z[c.short] = Object.assign(size(c.members.length, Math.max(1, Math.floor((w - 20) / GX))), { w }); });
+  small.forEach(c => Z[c.short] = Object.assign(size(c.members.length, 1), { w:180 }));
+  const topH = Math.max(...top.map(c => Z[c.short].h), 300), botH = Math.max(Z.hq.h, ...rest.map(c => Z[c.short].h), 300);
+  const y0 = 14, road = y0 + topH + 16, y1 = road + 52;
+  let river = y1 + botH + 24, H = river + 70, bot = botH;
+  if(H < 1024){ bot += 1024 - H; river += 1024 - H; H = 1024; }
+  const lx = 20, rx = 20 + Rw + PLAZA, cx = lx + Rw + PLAZA / 2;
+  if(top[0]) Object.assign(Z[top[0].short], { x:lx, y:y0, w:Rw, h:topH });
+  if(top[1]) Object.assign(Z[top[1].short], { x:rx, y:y0, w:Rw, h:topH });
+  Object.assign(Z.hq, { x:lx, y:y1, w:Rw, h:bot });
+  let x = rx; big.forEach(c => { Object.assign(Z[c.short], { x, y:y1, h:bot }); x += Z[c.short].w + 16; });
+  small.forEach(c => { Object.assign(Z[c.short], { x, y:y1, h:bot }); x += 196; });
+  const board = { x:lx + Rw - BOARD_W - 16, y:y1 + 16, w:BOARD_W, h:bot - 32 };
+  const bd = { x:Math.floor(board.x / S) * S + 6, y:(Math.floor(board.y / S) + Math.floor(YARD / S) - 4) * S + 6, w:(Math.floor((board.x + board.w) / S) - Math.floor(board.x / S)) * S - 12, h:(Math.floor((board.y + board.h) / S) - Math.floor(board.y / S) - Math.floor(YARD / S) + 4) * S - 12 };
+  const slots = {}, roam = {};
+  const put = (k, n) => {
+    const z = Z[k], cols = z.cols, usable = k === "hq" ? board.x - z.x : z.w;
+    const ox = z.x + (usable - cols * GX) / 2 + (GX - 72) / 2;
+    slots[k] = Array.from({ length:n }, (_, i) => ({ x:Math.round(ox + (i % cols) * GX), y:z.y + YARD + HEAD + Math.floor(i / cols) * GY }));
+    roam[k] = { x0:z.x + 10, x1:(k === "hq" ? board.x - 82 : z.x + z.w - 82), y0:z.y + YARD + HEAD - 6, y1:z.y + z.h - 92 };
+  };
+  cells.forEach(c => put(c.short, c.members.length)); put("hq", R.lead.length || 1);
+  return { W:MW, H, road, river, cx, Z, board, bd, slots, roam };
+}
+
+/* ---------------- 지도 그리기 (브라우저에서 1회) ---------------- */
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const STY = {
+  "전투":{ g:["#d8b878","#c4a062","#e6cb92"], roof:["#c4552b","#8e3516"], hw:58, deco:"dummy" },
+  "시스템":{ g:["#c9c2b0","#b3ab98","#d9d3c3"], roof:["#3f6b3a","#2d4d2a"], hw:58, deco:"anvil", right:true },
+  "콘텐츠":{ g:["#9c6b3e","#875a32","#ad7b4a"], roof:["#c4552b","#8e3516"], hw:34, deco:"crop", right:true },
+  "QA":{ g:["#d8b878","#c4a062","#e6cb92"], roof:["#2f5d8a","#1f3f63"], hw:44, deco:"stall", right:true },
+  hq:{ g:["#cfc3a8","#bcae90","#ddd3bd"], roof:["#6d4fc2","#4a3291"], hw:62, deco:"board" }
+};
+function drawMap(L, canvas){
+  const W = L.W / S | 0, H = Math.ceil(L.H / S);
+  const off = document.createElement("canvas"); off.width = W; off.height = H;
+  const cx2 = off.getContext("2d"), img = cx2.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+  const R = rng(7), col = h => { const v = parseInt(h.slice(1), 16); return (255 << 24) | ((v & 255) << 16) | (((v >> 8) & 255) << 8) | (v >> 16); };
+  const C = {}; const c = h => C[h] || (C[h] = col(h));
+  const P = (x, y, h) => { x |= 0; y |= 0; if(x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = c(h); };
+  const rect = (x0, y0, x1, y1, h) => { for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++) P(x, y, h); };
+  const line = (x0, y, x1, h) => { for(let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) P(x, y, h); };
+  const ell = (x0, y0, x1, y1, h) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2 + .5, ry = (y1 - y0) / 2 + .5; for(let y = Math.floor(y0); y <= y1; y++) for(let x = Math.floor(x0); x <= x1; x++){ const dx = (x - cx) / rx, dy = (y - cy) / ry; if(dx * dx + dy * dy <= 1) P(x, y, h); } };
+  const pick = a => a[(R() * a.length) | 0];
+  const G = ["#7cb342", "#74a83d", "#83ba48", "#78ae40"];
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) P(x, y, R() < .35 ? pick(G) : G[0]);
+  for(let i = 0; i < W * H / 140; i++){ const x = R() * W, y = R() * H; P(x, y, "#5f9233"); P(x, y - 1, "#6aa037"); }
+  for(let i = 0; i < W * H / 900; i++) P(R() * W, R() * H, pick(["#fff4d6", "#f7d64a", "#e98bb0", "#c9b8ff"]));
+  const cobble = (x0, y0, x1, y1, mask) => { for(let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for(let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++){ if(mask && !mask(x, y)) continue; const bx = (x + ((y / 3 | 0) % 2 ? 2 : 0)) % 5, n = R(); P(x, y, (y % 3 === 0 || bx === 0) ? "#a89170" : n < .55 ? "#d7c39c" : n < .85 ? "#cdb68d" : "#e2d1ae"); } };
+  const b = v => v / S | 0, cx = b(L.cx), ry = b(L.road), rv = b(L.river);
+  cobble(cx - 8, 0, cx + 8, rv); cobble(0, ry, W - 1, ry + 11);
+  const Rr = 34, cy = ry + 8;
+  cobble(cx - Rr, cy - Rr, cx + Rr, cy + Rr, (x, y) => (x - cx) ** 2 + ((y - cy) * 1.1) ** 2 <= Rr * Rr);
+  for(let a = 0; a < 360; a += 2) P(cx + Math.cos(a * Math.PI / 180) * Rr, cy + Math.sin(a * Math.PI / 180) * Rr / 1.1, "#8c7556");
+  const ground = (x0, y0, x1, y1, g) => { for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const n = R(); P(x, y, n < .86 ? g[0] : n < .95 ? g[1] : g[2]); } line(x0, y0, x1, "#a98552"); line(x0, y1, x1, "#a98552"); for(let y = y0; y <= y1; y++){ P(x0, y, "#a98552"); P(x1, y, "#a98552"); } };
+  const fence = (x0, y0, x1, y1) => { for(let x = x0; x <= x1; x++){ P(x, y0, "#8a5a2b"); P(x, y1, "#8a5a2b"); if(x % 6 === 0) [y0, y1].forEach(t => { P(x, t - 1, "#6b4423"); P(x, t + 1, "#5a381b"); }); } for(let y = y0; y <= y1; y++){ P(x0, y, "#8a5a2b"); P(x1, y, "#8a5a2b"); } };
+  const tree = (x, y, r) => { ell(x - r, y + r - 3, x + r + 2, y + r + 3, "#5c8f30"); rect(x - 1, y + r - 4, x + 1, y + r + 1, "#6b4423"); ell(x - r, y - r, x + r, y + r - 2, "#2f5d1f"); ell(x - r + 1, y - r + 1, x + r - 1, y + r - 3, "#4f8a2b"); ell(x - r + 2, y - r + 1, x + r / 2, y + r / 3 - 2, "#6fae38"); for(let i = 0; i < r; i++) P(x + (R() * (2 * r - 4) - r + 2), y + (R() * (2 * r - 6) - r + 2), "#8fcb4c"); };
+  const house = (x0, y0, w, roof, roofd, h, rh, chim) => {
+    for(let y = y0 + rh; y <= y0 + rh + h + 4; y++) for(let x = x0 + 4; x <= x0 + w + 6; x++) P(x, y, "#5c8f30");
+    const lv = parseInt(roof.slice(1), 16), lite = "#" + [lv >> 16, (lv >> 8) & 255, lv & 255].map(v => Math.min(255, v + 40).toString(16).padStart(2, "0")).join("");
+    for(let i = 0; i < rh; i++){ const xl = x0 - 2 - (i / 5 | 0), xr = x0 + w + 2 + (i / 5 | 0); line(xl, y0 + i, xr, roof); if(i % 3 === 2) line(xl, y0 + i, xr, roofd); else for(let x = xl + ((i / 3 | 0) % 2 ? 0 : 2); x < xr; x += 4) P(x, y0 + i, roofd); if(i < 2) line(xl, y0 + i, xr, lite); }
+    line(x0 - 2, y0 - 1, x0 + w + 2, "#4a1e0d"); const eb = y0 + rh; line(x0 - 3 - (rh / 5 | 0), eb, x0 + w + 3 + (rh / 5 | 0), "#3d1a0b");
+    const wy = eb + 1; rect(x0, wy, x0 + w, wy + h, "#efd9b0"); rect(x0 + w - 4, wy, x0 + w, wy + h, "#d9c095"); line(x0, wy, x0 + w, "#b89a6c");
+    for(let x = x0; x <= x0 + w; x += 9) for(let y = wy; y <= wy + h; y++) P(x, y, "#7a4b2a");
+    line(x0, wy + h, x0 + w, "#7a4b2a"); line(x0, wy + (h / 2 | 0), x0 + w, "#7a4b2a");
+    const dx = x0 + (w / 2 | 0) - 3; rect(dx, wy + h - 10, dx + 6, wy + h, "#5a2f14"); rect(dx + 1, wy + h - 9, dx + 5, wy + h, "#7a4220"); P(dx + 4, wy + h - 5, "#f4d35e"); rect(dx - 1, wy + h + 1, dx + 7, wy + h + 2, "#a89170");
+    [x0 + 4, x0 + w - 11].forEach(wx => { rect(wx, wy + 4, wx + 6, wy + 9, "#3d2614"); rect(wx + 1, wy + 5, wx + 5, wy + 8, "#f4d35e"); for(let y = wy + 5; y <= wy + 8; y++) P(wx + 3, y, "#3d2614"); rect(wx, wy + 10, wx + 6, wy + 11, "#8a5a2b"); for(let k = 0; k < 7; k += 2) P(wx + k, wy + 9, pick(["#d9503f", "#f7d64a", "#e98bb0"])); });
+    if(chim){ rect(x0 + w - 10, y0 - 7, x0 + w - 6, y0 + 3, "#9a8f84"); [[0, -9], [1, -11], [0, -13], [2, -15]].forEach(([ox, oy], k) => P(x0 + w - 8 + ox, y0 + oy, k % 2 ? "#f0f0f0" : "#d8d8d8")); }
+  };
+  const dummy = (x, y) => { rect(x, y, x + 1, y + 9, "#6b4423"); rect(x - 3, y + 2, x + 4, y + 3, "#8a5a2b"); ell(x - 2, y - 4, x + 3, y + 1, "#d9c08a"); P(x, y - 2, "#d9503f"); };
+  const anvil = (x, y) => { rect(x, y + 3, x + 6, y + 5, "#4b4f5a"); rect(x + 2, y + 5, x + 4, y + 8, "#3a3d46"); rect(x + 9, y + 2, x + 13, y + 8, "#7a4b2a"); P(x + 11, y + 1, "#f59e0b"); P(x + 10, y, "#fcd34d"); };
+  const stall = (x, y, a) => { for(let i = 0; i < 18; i++) for(let k = 0; k <= 4; k++) P(x + i, y + k, (i / 3 | 0) % 2 ? a : "#f3e6c4"); rect(x + 1, y + 5, x + 1, y + 12, "#6b4423"); rect(x + 16, y + 5, x + 16, y + 12, "#6b4423"); rect(x + 1, y + 10, x + 16, y + 13, "#8a5a2b"); for(let i = 3; i < 16; i += 2) P(x + i, y + 9, pick(["#f59e0b", "#7cc24a", "#d9503f", "#fcd34d"])); };
+  const barrel = (x, y) => { rect(x, y, x + 3, y + 4, "#8a5a2b"); line(x, y + 1, x + 3, "#4b4f5a"); line(x, y + 3, x + 3, "#4b4f5a"); };
+  const yb = b(YARD);
+  Object.keys(L.Z).forEach(k => {
+    const z = L.Z[k]; if(z.x == null) return;
+    const st = STY[k] || { g:["#d8b878", "#c4a062", "#e6cb92"], roof:["#9b6b3a", "#6b4423"], hw:44, deco:"", right:true };
+    const x0 = b(z.x), x1 = b(z.x + z.w), y0 = b(z.y) + yb, y1 = b(z.y + z.h);
+    ground(x0, y0, x1, y1, st.g); fence(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+    const hw = st.hw, hx = st.right ? x1 - hw - 6 : x0 + 6;
+    house(hx, b(z.y) + 8, hw, st.roof[0], st.roof[1], hw > 50 ? 18 : 15, hw > 50 ? 16 : 13, k !== "QA");
+    const f0 = st.right ? x0 : hx + hw + 12, f1 = st.right ? hx - 12 : (k === "hq" ? b(L.board.x) - 4 : x1);
+    for(let i = 0; i < Math.max(0, (f1 - f0) / 14 | 0); i++) tree(f0 + 6 + R() * Math.max(1, f1 - f0 - 12), b(z.y) + 8 + R() * Math.max(1, yb - 18), 5 + (R() * 4 | 0));
+    if(st.deco === "dummy") for(let t = 0; t < 4; t++) dummy(x0 + 8 + t * ((x1 - x0 - 16) / 3 | 0), y1 - 12);
+    if(st.deco === "anvil"){ anvil(x0 + 4, y0 + 4); anvil(x1 - 18, y1 - 12); }
+    if(st.deco === "crop") for(let yy = y0 + 6; yy < y1 - 2; yy += 9) for(let x = x0 + 4; x < x1 - 3; x++){ P(x, yy, "#6f4826"); if(x % 4 === 0) P(x, yy - 1, pick(["#5fa83a", "#7cc24a", "#e2c04a", "#d9503f"])); }
+    if(st.deco === "stall"){ ["#d9503f", "#2f7bd9", "#e0a400"].forEach((a, i) => stall(x0 + 6 + i * 22, y1 - 18, a)); barrel(x0 + 74, y1 - 10); barrel(x0 + 80, y1 - 8); }
+    if(st.deco === "board"){ const B = L.board, bx0 = b(B.x), by0 = b(B.y) + yb - 4, bx1 = b(B.x + B.w), by1 = b(B.y + B.h);
+      rect(bx0 - 2, by0 + 2, bx0, by1 + 6, "#5a381b"); rect(bx1, by0 + 2, bx1 + 2, by1 + 6, "#5a381b"); rect(bx0, by0, bx1, by1, "#8a5a2b"); rect(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2, "#b8875a");
+      for(let yy = by0 + 6; yy < by1 - 2; yy += 6) line(bx0 + 2, yy, bx1 - 2, "#a77a4f"); line(bx0 - 3, by0 - 1, bx1 + 3, "#4a3291"); line(bx0 - 2, by0 - 2, bx1 + 2, "#6d4fc2"); }
+  });
+  // 큰 나무 + 우물
+  ell(cx - 20, cy + 4, cx + 22, cy + 16, "#b9a37c"); rect(cx - 2, cy - 2, cx + 2, cy + 10, "#6b4423");
+  [[-12, -14, 12], [11, -13, 12], [0, -22, 13], [-6, -6, 12], [8, -5, 11]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r, "#2f5d1f"));
+  [[-12, -14, 11], [11, -13, 11], [0, -22, 12], [-6, -6, 11], [8, -5, 10]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r - 1, cy + oy + r - 1, "#4f8a2b"));
+  [[-14, -18, 6], [-2, -27, 6], [9, -17, 5]].forEach(([ox, oy, r]) => ell(cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r, "#6fae38"));
+  for(let i = 0; i < 60; i++) P(cx - 22 + R() * 42, cy - 34 + R() * 36, "#8fcb4c");
+  const wx = cx + 26, wy = cy + 14; ell(wx - 5, wy - 3, wx + 5, wy + 4, "#8f8a80"); ell(wx - 3, wy - 2, wx + 3, wy + 2, "#2f6f9e"); rect(wx - 5, wy - 10, wx - 5, wy - 1, "#6b4423"); rect(wx + 5, wy - 10, wx + 5, wy - 1, "#6b4423"); line(wx - 7, wy - 11, wx + 7, "#8e3516"); line(wx - 6, wy - 12, wx + 6, "#c4552b");
+  // 빈 땅 나무
+  const free = (x, y, r) => { for(const k in L.Z){ const z = L.Z[k]; if(z.x == null) continue; if(b(z.x) - r - 2 < x && x < b(z.x + z.w) + r + 2 && b(z.y) - r - 2 < y && y < b(z.y + z.h) + r + 2) return false; } if(Math.abs(x - cx) < 10 + r || Math.abs(y - ry - 6) < 9 + r || y > rv - 8) return false; return (x - cx) ** 2 + (y - cy) ** 2 >= (Rr + r + 4) ** 2; };
+  for(let n = 0, tries = 0; n < W * H / 1600 && tries < 20000; tries++){ const x = R() * W | 0, y = R() * H | 0, r = 5 + (R() * 4 | 0); if(free(x, y, r)){ tree(x, y, r); n++; } }
+  // 강 + 다리(조립 게이트)
+  for(let y = rv; y < H; y++) for(let x = 0; x < W; x++) P(x, y, R() < .8 ? "#3b8bc4" : "#4aa0d6");
+  for(let i = 0; i < W / 2; i++){ const x = R() * W, y = rv + 2 + R() * (H - rv - 2); P(x, y, "#a8def5"); P(x + 1, y, "#a8def5"); }
+  line(0, rv - 1, W - 1, "#5a7d3a"); line(0, rv, W - 1, "#2f6f9e");
+  for(let i = 0; i < W / 18; i++){ const x = 4 + R() * (W - 12); if(Math.abs(x - cx) > 20){ ell(x, rv - 3, x + 5, rv + 2, "#8f8a80"); P(x + 1, rv - 2, "#b7b2a8"); } }
+  rect(cx - 14, rv - 6, cx + 14, H - 1, "#b9ab95"); for(let y = rv - 6; y < H; y += 3) line(cx - 14, y, cx + 14, "#a0927c"); for(let x = cx - 14; x <= cx + 14; x += 4) rect(x, rv - 8, x + 1, rv - 5, "#6b5e4c");
+  cx2.putImageData(img, 0, 0);
+  canvas.width = L.W; canvas.height = L.H; canvas.style.width = L.W + "px"; canvas.style.height = L.H + "px";
+  const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, W * S, H * S);
+}
+
+/* ---------------- 캐릭터 스프라이트 (브라우저에서 생성) ---------------- */
+const SPR = (() => {
+  const HEAD = ["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH.", ".SSESSESS.", "..SSSSSS.."];
+  const TIRED = ["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHHW", ".HSSSSSSHW", ".SEESSEES.", "..RSOOSR.."];
+  const BODY = {
+    idle:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "..PP..PP..", "..KK..KK.."],
+    w1:["..BBBBBB..", "SBBBBBBBB.", "SBBBBBBBBS", ".BBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", ".PP....PP.", ".KK....KK."],
+    w2:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "..PP.PP...", "..KK.KK..."],
+    w3:["..BBBBBB..", ".BBBBBBBBS", "SBBBBBBBBS", "SBBBBBBDB.", ".BBBBBBDD.", "..PP..PP..", ".PP....PP.", ".KK....KK."],
+    w4:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "...PP.PP..", "...KK.KK.."]
+  };
+  const FR = [["idle", 0, 0], ["w1", 0, 0], ["w2", -1, 0], ["w3", 0, 0], ["w4", -1, 0], ["w1", 0, 1], ["w2", -2, 1], ["w3", 0, 1], ["w4", -2, 1]];
+  const HAIR = ["#3b2a20", "#1d1f24", "#6b4423", "#2b2b3a", "#7a5230"];
+  const cache = {};
+  const dark = h => { const v = parseInt(h.slice(1), 16); return "rgb(" + [(v >> 16) * .7 | 0, ((v >> 8) & 255) * .7 | 0, (v & 255) * .7 | 0] + ")"; };
+  return (body, hair) => {
+    const key = body + hair; if(cache[key]) return cache[key];
+    const SW = 12, SH = 16, cv = document.createElement("canvas"); cv.width = SW * 9; cv.height = SH;
+    const g = cv.getContext("2d"), pal = { H:hair, S:"#f2c9a0", E:"#1d1f24", B:body, D:dark(body), P:"#3a3d56", K:"#2a1a10", R:"#ef6b6b", O:"#5a1a1a", W:"#7dd3fc" };
+    FR.forEach(([f, bob, tired], fi) => {
+      const T = (tired ? TIRED : HEAD).concat(BODY[f]), oy = 2 + bob, mask = [];
+      T.forEach((row, y) => [...row].forEach((ch, x) => { if(pal[ch] && y + oy >= 0 && y + oy < SH){ g.fillStyle = pal[ch]; g.fillRect(fi * SW + x + 1, y + oy, 1, 1); (mask[y + oy] = mask[y + oy] || [])[x + 1] = 1; } }));
+      g.fillStyle = "#1d1410";
+      for(let y = 0; y < SH; y++) for(let x = 0; x < SW; x++){ if(mask[y] && mask[y][x]) continue; if([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => mask[y + c] && mask[y + c][x + a])) g.fillRect(fi * SW + x, y, 1, 1); }
+    });
+    const big = document.createElement("canvas"); big.width = SW * 9 * 4; big.height = SH * 4;
+    const bg = big.getContext("2d"); bg.imageSmoothingEnabled = false; bg.drawImage(cv, 0, 0, big.width, big.height);
+    return (cache[key] = big.toDataURL());
+  };
+})();
+const HAIRS = ["#3b2a20", "#1d1f24", "#6b4423", "#2b2b3a", "#7a5230"];
+
+/* ---------------- 화면 ---------------- */
+let M = null, L = null, LKEY = "", sel = "", tab = "p", tick = 0, A = {};
+function rebuild(first){
+  M = model();
+  if(!M){ over("명부에서 「" + LAB_ROOT_NAME + "」 부서를 찾지 못했습니다."); return; }
+  const key = M.R.cells.map(c => c.short + c.members.length).join("|") + "|" + M.R.lead.length;
+  if(key !== LKEY){ LKEY = key; L = layout(M.R); drawMap(L, $("#bg")); A = {}; }
+  $("#map").style.width = L.W + "px"; $("#map").style.height = L.H + "px";
+  $("#today").textContent = M.today.slice(5).replace("-", "/");
+  $("#msChip").textContent = M.ms ? (M.ms.name || "마일스톤") + " · 진행 중" : "진행 중인 마일스톤 없음";
+  $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
+  if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
+  renderLayer(); renderPanel(); fit();
+}
+function fit(){ const w = $("#mapWrap").clientWidth, s = Math.min(1, w / L.W); $("#map").style.transform = s < 1 ? "scale(" + s + ")" : ""; $("#map").style.marginBottom = s < 1 ? (-(1 - s) * L.H) + "px" : ""; }
+addEventListener("resize", () => L && fit());
+function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tier ? "P" + z.tier : "—") + '</b><span>' + esc(z.t) + '</span></div>'; }
+function stackHtml(p){
+  const n = p.q.length, off = n > 3 ? tick % n : 0;
+  const win = n ? Array.from({ length:Math.min(3, n) }, (_, j) => p.q[(off + j) % n]) : [{ tier:0, t: p.cell === "hq" ? "Lab Lead" : "배정 없음" }];
+  return '<div class="list' + (n > 3 ? " up" : "") + '">' + win.map(bubHtml).join("") + '</div>' + (n > 3 ? '<span class="more">+' + (n - 3) + ' 대기</span>' : "");
+}
+function renderLayer(){
+  const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
+  const cellKey = p => p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
+  M.people.forEach(p => {
+    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (L.slots[k] || [])[i] || { x:20, y:20 }; idx[k]++;
+    const color = k === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === k) || {}).color || "#a78bfa";
+    const h = HAIRS[(p.name.charCodeAt(0) + p.name.length) % 5];
+    p.x = s.x; p.y = s.y; p.zone = k;
+    const ok = hit(p); if(q && ok) hits++;
+    const dev = p.planned.find(x => x.h.soon) || p.planned[0];
+    if(p.planned.some(x => x.h.soon)) gate++;
+    html += '<div class="p' + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
+      + '<div class="stack">' + stackHtml(p) + '</div>'
+      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(color, h) + ');background-size:432px 64px"></div>'
+      + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
+      + '</div><div class="tag px"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
+      + (dev ? '<div class="dev">' + dev.h.st.map(x => '<span style="background:' + ({ done:"#22c55e", doing:"#3b82f6", todo:"#6b7280" }[x.s]) + '"></span>').join("") + '</div>' : "")
+      + '</div>';
+  });
+  // 간판 · 게이트 · 게시판 · 범례 · 인계 선
+  M.R.cells.forEach(c => { const z = L.Z[c.short]; html += '<div class="sign px" style="left:' + (z.x + z.w / 2) + 'px;top:' + (z.y + YARD - 30) + 'px"><i style="background:' + c.color + '"></i>' + esc(c.short) + ' <span class="nm" style="color:#fbe7b5">' + c.members.length + '명</span></div>'; });
+  const zh = L.Z.hq; html += '<div class="sign px" style="left:' + (zh.x + (L.bd.x - zh.x) / 2) + 'px;top:' + (zh.y + YARD - 30) + 'px"><i style="background:#a78bfa"></i>Lab 본부</div>';
+  html += '<div class="gate px" style="left:' + (L.cx + 50) + 'px;top:' + (L.river + 12) + 'px">조립 게이트(다리) <span class="nm">' + gate + '건</span></div>';
+  html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px"><div class="t px">지시 게시판</div><div class="note">Lab Lead 의 지시가 여기에 붙고, 받은 사람 머리 위에 <b>!</b> 가 뜹니다.<br><br><b>3단계에서 열립니다.</b></div></div>';
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 오늘 일 없음</span><span>서성임 = 가벼움</span><span>걸어다님 = 보통</span><span style="color:#fdba74">제자리 질주 · 땀 = 바쁨(볼륨 점수 3+)</span><span>바쁨 점수 = 특대 3 · 대 2 · 중 1 · 소 0.5</span></div>';
+  M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
+  $("#layer").innerHTML = html;
+  $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
+}
+function renderPanel(){
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  const B = $("#pbody");
+  if(tab === "r"){
+    B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
+      + [1, 2, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
+      + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
+      + '<div style="color:#a8977a">점수 = 오늘 일감의 볼륨 합 (특대 3 · 대 2 · 중 1 · 소 0.5)</div>';
+    return;
+  }
+  const p = M.people.find(x => x.name === sel); if(!p){ B.innerHTML = '<div class="empty">캐릭터를 눌러 보세요.</div>'; return; }
+  const cell = p.cell === "hq" ? { short:"Lab 본부", color:"#a78bfa" } : M.R.cells.find(c => c.short === p.cell);
+  const T = n => TIER[n];
+  let h = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="px" style="font-size:21px;color:#fbe7b5">' + esc(p.name) + '</span><span style="font-size:11px;padding:2px 7px;border-radius:3px;background:' + cell.color + ';color:#1d1408">' + esc(cell.short) + '</span><span style="font-size:12px;color:#fdba74">' + MODE_TXT[p.mode] + '</span></div>';
+  h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>오늘 일감</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
+  if(!p.items.length) h += '<div class="empty">오늘 진행 중인 트렐로 일감이 없습니다.</div>';
+  p.items.forEach(x => {
+    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">P' + x.tier + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
+      + '<div class="meta"><span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">D-' + x.left + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>';
+  });
+  if(p.planned.length){
+    h += '<div class="px" style="font-size:14px;color:#93c5fd;margin-top:4px">내가 기획한 일감 · 개발 현황</div>';
+    p.planned.slice().sort((a, b) => (b.h.soon ? 1 : 0) - (a.h.soon ? 1 : 0) || String(a.h.devEnd).localeCompare(String(b.h.devEnd))).slice(0, 8).forEach(({ t, h:hd }) => {
+      h += '<div class="card"><div class="h"><span class="n" title="' + esc(t.name) + '">' + esc(t.name) + '</span><span class="nm" style="font-size:14px;color:#93c5fd">' + hd.done + '/' + hd.total + '</span></div><div class="devs">' + hd.st.map(s => '<span style="background:' + ({ done:"#14532d", doing:"#1e3a8a", todo:"#374151" }[s.s]) + ';color:' + ({ done:"#bbf7d0", doing:"#bfdbfe", todo:"#d1d5db" }[s.s]) + '">' + esc(s.k) + ' · ' + ({ done:"완료", doing:"진행 중", todo:"대기" }[s.s]) + '</span>').join("") + '</div><div class="handbox" style="background:' + (hd.soon ? "#7c2d12" : "#2a2118") + ';color:' + (hd.soon ? "#fed7aa" : "#d9c9a8") + '">' + esc(hd.txt) + '</div></div>';
+    });
+  }
+  B.innerHTML = h;
+}
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
+$("#layer").addEventListener("click", e => { const el = e.target.closest(".p"); if(!el) return; sel = el.dataset.n; tab = "p"; document.querySelectorAll(".p.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel"); renderPanel(); });
+$("#q").addEventListener("input", () => { renderLayer(); });
+
+/* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
+setInterval(() => {
+  if(document.hidden || !M) return; tick++;
+  M.people.forEach(p => { if(p.q.length <= 3) return; const el = document.querySelector('.p[data-n="' + CSS.escape(p.name) + '"] .stack'); if(el) el.innerHTML = stackHtml(p); });
+}, TICK);
+
+/* 움직임 — DOM transform 만 바꾼다. 서버 요청 0 */
+const MV = { run:{ v:0, fps:13, pause:[0.8, 1.8], r:0 }, walk:{ v:45, fps:8, pause:[0.4, 1.4], r:48 }, stroll:{ v:22, fps:5, pause:[1.2, 3.2], r:28 }, stand:{ v:0, fps:0, pause:[3, 6], r:0 } };
+let last = 0;
+function animate(t){
+  requestAnimationFrame(animate);
+  const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if(!M || !L) return;
+  const els = document.querySelectorAll("#layer .p");
+  for(let i = 0; i < els.length; i++){
+    const el = els[i], p = M.people.find(x => x.name === el.dataset.n); if(!p) continue;
+    const R0 = L.roam[p.zone], md0 = p.mode, P0 = MV[md0], sp = el.querySelector(".spr"); if(!R0 || !sp) continue;
+    let a = A[p.name]; if(!a || a.bx !== p.x || a.by !== p.y){ a = A[p.name] = { x:p.x, y:p.y, tx:p.x, ty:p.y, wait:Math.random() * 2, face:1, fi:0, ft:0, bx:p.x, by:p.y }; }
+    let bob = 0;
+    if(md0 === "run"){ a.ft += dt; a.wait -= dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi >= 5 && a.fi < 8 ? a.fi + 1 : 5; } if(a.wait <= 0){ a.face = -a.face; a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } bob = (a.fi === 6 || a.fi === 8) ? -3 : 0; }
+    else if(md0 === "stand"){ a.wait -= dt; if(a.wait <= 0){ a.face = -a.face; a.wait = 3 + Math.random() * 3; } a.fi = 0; }
+    else {
+      const dx = a.tx - a.x, dy = a.ty - a.y, dist = Math.hypot(dx, dy);
+      if(dist < 2){ a.fi = 0; a.wait -= dt; if(a.wait <= 0){ const ang = Math.random() * 6.283, rr = P0.r * (.4 + Math.random() * .6); a.tx = Math.max(R0.x0, Math.min(R0.x1, a.bx + Math.cos(ang) * rr)); a.ty = Math.max(R0.y0, Math.min(R0.y1, a.by + Math.sin(ang) * rr * .6)); a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } }
+      else { const s = Math.min(dist, P0.v * dt); a.x += dx / dist * s; a.y += dy / dist * s; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
+    }
+    el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
+    el.style.zIndex = 100 + Math.round(a.y);
+    sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
+    sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
+  }
+  document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 66, dx = L.cx - x1, dy = L.river - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
+}
+requestAnimationFrame(animate);
+boot();
+</script>
+</body>
+</html>
