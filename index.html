@@ -572,7 +572,10 @@
   .lab-scroll{ overflow:auto; border:1px solid var(--line); border-radius:11px; background:var(--bg); flex:1 1 0; min-height:0; }
   .lab-grid{ min-width:100%; }
   .lab-row{ display:flex; align-items:stretch; border-bottom:1px solid var(--grid); height:30px; }
-  .lab-nm{ flex:0 0 192px; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:11.5px; font-weight:800;
+  /* ⚠ 224px — 「Lead」 배지 + 「겹침 N일」 + 펼치기 ＋ 가 한 줄에 다 붙는다.
+     192px 에서는 김재철·김혜수·김현근 이름이 「김…」으로 잘렸다(2026-12-15 실측).
+     ⚠ 이 숫자는 JS 의 grid.style.minWidth 2곳과 **같이** 고칠 것. */
+  .lab-nm{ flex:0 0 224px; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:11.5px; font-weight:800;
      color:var(--text); border-right:1px solid var(--line); background:var(--panel); position:sticky; left:0; z-index:3; }
   .lab-nm.ind{ padding-left:44px; }
   .lab-nm .ro{ margin-left:auto; font-size:9.5px; font-weight:800; color:var(--dim); }
@@ -629,6 +632,13 @@
   .ld-k.nodep{ background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.5); color:#f87171; }
   .ld-k.nosched{ background:rgba(100,116,139,.18); border:1px solid rgba(100,116,139,.5); color:var(--muted); }
   .ld-k.gone{ background:none; border:1px dashed var(--line); color:var(--dim); }
+  .ld-k.nolab{ background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.5); color:#34d399; }
+  body.light .ld-k.nolab{ color:#047857; }
+  .ld-h2{ flex:0 0 auto; margin-top:13px; font-size:12px; font-weight:800; color:var(--muted); }
+  .ld-h2 b{ color:var(--text); }
+  /* ⚠ 전역 `select{width:100%}` 가 뒤에 있어 특정도를 올려야 한다 (lab-tools 와 같은 함정) */
+  #labDiff .ld-tb select.ld-dep{ width:auto; min-width:76px; padding:3px 6px; font-size:11px; font-weight:700;
+     border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--text); }
   body.light .ld-k.end{ color:#a16207; } body.light .ld-k.nodep{ color:#b91c1c; }
   /* 겹친 날짜 구간 — 줄을 두껍게 만들지 않고 '여기가 겹쳤다'만 알린다 (사용자 선택 C안)
      ⚠ pointer-events:none — 안 그러면 빈 칸 클릭을 먹는다(.lab-lane 과 같은 사고). */
@@ -643,6 +653,13 @@
   .lab-nm .ld + .ovn, .lab-nm .ro + .ovn{ margin-left:5px; }
   /* 겹쳐 가려질 막대는 글자를 겹치기 직전까지만 쓴다 → 뭉개짐 방지. 올려놓으면 전부 보여 준다 */
   .lab-bar.ovl .tx{ max-width:var(--cut); }
+  /* 겹침 펼치기 (2026-12-15, build 2026121517) — 기본은 닫힘, ＋ 를 눌러야 펼쳐진다 */
+  .lab-nm .exb{ flex:0 0 auto; margin-left:5px; width:15px; height:15px; line-height:13px; text-align:center;
+     font-size:12px; font-weight:800; color:var(--dim); border:1px solid var(--grid); border-radius:4px;
+     background:var(--panel2); cursor:pointer; user-select:none; }
+  .lab-nm .exb:hover{ color:var(--accent); border-color:var(--accent); }
+  .lab-row.exp{ align-items:stretch; }                 /* 높이는 inline style 로 레인 수만큼 준다 */
+  .lab-row.exp .lab-nm{ align-items:flex-start; padding-top:6px; }
   .lab-bar:hover{ z-index:12; }
   .lab-bar:hover .tx{ max-width:none; }
   /* 막대를 끌어 올려놓을 줄 — 어디에 떨어지는지 보여 준다 (2026-12-14) */
@@ -6621,6 +6638,9 @@ labDiffModal.addEventListener("click", e=>{
   if(one){ labSyncOne(one.dataset.ldid, one.dataset.ldfix); return; }
   const all = e.target.closest("[data-ldall]");
   if(all){ labSyncAll(all.dataset.ldall); return; }
+  const add = e.target.closest("[data-ldadd]");                /* 보드에만 있는 건 → Lab 에 */
+  if(add){ labAddOne(add.dataset.ldt, add.dataset.ldw, add.dataset.ldd); return; }
+  if(e.target.closest("[data-ldaddall]")){ labAddAll(); return; }
 });
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal,bdModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
@@ -9851,6 +9871,7 @@ const LAB_ROOT_NAME = "BR 기획 1 Lab";
 const LAB_CELL_COLOR = { "전투":"#f87171", "시스템":"#60a5fa", "콘텐츠":"#34d399", "QA":"#fbbf24" };
 const LAB_DEF_DAYS = 5;                                  // 새로 배치할 때 기본 길이(영업일)
 let labMs = "", labSeen = null, labDfOnly = false;
+let labExp = {};                 /* who → true = 그 사람 줄을 계단식으로 펼쳐 둠. **기본은 닫힘**(창을 열 때마다 비운다) */
 /* 우측 패널 상태 — sel 은 **고른 일감**(배치해도 안 풀린다), ms 는 보고 있는 마일스톤, q 는 검색어 */
 let labPick = { sel:null, ms:"", q:"" };
 let labPickAll = false;          /* true = Lab 담당이 아닌 일감까지 모두 */
@@ -9936,7 +9957,7 @@ function labSetColWidth(v){
   labColWidth._cur = w;
   const R = labRange();
   g.style.setProperty("--lab-cw", w+"px");
-  g.style.minWidth = (192 + (R.e-R.s+1)*w) + "px";
+  g.style.minWidth = (LAB_NM_W + (R.e-R.s+1)*w) + "px";
   if(sc){ sc.scrollLeft = at * w; labSyncBand(); }
   const lb = document.getElementById("labCwVal"); if(lb) lb.textContent = w+"px";
   const dec = document.getElementById("labCwD"), inc = document.getElementById("labCwU");
@@ -9944,6 +9965,8 @@ function labSetColWidth(v){
   if(inc) inc.className = (w>=LAB_CW_MAX) ? "off" : "";
   return w;
 }
+const LAB_NM_W = 224;          /* 이름 칸 폭 — CSS .lab-nm 의 flex-basis 와 **같은 값**이어야 한다 */
+const LAB_LANE_H = 27;         /* 펼쳤을 때 레인 한 줄 높이 */
 const LAB_YMD = /^\d{4}-\d{2}-\d{2}$/;
 function labIdx(it){
   if(!it || !LAB_YMD.test(it.sd||"") || !LAB_YMD.test(it.ed||"") || !N) return null;
@@ -9957,8 +9980,16 @@ function labItemsOf(who){ return labState().items.filter(it => it && it.who === 
    ⚠ 비교할 부서를 **미리 정하지 않는다.** Lab 명단은 Cell(전투·시스템·콘텐츠·QA) 기준이고
      보드 부서는 기획·조립1·… 이라 이름이 맞지 않는다 → 그 Task 안에서 **그 사람이 담당자로 들어가 있는 부서**를 찾는다.
    ⚠ 담당자별 개별 일정(asgSched)이 있으면 **그 사람 몫**과 비교한다. 부서 일정만 보면 틀린다. [[assignee-matrix]] */
-const LAB_DF_BADGE = { end:"⚠", nodep:"✖", nosched:"◇", gone:"✕" };
-const LAB_DF_NAME  = { end:"마감 다름", nodep:"보드에 담당 아님", nosched:"보드 일정 미정", gone:"없어진 일감" };
+const LAB_DF_BADGE = { end:"⚠", nodep:"✖", nosched:"◇", gone:"✕", nolab:"＋" };
+const LAB_DF_NAME  = { end:"마감 다름", nodep:"보드에 담당 아님", nosched:"보드 일정 미정", gone:"없어진 일감",
+                       nolab:"Lab 에 배치 없음" };
+/* Lab ▶ 로 담당자를 넣을 수 있는 부서 — [stated] "기획 으로 해주세요 조립도 추가로 할 수 있었으면 합니다" */
+const LAB_SYNC_DEPTS = ["기획","조립1","조립2"];
+function labSyncDeps(){                       /* 보드에 실제로 있는 부서만 남긴다 */
+  const ks = (state.departments||[]).map(d=>d && d.key);
+  const out = LAB_SYNC_DEPTS.filter(k=>ks.includes(k));
+  return out.length ? out : ["기획"];
+}
 const LAB_DF_BG    = { end:"background:#f59e0b;color:#1f2937", nodep:"background:#ef4444;color:#fff",
                        nosched:"background:#64748b;color:#fff", gone:"background:none;border:1px dashed var(--line);color:var(--dim)" };
 function labDepOf(t, who){
@@ -10033,6 +10064,22 @@ function labOverlap(who, R){
   });
   return { rows, zones, days: Object.values(cnt).filter(v=>v>1).length };
 }
+/* 펼쳤을 때 막대를 몇 줄(레인)로 나눌지 — **겹치지 않는 막대는 한 레인에 모은다** (2026-12-15, build 2026121517)
+   [stated] "중복으로 일자가 겹쳤을 경우에는 이름 우측에 + 버튼이 노출되서 계단식으로 볼 수 있도록"
+   [stated] 시안 A안 채택 — "A로 해주세요"
+   ⚠ 막대마다 한 줄씩 떼는 방식(B안)은 안 겹치는 막대까지 떼서 줄이 더 늘고 **세로 스크롤이 생긴다**(실측 787 > 762px).
+     사용자의 상시 기준이 「줄이 많이 생기면 관리하기 힘들다」라 A안이 그 기준에 맞는다. */
+function labLanes(ov){
+  const ends = [];                                    /* ends[k] = 그 레인에 마지막으로 놓인 막대의 끝 인덱스 */
+  ov.rows.forEach(x=>{                                /* ov.rows 는 시작일 순으로 이미 정렬돼 있다 */
+    let k = 0;
+    while(k < ends.length && ends[k] >= x.g.s) k++;    /* 끝나지 않은 레인은 건너뛴다 */
+    if(k === ends.length) ends.push(-1);
+    ends[k] = x.g.e; x.lane = k;
+  });
+  return Math.max(1, ends.length);
+}
+const labIsExp = (who, ov) => !!labExp[who] && ov.days > 0;   /* 겹침이 없어지면 자동으로 닫힌 모습이 된다 */
 function labTaskName(it){
   const t = findTask(it.taskId);
   return t ? t.name : "(없어진 일감)";
@@ -10075,10 +10122,12 @@ function labTrackHtml(who, R, ov, DF){
   const W = R.e - R.s + 1;
   const base = labWeekNo(R.s);
   const td0 = indexOfToday();
+  const exp = labIsExp(who, ov), nL = exp ? labLanes(ov) : 1;
   let cells = '';
   for(let i=R.s; i<=R.e; i++) cells += '<div class="lab-cl'+labColCls(i,base,R)+(i===td0?' tod':'')+'" data-labwho="'+escapeHtml(who)+'" data-labi="'+i+'"></div>';
   /* 겹친 날짜 구간 — 칸 위, 막대 아래. 포인터는 통과시킨다(빈 칸 클릭을 먹지 않게) */
-  const zones = ov.zones.map(z=>{
+  /* 펼친 줄에는 빗금을 그리지 않는다 — 막대가 이미 줄로 갈라져 있어 경고가 중복이다 */
+  const zones = exp ? '' : ov.zones.map(z=>{
     const l = ((z.s-R.s)/W)*100, w = ((z.e-z.s+1)/W)*100;
     return '<div class="lab-ovz" style="left:'+l+'%;width:'+w+'%" title="일정이 겹칩니다 ('+(z.e-z.s+1)+'영업일)"></div>';
   }).join("");
@@ -10096,9 +10145,10 @@ function labTrackHtml(who, R, ov, DF){
                                               : LAB_DF_NAME[df.kind]);
     /* 글자 폭을 겹치기 직전까지로 묶는다 → 뒤 막대에 가려 글자가 뭉개지지 않는다 */
     const cutPct = (x.cut / (e-s+1)) * 100;
-    return '<div class="lab-bar'+(gone?' gone':'')+(x.cut < (e-s+1) ? ' ovl':'')
+    /* 펼치면 막대가 서로 다른 줄에 있으니 글자를 자를 이유가 없다(.ovl 해제) */
+    return '<div class="lab-bar'+(gone?' gone':'')+((!exp && x.cut < (e-s+1)) ? ' ovl':'')
       + ((df.kind!=="ok" && df.kind!=="gone") ? ' d-'+df.kind : '')+'" data-labitem="'+escapeHtml(it.id)+'"'
-      + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:3px;--cut:'+cutPct.toFixed(2)+'%;background:'+c+'2e;border-color:'+c+'"'
+      + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:'+(3 + (exp ? (x.lane||0)*LAB_LANE_H : 0))+'px;--cut:'+cutPct.toFixed(2)+'%;background:'+c+'2e;border-color:'+c+'"'
       + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)+escapeHtml(dfTip)
       + (labCanEdit()?'\n클릭하면 오른쪽 목록에서 고릅니다 · 끌면 이동(위아래로 끌면 담당자 바꾸기) · 양 끝을 잡으면 기간 조절 · \u2715 로 뺍니다':'')+'">'
       + (labCanEdit()?'<span class="h l"></span>':'')
@@ -10107,15 +10157,20 @@ function labTrackHtml(who, R, ov, DF){
       + (labCanEdit()?'<b class="del" data-labdel="'+escapeHtml(it.id)+'" title="이 배치를 뺍니다">\u2715</b>':'')
       + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
   }).join("");
-  return '<div class="lab-track">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
+  return '<div class="lab-track'+(exp?' exp':'')+'">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
 }
 function labRowHtml(who, R, lead, cellLead, DF){
   const ov = labOverlap(who, R);
-  return '<div class="lab-row'+(ov.days?' ovr':'')+'"><div class="lab-nm'+(lead?'':' ind')+'">'
+  const exp = labIsExp(who, ov), nL = exp ? labLanes(ov) : 1;
+  return '<div class="lab-row'+(ov.days?' ovr':'')+(exp?' exp':'')+'"'
+    + (exp ? ' style="height:'+(nL*LAB_LANE_H + 6)+'px"' : '')
+    + '><div class="lab-nm'+(lead?'':' ind')+'">'
     + (lead ? '<span class="lab-dot" style="background:#6366f1"></span>' : '')
     + '<span class="nn">'+escapeHtml(who)+'</span>'
     + (lead ? '<span class="ro">Lab Lead</span>' : (cellLead ? '<span class="ld">Lead</span>' : ''))
     + (ov.days ? '<span class="ovn" title="일정이 겹치는 날이 '+ov.days+'영업일 있습니다">겹침 '+ov.days+'일</span>' : '')
+    + (ov.days ? '<b class="exb" data-labexp="'+escapeHtml(who)+'" title="'+(exp?'접습니다':'겹친 일감을 계단식으로 펼칩니다')+'">'
+                 + (exp?'\u2212':'+')+'</b>' : '')
     + '</div>' + labTrackHtml(who, R, ov, DF) + '</div>';
 }
 /* 보드가 다시 그려질 때(폴링·트렐로 웹훅·내 편집) Lab 창도 같이 맞춘다.
@@ -10161,7 +10216,7 @@ function renderLab(){
   grid.innerHTML = h;
   const cw = labColWidth(); labColWidth._cur = cw;
   grid.style.setProperty("--lab-cw", cw+"px");
-  grid.style.minWidth = (192 + (R.e-R.s+1)*cw) + "px";
+  grid.style.minWidth = (LAB_NM_W + (R.e-R.s+1)*cw) + "px";
   labSyncBand();
 
   const list = labMsList();
@@ -10204,7 +10259,13 @@ function renderLab(){
                    + ros.lead.filter(n2=>labOverlap(n2,R).days).length;
              return n ? '<span class="lab-chip warn">일정 겹침 <b>'+n+'</b>명</span>' : ''; })()
     + (gone ? '<span class="lab-chip warn">없어진 일감 <b>'+gone+'</b>건</span>' : '')
-    + (DF.n ? '<span class="lab-chip df" id="labDfOpen">보드와 다름 <b>'+DF.n+'</b>건 ▸</span>' : '')
+    + (()=>{ const nb = labBoardOnly(R).length;          /* 보드에만 있는 건 */
+             if(!DF.n && !nb) return '';
+             /* ⚠ 차이가 0 이어도 보드에만 있는 게 있으면 칩을 띄운다 — 안 그러면 표를 열 길이 없다 */
+             return '<span class="lab-chip df" id="labDfOpen">'
+                  + (DF.n ? '보드와 다름 <b>'+DF.n+'</b>건' : '')
+                  + (DF.n && nb ? ' · ' : '')
+                  + (nb ? '보드에만 <b>'+nb+'</b>건' : '') + ' ▸</span>'; })()
     + (labDfOnly ? '<span class="dn-note">· 어긋난 '+Object.keys(DF.byWho).length+'명만 보이는 중</span>' : '');
   const op = document.getElementById("labDfOpen");
   if(op) op.onclick = ()=>openLabDiff();
@@ -10224,10 +10285,24 @@ function labSyncToLab(id){                     /* 보드 값으로 Lab 배치를
   it.sd = d.bSd; it.ed = d.bEd;
   return true;
 }
-function labSyncToBoard(id){                   /* Lab 배치 날짜를 보드에 써넣는다 */
+/* Lab 배치를 보드에 써넣는다. **담당자가 없으면 담당자부터 넣는다** (2026-12-15, build 2026121517)
+   [stated] "담당자는 보드와 다름에서 보드<>LAB 변경이 안되는 것 같은데 기능 지원 필요합니다."
+   depWant = 「보드에 담당 아님」 줄에서 고른 부서(기본 기획). 이미 담당인 부서가 있으면 그쪽이 이긴다. */
+function labSyncToBoard(id, depWant){
   const it = (labState().items||[]).find(x=>x && x.id===id); if(!it) return false;
   const t = findTask(it.taskId); if(!t) return false;
-  const dep = labDepOf(t, it.who); if(!dep) return false;        /* 보드에 담당이 없으면 못 한다 */
+  let dep = labDepOf(t, it.who);
+  if(!dep){
+    dep = labSyncDeps().includes(depWant) ? depWant : labSyncDeps()[0];
+    if(!t.depts || typeof t.depts !== "object") t.depts = {};
+    let sg = t.depts[dep];
+    if(!sg) sg = t.depts[dep] = { on:true, assignees:[], sched:false, done:false };
+    sg.on = true;
+    if(!Array.isArray(sg.assignees)) sg.assignees = [];
+    if(!sg.assignees.includes(it.who)) sg.assignees = sg.assignees.concat([it.who]);
+    /* ⚠ 여기서 segStamp 를 부르면 안 된다 — seg.start 가 아직 없어 dateOf(undefined) 로 터진다.
+         일정은 바로 아래에서 쓰고, 거기서 segStamp 를 부른다. */
+  }
   const seg = (t.depts||{})[dep]; if(!seg || !seg.on) return false;
   const si = nearestWorkdayIndex(it.sd), ei0 = nearestWorkdayIndex(it.ed);
   if(si < 0 || ei0 < 0 || !N) return false;
@@ -10248,14 +10323,32 @@ function labSyncToBoard(id){                   /* Lab 배치 날짜를 보드에
   }
   return true;
 }
-/* 그 줄에서 할 수 있는 것: 보드→Lab 은 `end` 만, Lab→보드 는 `end`·`nosched` */
-const labSyncCan = (kind) => ({ toLab: kind==="end", toBoard: (kind==="end" || kind==="nosched") });
+/* 그 줄에서 할 수 있는 것.
+   보드→Lab 은 보드에 날짜가 있어야 하니 `end` 만.
+   Lab→보드 는 `end`·`nosched` 에 더해 **`nodep`(담당자부터 넣기)** 까지 된다 (2026-12-15). */
+const labSyncCan = (kind) => ({ toLab: kind==="end",
+                                toBoard: (kind==="end" || kind==="nosched" || kind==="nodep") });
+function labSyncDepPick(id){                   /* 그 줄에서 고른 부서 (없으면 기본값) */
+  const sel = document.querySelector('[data-lddep="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
+  return (sel && sel.value) || labSyncDeps()[0];
+}
 function labSyncOne(id, dir){
   if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
-  const ok = (dir==="lab") ? labSyncToLab(id) : labSyncToBoard(id);
+  const it = (labState().items||[]).find(x=>x && x.id===id);
+  const kind = it ? labDiff(it).kind : "";
+  let dep = "";
+  if(dir==="board" && kind==="nodep"){
+    /* ⚠ 담당자를 보드에 **추가**하는 건 날짜를 맞추는 것보다 큰 변경이다 — 한 번 확인한다 */
+    dep = labSyncDepPick(id);
+    if(!confirm(labTaskName(it)+"\n\n보드의 「"+dep+"」 에 담당자 "+it.who+" 를 넣고\n"
+              + "일정을 "+it.sd+" ~ "+it.ed+" 로 씁니다.\n\n진행할까요?")) return;
+  }
+  const ok = (dir==="lab") ? labSyncToLab(id) : labSyncToBoard(id, dep);
   if(!ok){ flashNote("이 건은 맞출 수 없습니다."); return; }
   save(); buildTimeline(); renderLab(); render();
-  flashNote(dir==="lab" ? "보드 값으로 맞췄습니다." : "Lab 값을 보드에 썼습니다.");
+  flashNote(dir==="lab" ? "보드 값으로 맞췄습니다."
+          : (kind==="nodep" ? ("「"+dep+"」 에 "+it.who+" 를 담당자로 넣고 일정을 썼습니다.")
+                            : "Lab 값을 보드에 썼습니다."));
   openLabDiff();
 }
 function labSyncAll(dir){
@@ -10266,12 +10359,15 @@ function labSyncAll(dir){
     return labSyncCan(d.kind)[dir==="lab" ? "toLab" : "toBoard"];
   });
   if(!list.length){ flashNote("맞출 수 있는 건이 없습니다."); return; }
+  const nAdd = (dir==="board") ? list.filter(it=>DF.map[it.id].kind==="nodep").length : 0;
   const what = (dir==="lab")
     ? list.length+"건을 **보드 일정**으로 맞춥니다.\n(Lab 배치의 날짜가 보드 값으로 바뀝니다)"
-    : list.length+"건을 **보드에 써넣습니다**.\n(보드의 부서·담당자 일정이 Lab 값으로 바뀝니다)";
+    : list.length+"건을 **보드에 써넣습니다**.\n(보드의 부서·담당자 일정이 Lab 값으로 바뀝니다)"
+      + (nAdd ? "\n\n이 중 "+nAdd+"건은 보드에 **담당자가 새로 들어갑니다**.\n(줄마다 고른 부서에 넣습니다 — 기본은 기획)" : "");
   if(!confirm(what.replace(/\*\*/g,"")+"\n\n진행할까요?")) return;
   let n = 0;
-  list.forEach(it => { if(dir==="lab" ? labSyncToLab(it.id) : labSyncToBoard(it.id)) n++; });
+  list.forEach(it => { if(dir==="lab" ? labSyncToLab(it.id)
+                                      : labSyncToBoard(it.id, labSyncDepPick(it.id))) n++; });
   save(); buildTimeline(); renderLab(); render();
   flashNote(n+"건을 맞췄습니다.");
   openLabDiff();
@@ -10280,12 +10376,85 @@ function labSyncAll(dir){
 function labSyncBtns(id, kind){
   if(!labCanEdit()) return '<span class="dim">—</span>';
   const can = labSyncCan(kind);
-  const why = { nodep:"보드에 이 사람이 담당으로 없습니다 — 보드에서 담당자부터 넣어 주세요",
+  const why = { nodep:"보드에 이 사람의 일정이 없습니다(담당부터 넣어야 합니다)",
                 nosched:"보드에 일정이 없습니다", gone:"없어진 일감입니다" }[kind] || "";
+  const toBoardTip = (kind==="nodep")
+    ? "왼쪽에서 고른 부서에 담당자를 넣고 Lab 날짜를 씁니다"
+    : "Lab 날짜를 보드에 써넣습니다";
   return '<u class="ldb'+(can.toLab?"":" off")+'" '+(can.toLab?'data-ldfix="lab" data-ldid="'+escapeHtml(id)+'"':'')
        + ' title="'+escapeHtml(can.toLab?"Lab 배치를 보드 일정으로 맞춥니다":why)+'">◀ 보드</u>'
        + '<u class="ldb'+(can.toBoard?"":" off")+'" '+(can.toBoard?'data-ldfix="board" data-ldid="'+escapeHtml(id)+'"':'')
-       + ' title="'+escapeHtml(can.toBoard?"Lab 날짜를 보드에 써넣습니다":why)+'">Lab ▶</u>';
+       + ' title="'+escapeHtml(can.toBoard?toBoardTip:why)+'">Lab ▶</u>';
+}
+/* ── 보드에만 있는 건 (2026-12-15, build 2026121517) ──────────────────────────
+   [stated] "네 기존처럼 보드와 다름에서 선택해서 변경할 수 있게 해주세요"
+   보드에서 Lab 인원이 담당으로 들어가 있는데 **Lab 에 배치가 없는** 조합을 찾는다.
+   ⚠ 차이 표(labDiffMap)는 Lab 배치만 훑으므로 이쪽은 영영 올라오지 않았다 — 실측 M12 에서 27건.
+   ⚠ 일정이 아예 없는 칸이 대부분이다(실측 58칸 중 48칸) → 날짜가 없으면 **마일스톤 시작일부터 5영업일**로 넣는다. */
+function labBoardOnly(R){
+  const out = [];
+  if(!R || !R.m) return out;
+  const set = labMineSet(); if(!set.size) return out;
+  const have = {};
+  (labState().items||[]).forEach(it=>{ if(it) have[String(it.taskId)+"\u0000"+String(it.who)] = 1; });
+  (state.tasks||[]).forEach(t=>{
+    if(!t || t.milestoneId !== R.m.id) return;
+    if(labPickHide(t)) return;                       /* 완료·QA 는 뺀다 — 우측 목록과 같은 규칙 */
+    const D = t.depts || {};
+    Object.keys(D).forEach(k=>{
+      const seg = D[k]; if(!seg || !seg.on) return;
+      (seg.assignees||[]).forEach(who=>{
+        if(!set.has(who)) return;
+        if(have[t.id+"\u0000"+who]) return;
+        if(out.some(r=>r.t.id===t.id && r.who===who)) return;   /* 한 사람이 두 부서면 한 번만 */
+        const sched = !!(seg.sched && segEndYmd(seg));
+        const r  = sched ? asgRange(seg, who) : null;
+        const bEd = sched ? asgEndYmd(seg, who) : "";
+        const bSd = sched ? ((r && r.own) ? (seg.asgSched[who]||{}).sd : (seg.sd || (N ? ymd(dateOf(seg.start)) : ""))) : "";
+        out.push({ t, dep:k, who, sched, bSd:bSd||"", bEd:bEd||"", own:!!(r&&r.own) });
+      });
+    });
+  });
+  return out.sort((a,b)=> String(a.who).localeCompare(String(b.who)) || String(a.t.name).localeCompare(String(b.t.name)));
+}
+function labAddFromBoard(taskId, who, dep){
+  const t = findTask(taskId); if(!t) return false;
+  const seg = ((t.depts)||{})[dep]; if(!seg || !seg.on) return false;
+  if((labState().items||[]).some(x=>x && x.taskId===taskId && x.who===who)) return false;   /* 이미 있다 */
+  let sd = "", ed = "";
+  if(seg.sched && segEndYmd(seg)){
+    const r = asgRange(seg, who);
+    ed = asgEndYmd(seg, who) || "";
+    sd = (r && r.own) ? ((seg.asgSched[who]||{}).sd || "") : (seg.sd || (N ? ymd(dateOf(seg.start)) : ""));
+  }
+  if(!LAB_YMD.test(sd) || !LAB_YMD.test(ed)){
+    const R = labRange(), s0 = (R.si!=null) ? R.si : R.s;
+    if(!N) return false;
+    sd = ymd(dateOf(s0)); ed = ymd(dateOf(Math.min(N-1, s0 + LAB_DEF_DAYS - 1)));
+  }
+  labState().items.push({ id:uid(), taskId, who, sd, ed });
+  return true;
+}
+function labAddOne(taskId, who, dep){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  if(!labAddFromBoard(taskId, who, dep)){ flashNote("이 건은 넣을 수 없습니다."); return; }
+  save(); buildTimeline(); renderLab();
+  flashNote(who+" 에게 배치했습니다.");
+  openLabDiff();
+}
+function labAddAll(){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  const R = labRange(), list = labBoardOnly(R);
+  if(!list.length){ flashNote("넣을 건이 없습니다."); return; }
+  const noSched = list.filter(r=>!r.sched).length;
+  if(!confirm(list.length+"건을 Lab 에 배치합니다.\n(보드의 담당자·일정을 그대로 가져옵니다)"
+            + (noSched ? "\n\n이 중 "+noSched+"건은 보드에 일정이 없어\n마일스톤 시작일부터 "+LAB_DEF_DAYS+"영업일로 넣습니다." : "")
+            + "\n\n진행할까요?")) return;
+  let n = 0;
+  list.forEach(r=>{ if(labAddFromBoard(r.t.id, r.who, r.dep)) n++; });
+  save(); buildTimeline(); renderLab();
+  flashNote(n+"건을 Lab 에 배치했습니다.");
+  openLabDiff();
 }
 function openLabDiff(){
   const R = labRange(), DF = labDiffMap(R);
@@ -10298,15 +10467,19 @@ function openLabDiff(){
         || String(a.it.who).localeCompare(String(b.it.who));
   });
   const md = v => String(v||"").slice(5).replace("-","/");
+  const BO = labBoardOnly(R);
   document.getElementById("ldSub").innerHTML =
     '보드(마일스톤 메뉴)에 등록된 <b>그 사람의 마감일</b>과 Lab 배치가 다른 것만 모았습니다 · '
     + escapeHtml((R.m||{}).name||"") + ' 구간 <b>' + rows.length + '</b>건'
+    + (BO.length ? ' · 보드에만 있는 것 <b>'+BO.length+'</b>건' : '')
     + '<br><span class="dn-note">담당자별 개별 일정이 있으면 그 사람 몫과 비교합니다. '
     + '한 줄씩 <b>맞추기</b>를 누르면 그 건만 바뀝니다 — 자동으로 덮어쓰지 않습니다.'
     + (labCanEdit() ? ' 담당자가 여럿인 부서는 <b>개별 일정</b>으로 써서 남의 일정을 건드리지 않습니다.' : ' (읽기 전용)')
     + '</span>'
     + (labCanEdit() ? '<div class="ld-all"><button class="btn ghost sm" data-ldall="lab">◀ 전부 보드 값으로</button>'
-                    + '<button class="btn ghost sm" data-ldall="board">전부 보드에 쓰기 ▶</button></div>' : '');
+                    + '<button class="btn ghost sm" data-ldall="board">전부 보드에 쓰기 ▶</button>'
+                    + (BO.length ? '<button class="btn ghost sm" data-ldaddall="1">◀ 보드에만 있는 '+BO.length+'건 전부 Lab 에</button>' : '')
+                    + '</div>' : '');
   const body = rows.map(x=>{
     const it = x.it, d = x.d;
     const lab = md(it.sd)+" ~ "+md(it.ed);
@@ -10319,14 +10492,41 @@ function openLabDiff(){
       + '<td>'+escapeHtml(lab)+'</td>'
       + '<td class="'+(d.kind==="end"?"b":"dim")+'">'+escapeHtml(brd)+'</td>'
       + '<td class="'+(d.kind==="end"?"b":"dim")+'">'+escapeHtml(gap)+'</td>'
-      + '<td class="'+(d.dep?"":"dim")+'">'+escapeHtml(d.dep || "—")+(d.own?" (개별)":"")+'</td>'
+      + '<td class="'+(d.dep?"":"dim")+'">'
+        + ((d.kind==="nodep" && labCanEdit())
+           ? '<select class="ld-dep" data-lddep="'+escapeHtml(it.id)+'" title="담당자를 넣을 부서">'
+             + labSyncDeps().map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(k)+'</option>').join("")+'</select>'
+           : (escapeHtml(d.dep || "—")+(d.own?" (개별)":"")))
+        + '</td>'
       + '<td class="ld-fx">'+labSyncBtns(it.id, d.kind)+'</td></tr>';
   }).join("");
-  document.getElementById("ldBody").innerHTML = rows.length
-    ? '<div class="ld-wrap"><table class="ld-tb"><thead><tr><th>이름</th><th style="text-align:left">일감</th>'
+  /* 보드에만 있는 것 — 표를 따로 둔다(위 표는 Lab 배치 기준이라 섞으면 숫자가 헷갈린다) */
+  const boBody = BO.map(r=>{
+    const brd = r.sched ? (md(r.bSd)+" ~ "+md(r.bEd)) : "일정 미정";
+    return '<tr><td>'+escapeHtml(r.who)+'</td>'
+      + '<td class="l" title="'+escapeHtml(r.t.name)+'">'+escapeHtml(r.t.name)+'</td>'
+      + '<td><span class="ld-k nolab">＋ Lab 에 배치 없음</span></td>'
+      + '<td>'+escapeHtml(r.dep)+(r.own?" (개별)":"")+'</td>'
+      + '<td class="'+(r.sched?"b":"dim")+'">'+escapeHtml(brd)+'</td>'
+      + '<td class="ld-fx">'
+        + (labCanEdit()
+           ? '<u class="ldb" data-ldadd="1" data-ldt="'+escapeHtml(r.t.id)+'" data-ldw="'+escapeHtml(r.who)+'" data-ldd="'+escapeHtml(r.dep)+'"'
+             + ' title="'+escapeHtml(r.sched ? "보드 일정 그대로 Lab 에 배치합니다"
+                                             : "보드에 일정이 없어 마일스톤 시작일부터 "+LAB_DEF_DAYS+"영업일로 넣습니다")+'">◀ Lab 에 넣기</u>'
+           : '<span class="dim">—</span>')
+      + '</td></tr>';
+  }).join("");
+  document.getElementById("ldBody").innerHTML = (rows.length
+    ? '<div class="ld-wrap df"><table class="ld-tb"><thead><tr><th>이름</th><th style="text-align:left">일감</th>'
       + '<th>차이</th><th>Lab 일정</th><th>보드 일정</th><th>마감 차</th><th>부서</th><th>맞추기</th></tr></thead>'
       + '<tbody>'+body+'</tbody></table></div>'
-    : '<div class="lab-empty">보드 일정과 다른 배치가 없습니다.</div>';
+    : '<div class="lab-empty">보드 일정과 다른 배치가 없습니다.</div>')
+    + (BO.length
+    ? '<div class="ld-h2">보드에만 있는 것 <b>'+BO.length+'</b>건 — 보드에 담당으로 들어가 있는데 Lab 에 배치가 없습니다</div>'
+      + '<div class="ld-wrap bo"><table class="ld-tb"><thead><tr><th>이름</th><th style="text-align:left">일감</th>'
+      + '<th>차이</th><th>부서</th><th>보드 일정</th><th>넣기</th></tr></thead>'
+      + '<tbody>'+boBody+'</tbody></table></div>'
+    : '');
   labDiffModal.classList.add("show");
 }
 function labDiffClose(){ labDiffModal.classList.remove("show"); }
@@ -10363,6 +10563,7 @@ function openLab(){
   if(!labCanSee()){ flashNote("기획 1 Lab 소속만 볼 수 있습니다."); return; }
   labState();
   labDfOnly = false;                       /* 「다른 것만」은 창을 열 때마다 꺼진 상태로 시작한다 */
+  labExp = {};                             /* [stated] "기본은 닫혀있어야 합니다" — 펼침은 창을 열 때마다 초기화 */
   labPick = { sel:null, ms:"", q:"" };       /* 고른 일감은 창을 닫으면 풀린다 */
   /* 보던 마일스톤이 없으면 **오늘이 든 마일스톤**으로 연다 — 그래야 오늘 칸이 구간 안에 있다 */
   if(!labMs){
@@ -10676,6 +10877,11 @@ document.getElementById("labGrid").addEventListener("pointerdown", e=>{
   labBarDrag(bar, e);
 });
 document.getElementById("labGrid").addEventListener("click", e=>{
+  const ex = e.target.closest("[data-labexp]");     /* 이름 옆 ＋ / − — 그 사람 줄만 펼치고 접는다 */
+  if(ex){ e.stopPropagation();
+    const w = ex.dataset.labexp;
+    if(labExp[w]) delete labExp[w]; else labExp[w] = true;
+    renderLab(); return; }
   const del = e.target.closest("[data-labdel]");
   if(del){ e.stopPropagation(); labItemDel(del.dataset.labdel); return; }
   if(e.target.closest("[data-labitem]")) return;              // 막대는 pointerdown 에서 처리한다
