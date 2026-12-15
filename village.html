@@ -383,7 +383,8 @@ function model(){
   return { today, R, people, tree, labCount:people.filter(p => p.fromLab).length };
 }
 /* QA 단계 = 보드 트랙 상태 이름에 QA·검증이 들어가고 완료가 아닌 것 (보드 qaStageOf 규칙 1과 같은 이름 규칙) */
-const isQaStage = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return /qa|검증/i.test(String(t.status || "")) && !(l && l.done); };
+/* ⚠ 「QA」가 들어간 상태만. 2026-12-16 사고: /qa|검증/ 로 잡았더니 「검증 및 조립」(조립 단계) 46건까지 QA 로 들어가 유영호 39건이 떴다. */
+const isQaStage = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return /qa/i.test(String(t.status || "")) && !(l && l.done); };
 let QAI = { ok:null, cards:{}, members:[], links:{} }, QAKEY = "";
 const qaNorm = x => String(x || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[\s()[\]{}·.\-_]/g, "");
 function qaTrelloId(m){
