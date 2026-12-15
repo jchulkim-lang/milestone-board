@@ -816,7 +816,13 @@ $("#ordSave").addEventListener("click", async () => {
   const text = $("#ordText").value.trim();
   if(!ordSel.size) return toast("받는 사람을 골라 주세요");
   if(!text) return toast("내용을 적어 주세요");
-  try{ await ordSend("POST", { to:[...ordSel], text, taskId:$("#ordTask").value, due:$("#ordDue").value }); $("#ordM").classList.remove("on"); await loadOrders(); renderLayer(); renderPanel(); toast("지시를 붙였습니다"); }
+  const tid = $("#ordTask").value, t = tid ? (STATE.tasks || []).find(x => x && x.id === tid) : null;
+  try{
+    // 카카오워크 알림 문구용 — 서버는 보드 데이터를 읽지 않으므로 이름·카드 id 를 같이 보낸다(저장은 안 함)
+    const j = await ordSend("POST", { to:[...ordSel], text, taskId:tid, due:$("#ordDue").value, taskName:t ? t.name : "", cardId:t ? (t.trelloCardId || "") : "", toNames:[...ordSel].map(nameOf).join(", ") });
+    $("#ordM").classList.remove("on"); await loadOrders(); renderLayer(); renderPanel();
+    toast(j.kakao ? "지시를 붙이고 카카오워크로 알렸습니다" : "지시를 붙였습니다 (카카오워크 봇 키가 없어 알림은 보내지 않음)");
+  }
   catch(e){ toast(e.message); }
 });
 

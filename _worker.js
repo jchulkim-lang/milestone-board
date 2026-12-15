@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121609;
+const APP_BUILD = 2026121610;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -459,6 +459,25 @@ async function sendNewTaskMail(env, tasks, emails, who, origin, st){
 }
 /* 「기획 문의」가 새로 올라오면 **부관리자 이상**에게 알린다 (2026-11-05 사용자 지시).
    상태 변경·완료일 기입은 알리지 않는다 — 그건 올린 사람이 보드에서 보면 된다. */
+/* ===== Lab 마을 지시 → 받는 사람에게 카카오워크 DM (2026-12-16) =====
+   [stated] "지시가 생성되면, 타겟팅한 유저에게 카카오워크 메시지가 날라가게해주세요."
+   ⚠ **봇 키(개인 DM)가 있을 때만** 보낸다. 키가 없으면 dmKakaoList 가 단톡방 웹훅으로 떨어지는데,
+     개인에게 준 지시가 단톡방 전체에 퍼지면 안 된다 → 그 경우는 아예 보내지 않는다.
+   ⚠ 발송 실패는 지시 저장에 영향을 주지 않는다(ctx.waitUntil 로 응답 뒤에 보낸다). */
+async function notifyVillageOrder(env, d, extra, origin){
+  if(!env.KAKAO_BOT_KEY) return;
+  const who = d.byName || "Lab Lead";
+  const head = `📢 【지시】 ${who} → ${extra.toNames || (d.to||[]).length + "명"}`;
+  const segs = [{ text: head + "\n", bold:true }, { text: d.text + "\n" }];
+  if(extra.taskName){
+    segs.push({ text:"📌 " }); segs.push({ text: extra.taskName, bold:true });
+    if(extra.cardId){ segs.push({ text:"  📋 Trello ", italic:true, color:"grey" }); segs.push({ text:"[LINK]", url:`https://trello.com/c/${extra.cardId}` }); }
+    segs.push({ text:"\n" });
+  }
+  if(d.due) segs.push({ text:`⏰ 기한 ${d.due.slice(5).replace("-","/")}\n` });
+  if(origin){ segs.push({ text:"🔗 마을에서 「확인」 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/village` }); }
+  await dmKakaoList(env, d.to || [], segs.map(x=>x.text).join(""), [textBlock(segs)]);
+}
 async function notifyNewAsks(env, oldStr, newStr, who, origin){
   if(!env.KAKAO_BOT_KEY && !env.KAKAO_WEBHOOK_URL) return;
   let o, n; try{ o=JSON.parse(oldStr||"{}"); n=JSON.parse(newStr||"{}"); }catch(_){ return; }
@@ -1029,7 +1048,13 @@ async function handleApi(request, env, url, ctx){
     const id = "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const d = { ...o, by:String(user.email).toLowerCase(), byName:user.name||"", at:new Date().toISOString(), acks:{}, closed:false };
     await env.DB.prepare("INSERT INTO village_orders (id,data,created_at,updated_at) VALUES (?,?,datetime('now'),datetime('now'))").bind(id, JSON.stringify(d)).run();
-    d.id = id; return json({ ok:true, item:d });
+    d.id = id;
+    /* 알림용 꼬리 정보 — 저장하지 않는다(보드 state 를 읽지 않으려고 화면이 이름·카드 id 를 같이 보낸다) */
+    const extra = { taskName:String(b.taskName||"").slice(0,120), cardId:/^[A-Za-z0-9]{8,30}$/.test(String(b.cardId||"")) ? b.cardId : "",
+                    toNames:String(b.toNames||"").slice(0,200) };
+    const kakao = !!env.KAKAO_BOT_KEY;
+    if(kakao){ const job = notifyVillageOrder(env, d, extra, url.origin).catch(()=>{}); if(ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
+    return json({ ok:true, item:d, kakao });
   }
   if(p === "/api/village/orders" && (request.method === "PUT" || request.method === "DELETE")){
     let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
