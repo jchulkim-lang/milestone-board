@@ -53,6 +53,9 @@ button,input{font:inherit}
 .bub{display:flex;align-items:center;gap:5px;max-width:124px;font-size:11px;line-height:1.25;padding:2px 6px;border-radius:3px;border:2px solid;box-shadow:2px 2px 0 rgba(29,20,8,.3);white-space:nowrap}
 .bub b{flex:0 0 auto;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;padding:0 3px;border-radius:2px;color:#fff}
 .bub span{overflow:hidden;text-overflow:ellipsis}
+.bub.hot{background:#dc2626;color:#fff;border-color:#7f1d1d;font-weight:700;animation:hotP 1s steps(2) infinite}
+.bub.hot b{background:#7f1d1d;color:#fff}
+@keyframes hotP{50%{background:#b91c1c;box-shadow:0 0 0 2px #fca5a5,2px 2px 0 rgba(29,20,8,.3)}}
 .more{font-family:'Squada',sans-serif;font-size:12px;line-height:1;color:#fffaf0;background:#2a1a08;padding:1px 5px;border-radius:2px}
 .quest{position:absolute;left:50%;bottom:100%;margin-bottom:4px;animation:qb 1.1s steps(2) infinite;font-size:15px;line-height:1;background:#fde047;color:#2a1a08;border:2px solid #2a1a08;padding:1px 6px;border-radius:2px}
 @keyframes qb{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
@@ -69,6 +72,8 @@ button,input{font:inherit}
 .tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
 .tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
 .tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
+.hb{position:absolute;left:58px;top:14px;text-align:center;font-size:10px;line-height:1.15;white-space:nowrap;background:#ffedd5;color:#7c2d12;border:2px dashed #c2410c;border-radius:3px;padding:0 5px;box-shadow:2px 2px 0 rgba(29,20,8,.3)}
+.hb .nm{font-size:12px;color:#c2410c}
 .dev{display:flex;gap:2px;padding:1px;background:#2a1a08;border-radius:2px}
 .dev span{width:14px;height:5px}
 .legend{position:absolute;left:12px;display:flex;flex-wrap:wrap;gap:12px;background:rgba(27,23,18,.9);border:2px solid #5a381b;padding:5px 10px;border-radius:4px;font-size:11px;z-index:5}
@@ -133,7 +138,7 @@ const VOLW = { xl:3, l:2, m:1, s:0.5 };                 // [stated] 바쁨 = 볼
 const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" : "run";
 const MODE_TXT = { run:"제자리에서 헉헉대며 질주 중", walk:"걸어다니는 중", stroll:"천천히 서성이는 중", stand:"서 있음" };
 const TIER = {
-  1:{ name:"경고", desc:"보드 마감과 다름 · 마감 지남", bg:"#dc2626", c:["#fee2e2","#7f1d1d","#b91c1c","solid"] },
+  1:{ name:"경고", desc:"기획·조립 마감 D-1·오늘·지남 = 빨간 말풍선으로 맨 위 고정 · 그 밖에 보드 마감과 다름", bg:"#dc2626", c:["#fee2e2","#7f1d1d","#b91c1c","solid"] },
   2:{ name:"조립 인계", desc:"내가 기획한 일감의 개발 마감 D-2 이내", bg:"#c2410c", c:["#ffedd5","#7c2d12","#c2410c","dashed"] },
   3:{ name:"마감 임박", desc:"오늘 진행 일감 중 마감 D-3 이내", bg:"#b45309", c:["#fef3c7","#78350f","#b45309","solid"] },
   4:{ name:"막힘 · 리뷰 요청", desc:"본인이 올린 신호 (4단계에서 열림)", bg:"#0f766e", c:["#ccfbf1","#134e4a","#0f766e","solid"] },
@@ -285,7 +290,7 @@ function model(){
       if(!visible(t) || seen.has(t.id)) return;
       const r = boardRanges(t, name).find(r => r.sd <= today);           // 시작했고
       if(!r) return;
-      if(r.ed < today){ seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"마감 지남 " + (-dd(r.ed, today)) + "일" }); return; }
+      if(r.ed < today){ seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" }); return; }
       seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" });
     });
     // ③ 내가 기획한 일감 — 개발 현황(조립 인계)
@@ -293,13 +298,13 @@ function model(){
       .map(t => ({ t, h:handoff(t, today) })).filter(x => x.h);
     const q = [];
     items.forEach(x => {
-      const left = dd(x.ed, today), x2 = planned.find(p => p.t.id === x.t.id && p.h.soon);
-      const tier = x.diff ? 1 : x2 ? 2 : left <= 3 ? 3 : 5;
-      x.tier = tier; x.left = left;
-      q.push({ tier, dd:left, task:x.t.id, t: tier === 1 ? short(x.t.name) + " · " + (x.diff.startsWith("마감 지남") ? x.diff : "보드와 다름") : tier === 2 ? "인계 D-" + x2.h.left + " · " + short(x.t.name) : short(x.t.name) + " · D-" + left });
+      // [stated] 말풍선은 그 사람의 일감만 — 조립 인계는 이름표 아래 별도 배지(handBadge)로 붙인다
+      // [stated] 기획·조립 일정이 D-1 부터는 무조건 말풍선 맨 위 + 빨간 경고 (오늘 마감·지남 포함)
+      const left = dd(x.ed, today), hot = left <= 1, tier = (hot || x.diff) ? 1 : left <= 3 ? 3 : 5;
+      x.tier = tier; x.left = left; x.hot = hot;
+      q.push({ tier, hot, dd:left, task:x.t.id, t: hot ? short(x.t.name) : tier === 1 ? short(x.t.name) + " · 보드와 다름" : short(x.t.name) + " · D-" + left });
     });
-    planned.filter(p => p.h.soon && !items.some(x => x.t.id === p.t.id)).forEach(p => q.push({ tier:2, dd:p.h.left, task:p.t.id, t:"인계 D-" + p.h.left + " · " + short(p.t.name) }));
-    q.sort((a, b) => a.tier - b.tier || a.dd - b.dd);
+    q.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || a.tier - b.tier || a.dd - b.dd);
     const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
     const hidden = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
     people.push({ name, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
@@ -533,10 +538,20 @@ function rebuild(first){
 }
 function fit(){ const w = $("#mapWrap").clientWidth, s = Math.min(1, w / L.W); $("#map").style.transform = s < 1 ? "scale(" + s + ")" : ""; $("#map").style.marginBottom = s < 1 ? (-(1 - s) * L.H) + "px" : ""; }
 addEventListener("resize", () => L && fit());
-function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tier ? "P" + z.tier : "—") + '</b><span>' + esc(z.t) + '</span></div>'; }
+/* 조립 인계 배지 — 내가 기획한 일감 중 개발 마감 D-2 이내(아직 개발 미완료). 가장 급한 것의 D- 와 건수만. */
+function handBadge(p){
+  const s = p.planned.filter(x => x.h.soon).sort((a, b) => a.h.left - b.h.left); if(!s.length) return "";
+  const l = s[0].h.left, txt = l < 0 ? "지남 " + (-l) + "일" : "D-" + l;
+  return '<div class="hb px" title="' + esc(s.map(x => x.t.name + " — " + x.h.txt).join("\n")) + '">조립 인계<br><span class="nm">' + txt + (s.length > 1 ? ' · ' + s.length + '건' : "") + '</span></div>';
+}
+function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div class="bub hot"><b>' + (z.dd < 0 ? "지남 " + (-z.dd) + "일" : z.dd === 0 ? "오늘 마감" : "D-1") + '</b><span>' + esc(z.t) + '</span></div>';
+  return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tier ? "P" + z.tier : "—") + '</b><span>' + esc(z.t) + '</span></div>'; }
 function stackHtml(p){
-  const n = p.q.length, off = n > 3 ? tick % n : 0;
-  const win = n ? Array.from({ length:Math.min(3, n) }, (_, j) => p.q[(off + j) % n]) : [{ tier:0, t: p.cell === "hq" ? "Lab Lead" : "배정 없음" }];
+  const n = p.q.length, hot = p.q.filter(z => z.hot), rest = p.q.filter(z => !z.hot);
+  let win;
+  if(!n) win = [{ tier:0, t: p.cell === "hq" ? "Lab Lead" : "배정 없음" }];
+  else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
+  else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
   return '<div class="list' + (n > 3 ? " up" : "") + '">' + win.map(bubHtml).join("") + '</div>' + (n > 3 ? '<span class="more">+' + (n - 3) + ' 대기</span>' : "");
 }
 function renderLayer(){
@@ -555,6 +570,7 @@ function renderLayer(){
       + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(color, h) + ');background-size:432px 64px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
       + '</div><div class="tag px"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
+      + handBadge(p)
       + (dev ? '<div class="dev">' + dev.h.st.map(x => '<span style="background:' + ({ done:"#22c55e", doing:"#3b82f6", todo:"#6b7280" }[x.s]) + '"></span>').join("") + '</div>' : "")
       + '</div>';
   });
@@ -576,7 +592,8 @@ function renderPanel(){
   const B = $("#pbody");
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
-      + [1, 2, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><span class="hb px" style="position:static;justify-self:start">조립 인계<br><span class="nm">D-1</span></span><div><div>말풍선 아님 — 이름표 아래 배지</div><div style="color:#a8977a">내가 기획한 일감의 개발 마감이 D-2 이내 · 가장 급한 D- 와 건수. 점선은 가운데 조립 나무로</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
       + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
       + '<div style="color:#a8977a">점수 = 오늘 일감의 볼륨 합 (특대 3 · 대 2 · 중 1 · 소 0.5)</div>';
@@ -591,7 +608,7 @@ function renderPanel(){
   if(!p.items.length) h += '<div class="empty">오늘 진행 중인 트렐로 일감이 없습니다.</div>';
   p.items.forEach(x => {
     h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">P' + x.tier + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
-      + '<div class="meta"><span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">D-' + x.left + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>';
+      + '<div class="meta"><span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>';
   });
   if(p.planned.length){
     h += '<div class="px" style="font-size:14px;color:#93c5fd;margin-top:4px">내가 기획한 일감 · 개발 현황</div>';
