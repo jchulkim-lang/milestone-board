@@ -155,6 +155,10 @@ function setPath(o,path,v){ const ks=path.split("/").slice(1); const last=ks.pop
       http://127.0.0.1 은 HTTPS 페이지에서도 허용되는 예외(ufhelper 와 같은 방식)
    ═════════════════════════════════════════════════════════════════════════════ */
 const HELPER="http://127.0.0.1:8788";
+/* 이 페이지가 기대하는 최소 중계기 빌드(simhelper.py 의 VER). 중계기 엔드포인트를 바꾸면
+   ① 중계기 VER 올림 → ② 중계기 SVN 배포 → ③ 여기 올림 → ④ 보드 배포 순서로(반대면 유저 화면이 먼저 깨진다) */
+const HELPER_MIN=2026121502;
+const helperOld=()=>HELP.ok&&HELP.info&&(+HELP.info.ver||0)<HELPER_MIN;
 const HELP={ ok:false, info:null, cases:null, job:null, err:"" };
 async function hx(path,body){
   const r=await fetch(HELPER+path, body===undefined?{cache:"no-store"}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
@@ -179,11 +183,13 @@ async function loadCases(){
 }
 function renderHelperChip(){
   const c=$("#helperChip"), j=HELP.job;
-  if(!HELP.ok){ c.className="chip bad click"; c.textContent="🔌 중계기 꺼짐"; c.title=HELP.err+" — tools\\simhelper.bat 을 실행하세요. 클릭하면 다시 확인"; return; }
+  if(!HELP.ok){ c.className="chip bad click"; c.textContent="🔌 중계기 꺼짐"; c.title=HELP.err+" — SVN 의 「중계기 실행.bat」 을 실행하세요. 클릭하면 다시 확인"; return; }
   if(HELP.err){ c.className="chip warn click"; c.textContent="🔌 "+HELP.err; return; }
+  const rel=HELP.info.release;
+  if(helperOld()){ c.className="chip warn click"; c.textContent="🔌 중계기를 SVN 업데이트하세요"; c.title=`지금 ${HELP.info.ver} · 필요 ${HELPER_MIN} 이상 — 중계기 폴더를 SVN 업데이트하고 「중계기 실행.bat」을 다시 실행`; return; }
   c.className="chip ok click";
   c.textContent= j&&j.state==="running" ? "🔌 내 PC — 실행 중" : `🔌 내 PC 연결 · 케이스 ${HELP.cases?Object.keys(HELP.cases).length:"…"}개`;
-  c.title="VicSim: "+HELP.info.root+"\n파이썬: "+HELP.info.python+"\n중계기 "+HELP.info.ver;
+  c.title="VicSim: "+HELP.info.root+"\n파이썬: "+HELP.info.python+"\n중계기 "+(rel?`배포 ${rel.build} · ${rel.at}`:`${HELP.info.ver} (개발본)`);
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════
@@ -272,7 +278,7 @@ const needsApproval=r=>{ const k=riskOf(r); return k.reset||k.irrev||k.cheatChan
    승인자와 요청자의 SVN 리비전이 달라도 승인이 풀리지 않게(원본이 바뀐 것은 따로 ⚠ 로 알린다) */
 const approvalKey=r=>hashOf({base:r.base,ov:r.ov||{},env:r.env});
 function approvedNow(r){ return !!(r.approval&&r.approval.hash===approvalKey(r)); }
-function canRun(r){ return HELP.ok&&!!caseOf(r)&&(!needsApproval(r)||approvedNow(r))&&r.status!=="rejected"; }
+function canRun(r){ return HELP.ok&&!helperOld()&&!!caseOf(r)&&(!needsApproval(r)||approvedNow(r))&&r.status!=="rejected"; }
 function lastRun(r){ return (r.runs&&r.runs[0])||null; }
 
 /* ═════════════════════════════════════════════════════════════════════════════
@@ -380,6 +386,7 @@ function renderDetail(){
 }
 function runBlockWhy(r,running){
   if(!HELP.ok) return "내 PC 중계기가 꺼져 있습니다";
+  if(helperOld()) return "중계기가 예전 버전입니다 — SVN 업데이트 후 다시 실행";
   if(!caseOf(r)) return "원본 케이스를 읽지 못했습니다";
   if(r.status==="rejected") return "반려된 요청입니다 — 고친 뒤 다시 승인 요청";
   if(needsApproval(r)&&!approvedNow(r)) return "승인이 필요합니다";
@@ -410,7 +417,7 @@ function approvalHtml(r,k){
   return `<div class="banner ${k.reset||k.irrev?"reset":"cheat"}">${why.map(w=>"⚠ "+w).join("<br>")}${tail}${acts}</div>`;
 }
 function liveHtml(r){
-  const j=HELP.job; if(!j||j.req!==r.id) return HELP.ok?"":`<div class="banner info">이 PC 의 중계기가 꺼져 있습니다. <span class="mono">tools\\simhelper.bat</span> 을 실행하면 이 PC 에서 돌릴 수 있습니다.</div>`;
+  const j=HELP.job; if(!j||j.req!==r.id) return HELP.ok?"":`<div class="banner info">이 PC 의 중계기가 꺼져 있습니다. <span class="mono">SVN 의 「중계기 실행.bat」</span> 을 실행하면 이 PC 에서 돌릴 수 있습니다.</div>`;
   if(j.state==="running"){ const el=(Date.now()/1000-j.started);
     return `<div class="row"><span class="rs running"><span class="spin"></span> 실행 중</span><span class="sub num">${dur(el)} · ${esc(j.env)}${j.measure?" · 실측 모드":""} · ${esc(j.run_dir||"실행 폴더 기다리는 중")}</span><span class="sp" style="flex:1"></span>
       <button class="btn sm" onclick="stopRun(false)" title="하던 작은 레시피가 끝나면 멈춘다">멈춰</button><button class="btn sm del" onclick="stopRun(true)" title="기다리지 않는다(Ctrl+C 와 같음)">바로 멈춰</button></div>
@@ -452,7 +459,7 @@ function guideHtml(){
     <li><b>검사 → ▶ 실행</b> — 요청자 PC 의 VicSim 이 실제 게임을 켜고 돌린다(중계기 필요)</li>
     <li><b>결과</b> — 통과 · 실패 · 멈춘 자리가 실행 기록으로 쌓인다. 고쳐서 다시 돌리면 나란히 남는다</li>
   </ol>
-  <div class="banner info">처음이면 이 PC 에서 <span class="mono">tools\\simhelper.bat</span> 을 실행하세요. 브라우저에서 <span class="mono">http://127.0.0.1:8788/ping</span> 이 열리면 준비된 것입니다.</div></div>`;
+  <div class="banner info">처음이면 이 PC 에서 <span class="mono">SVN 의 「중계기 실행.bat」</span> 을 실행하세요. 브라우저에서 왼쪽 위에 「🔌 내 PC 연결」이 보이면 준비된 것입니다. (중계기 폴더 위치는 관리자에게 물어보세요 — SVN 업데이트로 받습니다)</div></div>`;
 }
 function bindView(r){
   const s=$("#f_st"); if(s) s.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(!canEditReq(r)){ toast("요청한 사람과 부관리자 이상만 상태를 바꿀 수 있습니다"); return; } r.status=b.dataset.k; touch(r); };
@@ -502,7 +509,7 @@ function editHtml(r){
     <label>메모</label><textarea id="f_memo" style="min-height:36px" placeholder="결론 · 후속 조치">${esc(r.memo)}</textarea>
   </div></div>
   <div class="sec"><div class="hd">케이스 · 값 <span class="sp"></span><span class="note">구조(steps 순서·레시피)는 그대로, 값만 바꿉니다</span></div><div class="bd">
-    ${!cases?`<div class="banner reset">내 PC 중계기가 꺼져 있어 케이스 목록을 읽을 수 없습니다. <span class="mono">tools\\simhelper.bat</span> 을 실행한 뒤 <button class="btn sm" onclick="pingHelper(true)">다시 확인</button></div>`:`
+    ${!cases?`<div class="banner reset">내 PC 중계기가 꺼져 있어 케이스 목록을 읽을 수 없습니다. <span class="mono">SVN 의 「중계기 실행.bat」</span> 을 실행한 뒤 <button class="btn sm" onclick="pingHelper(true)">다시 확인</button></div>`:`
     <div class="frm">
       <label>원본 케이스</label><select id="f_base"><option value="">— 고르세요 —</option>${cases.sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko")).map(c=>`<option value="${esc(c.id)}" ${c.id===r.base?"selected":""}>${esc(c.name||c.id)} · ${esc(c.id)}${c.risk.includes("reset")?" ⚠초기화":c.risk.includes("irrev")?" ⚠비가역":""}</option>`).join("")}</select>
       <label>환경</label><select id="f_env"><option value="win" ${r.env==="win"?"selected":""}>Windows 패키지 (win)</option><option value="pie" ${r.env==="pie"?"selected":""}>에디터 PIE (pie)</option></select>
@@ -551,7 +558,7 @@ async function saveEdit(){
   EDIT=false; DRAFT=null; renderFilters(); renderList(); renderDetail(); toast("저장했습니다");
 }
 async function delReq(){
-  const r=REQ.find(x=>x.id===SEL); if(!r||!confirm(`#${r.no} 「${r.title}」 을 지울까요? 실행 기록도 함께 지워집니다.\n(실행한 PC 의 runs/ 폴더와 local/cases/req_${r.id}.json 은 남습니다)`)) return;
+  const r=REQ.find(x=>x.id===SEL); if(!r||!confirm(`#${r.no} 「${r.title}」 을 지울까요? 실행 기록도 함께 지워집니다.\n(실행한 PC 의 VicSim runs/ 폴더와 중계기 케이스 파일은 남습니다)`)) return;
   if(!(await deleteItem(SEL))) return; SEL=null; $("#main").classList.remove("detail"); renderFilters(); renderList(); renderDetail();
 }
 
