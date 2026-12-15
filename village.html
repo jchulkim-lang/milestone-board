@@ -225,11 +225,25 @@ const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).fi
 let MS = null;                                          // 선택한 마일스톤 id ("" = 전체). null = 아직 안 정함 → 진행 중인 것
 const inMs = t => !MS || t.milestoneId === MS;
 const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t) && inMs(t);
+/* 보드와 같은 규칙 — ⚠ seg.sched===false(「일정 미정」)인 칸에는 예전 날짜가 남아 있을 수 있다.
+   그걸 일정으로 읽으면 몇 달 전 날짜가 마감으로 잡혀 「마감 지남」이 쏟아진다(2026-12-15 실제 증상). */
+const hasSched = seg => !!(seg && seg.on && seg.sched !== false);
 function rangeOf(seg, name){
-  const own = seg && seg.asgSched && seg.asgSched[name];
+  if(!hasSched(seg)) return null;
+  const own = seg.asgSched && seg.asgSched[name];
   if(own && YMD.test(own.sd || "") && YMD.test(own.ed || "")) return { sd:own.sd, ed:own.ed };
-  if(seg && YMD.test(seg.sd || "") && YMD.test(seg.ed || "")) return { sd:seg.sd, ed:seg.ed };
+  if(YMD.test(seg.sd || "") && YMD.test(seg.ed || "")) return { sd:seg.sd, ed:seg.ed };
   return null;
+}
+/* 주말 날짜는 보드처럼 가장 가까운 영업일로 맞춰 비교한다(토→금, 일→월) — 같은 날을 「다르다」고 하지 않게 */
+const snapWd = s => { const d = pd(s), w = d.getDay(); if(w === 6) d.setDate(d.getDate() - 1); if(w === 0) d.setDate(d.getDate() + 1); return ymd(d); };
+/* 보드 labDiff 와 같은 판정: 그 사람이 담당인 부서(기획 우선) 하나만 보고, 마감일만 비교한다 */
+function labDiffOf(t, who, ed){
+  const D = t.depts || {}, keys = Object.keys(D).filter(k => D[k] && D[k].on && (D[k].assignees || []).includes(who));
+  if(!keys.length) return "보드에 담당자로 없음";
+  const seg = D[keys.includes("기획") ? "기획" : keys[0]], r = rangeOf(seg, who);
+  if(!r) return "";                                         // 보드 일정 미정 = 비교할 마감이 없다(경고 아님)
+  return snapWd(r.ed) !== snapWd(ed) ? "보드 마감 " + md(r.ed) + " · Lab " + md(ed) : "";
 }
 function boardRanges(t, name){            // 그 사람이 담당자로 들어간 부서 칸(완료 아닌 것)의 기간
   const D = t.depts || {}, out = [];
@@ -241,9 +255,9 @@ function handoff(t, today){                  // 내가 기획한 일감의 개�
   const D = t.depts || {};
   const dev = Object.keys(D).filter(k => !isPlan(k) && !isAsm(k) && D[k] && D[k].on);
   if(!dev.length) return null;
-  const st = dev.map(k => { const g = D[k]; const s = g.done ? "done" : (YMD.test(g.sd || "") && g.sd <= today ? "doing" : "todo"); return { k, s, ed:g.ed || "" }; });
+  const st = dev.map(k => { const g = D[k], on = hasSched(g); const s = g.done ? "done" : (on && YMD.test(g.sd || "") && g.sd <= today ? "doing" : "todo"); return { k, s, ed:on ? (g.ed || "") : "" }; });
   const ends = st.map(x => x.ed).filter(e => YMD.test(e)).sort(); const devEnd = ends[ends.length - 1] || "";
-  const asm = Object.keys(D).filter(k => isAsm(k) && D[k] && D[k].on).map(k => ({ k, who:(D[k].assignees || []).join("·") || "담당 미정", sd:D[k].sd || "" }));
+  const asm = Object.keys(D).filter(k => isAsm(k) && D[k] && D[k].on).map(k => ({ k, who:(D[k].assignees || []).join("·") || "담당 미정", sd:hasSched(D[k]) ? (D[k].sd || "") : "" }));
   const allDone = st.every(x => x.s === "done");
   const left = devEnd ? dd(devEnd, today) : null;
   const soon = !!devEnd && !allDone && left <= 2;
@@ -262,8 +276,7 @@ function model(){
     // ① Lab 일정 — 오늘이 막대 안
     lab.filter(it => it.who === name && it.sd <= today && today <= it.ed).forEach(it => {
       const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id)) return; seen.add(t.id);
-      const br = boardRanges(t, name), b = br[0];
-      const diff = !b ? "보드에 담당자로 없음" : (b.ed !== it.ed ? "보드 마감 " + md(b.ed) + " · Lab " + md(it.ed) : "");
+      const diff = labDiffOf(t, name, it.ed);
       items.push({ t, src:"lab", sd:it.sd, ed:it.ed, diff });
     });
     // ② 보드 자동 보충 — Lab 배치가 오늘 하나도 없을 때만
