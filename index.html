@@ -761,6 +761,27 @@
   body.light .pk-tip.on{ color:#a16207; }
   .pk-tip b{ color:var(--text); } body.light .pk-tip.on b{ color:#0f172a; }
   .pk-tip u{ text-decoration:none; opacity:.85; }
+  /* 고른 일감의 배치를 날짜로 직접 고치는 상자 */
+  .pk-ed{ display:none; }
+  .pk-ed.on{ display:block; margin:8px 9px 0; padding:8px 9px 7px; border-radius:9px;
+     border:1px solid var(--line); background:var(--panel2); }
+  .pk-ed .hd{ font-size:10.5px; font-weight:800; color:var(--muted); margin-bottom:6px; }
+  .pk-ed .hd span{ color:var(--dim); font-weight:700; margin-left:5px; }
+  .pk-ed .row{ display:flex; align-items:center; gap:5px; padding:3px 4px; border-radius:7px; }
+  .pk-ed .row + .row{ margin-top:3px; }
+  .pk-ed .row.on{ background:rgba(99,102,241,.18); box-shadow:inset 2px 0 0 var(--accent); }
+  .pk-ed .who{ flex:0 0 56px; font-size:11px; font-weight:800; color:var(--text);
+     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pk-ed input.d{ flex:1 1 0; min-width:0; width:auto; font-size:10.5px; padding:3px 5px;
+     border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--text); }
+  .pk-ed input.d:focus{ border-color:var(--accent); outline:none; }
+  .pk-ed input.d:disabled{ opacity:.5; }
+  .pk-ed i{ font-style:normal; color:var(--dim); font-size:10px; }
+  .pk-ed .dy{ flex:0 0 auto; font-style:normal; font-size:10px; font-weight:800; color:var(--dim); min-width:30px; text-align:right; }
+  .pk-ed .x{ flex:0 0 auto; text-decoration:none; cursor:pointer; font-size:10px; font-weight:800;
+     color:var(--dim); padding:2px 4px; border-radius:5px; }
+  .pk-ed .x:hover{ color:#fff; background:#ef4444; }
+  .pk-ed .ft{ margin-top:6px; font-size:9.5px; color:var(--dim); line-height:1.5; }
   .pk-body{ flex:1 1 0; min-height:0; overflow:auto; border-top:1px solid var(--line); }
   .pk-row{ display:flex; flex-direction:column; gap:3px; padding:8px 11px; cursor:pointer;
      border-bottom:1px solid var(--grid); }
@@ -3879,6 +3900,7 @@ body.noassign #planModal [data-spitem],
           <div class="pk-head">등록할 일감<span class="n" id="lpCnt"></span></div>
           <div class="pk-ms" id="lpMs"></div>
           <div class="pk-tip" id="lpTip"></div>
+          <div class="pk-ed" id="lpEd"></div>
           <input type="text" id="lpQ" class="asg-search" placeholder="일감 검색 — 초성도 됩니다" autocomplete="off" spellcheck="false">
           <div class="pk-body" id="lpBody"></div>
         </div>
@@ -9816,6 +9838,7 @@ let labMs = "", labSeen = null, labDfOnly = false;
 /* 우측 패널 상태 — sel 은 **고른 일감**(배치해도 안 풀린다), ms 는 보고 있는 마일스톤, q 는 검색어 */
 let labPick = { sel:null, ms:"", q:"" };
 let labPickAll = false;          /* true = Lab 담당이 아닌 일감까지 모두 */
+let labPickItem = null;          /* 막대에서 고른 **그 배치**의 id — 편집 상자에서 강조한다 */
 
 function labState(){
   if(!state.labPlan || typeof state.labPlan !== "object") state.labPlan = { items:[] };
@@ -10224,18 +10247,18 @@ function labScrollToday(){
   const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
   const R = labRange(), td = indexOfToday(), w = labColWidth();
   const at = (td < 0) ? R.s : Math.min(R.e, Math.max(R.s, td));   /* 구간에 맞춰 가장 가까운 날 */
-  sc.scrollLeft = Math.max(0, (at - R.s - 2) * w);                /* 앞 2칸은 남겨 둔다 */
+  sc.scrollLeft = Math.max(0, (at - R.s) * w);                    /* 그 날이 **맨 왼쪽**에 오게 */
   labSyncBand();
 }
 /* 마일스톤을 **바꿨을 때**는 그 마일스톤이 보이는 자리로 간다.
    [stated] "마일스톤 m12를 누르면 마일스톤 시작뒤에 2주+ 더 보여주세요." (2026-12-15)
    — 안 그러면 M12 를 골라도 화면은 보던 자리(12월)에 머물러 "눌렀는데 안 보인다"가 된다.
-   오늘이 그 마일스톤 안이면 오늘, 아니면 **시작 지점**으로. 앞 2칸은 남겨 둬 경계가 보이게 한다. */
+   오늘이 그 마일스톤 안이면 오늘, 아니면 **시작 지점**이 맨 왼쪽에 오게 한다. */
 function labScrollToMs(){
   const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
   const R = labRange(), td = indexOfToday(), w = labColWidth();
   const at = (R.si!=null && td>=R.si && td<=R.ei) ? td : (R.si!=null ? R.si : R.s);
-  sc.scrollLeft = Math.max(0, (at - R.s - 2) * w);
+  sc.scrollLeft = Math.max(0, (at - R.s) * w);                    /* 그 날이 **맨 왼쪽**에 오게 */
   labSyncBand();
 }
 function openLab(){
@@ -10250,7 +10273,7 @@ function openLab(){
     if(cur) labMs = cur.id;
   }
   labModal.classList.add("show");
-  const after = ()=>{ labPick.ms = labMs || ""; labPickAll = false; renderLab(); requestAnimationFrame(labScrollToday); };
+  const after = ()=>{ labPick.ms = labMs || ""; labPickAll = false; labPickItem = null; renderLab(); requestAnimationFrame(labScrollToday); };
   if(!ORG){ after(); orgLoad().then(after).catch(after); }
   else after();
 }
@@ -10327,6 +10350,53 @@ function labPickTrello(t){
              + ' title="트렐로 카드 열기">\uD83D\uDD17</a>'
            : '<span class="tr off" title="연결된 트렐로 카드가 없습니다">\uD83D\uDD17</span>';
 }
+/* 고른 일감의 배치를 **숫자(날짜)로** 조정한다.
+   [stated] "현재 막대로만 일정을 조정할 수 있는데, 숫자 값을 넣어서도 조정할 수 있도록 해주세요.
+             선택한 일감이 우측에 나와서 현재 시작/마지막 일정이 노출되서 그 값을 조정할 수 있었으면 합니다." (2026-12-15)
+   ⚠ 한 Task 가 **여러 명에게** 배치될 수 있다 → 배치를 전부 줄로 나열하고 각 줄에 시작·끝 입력을 둔다. */
+function renderLabEdit(){
+  const box = document.getElementById("lpEd"); if(!box) return;
+  const t = labPick.sel ? findTask(labPick.sel) : null;
+  const its = t ? (labState().items||[]).filter(x=>x && x.taskId===t.id) : [];
+  if(!t || !its.length){ box.innerHTML = ""; box.className = "pk-ed"; return; }
+  /* 입력 중에는 건드리지 않는다 — 다시 그리면 커서가 튀고 값이 날아간다 */
+  const ae = document.activeElement;
+  if(ae && box.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;
+  const ro = !labCanEdit();
+  its.sort((a,b)=> String(a.sd||"").localeCompare(String(b.sd||"")) || String(a.who||"").localeCompare(String(b.who||"")));
+  box.className = "pk-ed on";
+  box.innerHTML = '<div class="hd">배치 일정 <span>'+its.length+'명</span></div>'
+    + its.map(it=>{
+        const g = labIdx(it), days = g ? (g.e-g.s+1) : 0;
+        return '<div class="row'+(labPickItem===it.id?" on":"")+'" data-eid="'+escapeHtml(it.id)+'">'
+          + '<b class="who">'+escapeHtml(it.who||"")+'</b>'
+          + '<input type="date" class="d" data-ed="sd" value="'+escapeHtml(it.sd||"")+'"'+(ro?" disabled":"")+'>'
+          + '<i>~</i>'
+          + '<input type="date" class="d" data-ed="ed" value="'+escapeHtml(it.ed||"")+'"'+(ro?" disabled":"")+'>'
+          + '<em class="dy">'+days+'일</em>'
+          + (ro?"":'<u class="x" data-eldel="'+escapeHtml(it.id)+'" title="이 배치를 뺍니다">\u2715</u>')
+          + '</div>';
+      }).join("")
+    + '<div class="ft">날짜를 바꾸면 바로 반영됩니다 · 주말을 고르면 가까운 영업일로 맞춰집니다</div>';
+}
+/* 입력한 날짜를 반영 — 영업일 보정·앞뒤 뒤집힘 보정은 여기서 한 번만 한다 */
+function labEditSet(id, which, val){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); renderLabEdit(); return; }
+  const it = (labState().items||[]).find(x=>x && x.id===id); if(!it) return;
+  if(!LAB_YMD.test(String(val||""))){ renderLabEdit(); return; }       /* 빈 값·이상한 값은 되돌린다 */
+  const i = nearestWorkdayIndex(val);
+  if(i < 0 || !N){ renderLabEdit(); return; }
+  const fixed = ymd(dateOf(i));                                        /* 주말이면 가까운 영업일로 */
+  if(which === "sd"){
+    it.sd = fixed;
+    if(nearestWorkdayIndex(it.ed) < i) it.ed = fixed;                  /* 끝이 앞서면 같이 민다 */
+  }else{
+    it.ed = fixed;
+    if(i < nearestWorkdayIndex(it.sd)) it.sd = fixed;
+  }
+  save(); buildTimeline(); renderLab();
+  if(fixed !== val) flashNote("주말이라 "+fixed+" 로 맞췄습니다.");
+}
 function renderLabPick(){
   const body = document.getElementById("lpBody"); if(!body) return;
   const rows = labPickRows();
@@ -10367,6 +10437,7 @@ function renderLabPick(){
         + escapeHtml(sub)+'</div></div>';
     }).join("")
     : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA 검증·완료된 일감은 목록에서 빠집니다.</div>';
+  renderLabEdit();
 }
 /* 빈 칸을 눌렀을 때 — 고른 일감이 있으면 바로 넣는다 */
 function labPlace(who, i){
@@ -10395,6 +10466,7 @@ function labItemPick(id){
   if(labPick.q) labPick.q = "";
   if(!labPickRows().some(x=>x.id===t.id)) labPickAll = true;
   labPick.sel = t.id;
+  labPickItem = it.id;                       /* 편집 상자에서 이 줄을 강조한다 */
   const q = document.getElementById("lpQ"); if(q) q.value = "";
   renderLabPick();
   const row = document.querySelector('.pk-row.on');
@@ -10450,7 +10522,9 @@ function labBarDrag(bar, ev){
   window.__segDragT = setTimeout(()=>{ window.__segDrag=false; }, 30000);
   try{ bar.setPointerCapture(ev.pointerId); }catch(_){}
   const paint = ()=>{ const l=((cur.s-R.s)/W)*100, w=((cur.e-cur.s+1)/W)*100;
-    bar.style.left = "calc("+l+"% + 3px)"; bar.style.width = "calc("+w+"% - 6px)"; };
+    /* 막대가 다시 그려졌을 수 있다 → 지금 DOM 에서 같은 id 를 다시 집는다 */
+    const el = document.querySelector('[data-labitem="'+id+'"]') || bar;
+    el.style.left = "calc("+l+"% + 3px)"; el.style.width = "calc("+w+"% - 6px)"; };
   const onMove = e=>{
     const d = Math.round((e.clientX - x0)/colW);
     let w = who2;
@@ -10466,22 +10540,32 @@ function labBarDrag(bar, ev){
     paint();
   };
   const onUp = ()=>{
-    bar.removeEventListener("pointermove", onMove);
-    bar.removeEventListener("pointerup", onUp);
-    bar.removeEventListener("pointercancel", onUp);
-    window.__segDrag = false; clearTimeout(window.__segDragT);
-    rows.forEach(r=>r.el.classList.remove("lab-drop"));
-    bar.style.transform = ""; bar.style.zIndex = "";
-    if(!moved){ labItemPick(id); return; }                    // 안 움직였으면 평범한 클릭 → 우측에서 고른다
-    const from = it.who;
-    it.sd = ymd(dateOf(cur.s)); it.ed = ymd(dateOf(cur.e));
-    it.who = who2;
-    save(); buildTimeline(); renderLab();
-    if(who2 !== from) flashNote(labTaskName(it)+" → "+who2+" 로 옮겼습니다.");
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    clearTimeout(window.__segDragT);
+    rows.forEach(r=>{ try{ r.el.classList.remove("lab-drop"); }catch(_){} });
+    try{ bar.style.transform=""; bar.style.zIndex=""; }catch(_){}
+    if(!moved){ window.__segDrag=false; labItemPick(id); return; }   // 안 움직였으면 클릭 → 우측에서 고른다
+    /* ⚠⚠ `it` 는 **끌기를 시작할 때의 객체 참조**다. 그 사이 폴링이 서버 응답을 받아
+         `state` 를 통째로 갈아끼웠으면 그 객체는 **고아**가 되어, 고쳐 봐야 화면에 반영되지 않는다
+         → 바꾼 일정이 조용히 사라진다(2026-12-15 제보 "빠르게 하면 자꾸 되돌아갑니다", 재현 확인).
+         **반드시 id 로 지금 state 에서 다시 찾는다.** */
+    const now = labState().items.find(x => x && x.id===id);
+    if(!now){ window.__segDrag=false; renderLab(); return; }          // 그 사이 지워졌으면 그대로 둔다
+    const from = now.who;
+    now.sd = ymd(dateOf(cur.s)); now.ed = ymd(dateOf(cur.e));
+    now.who = who2;
+    save();                                                          /* 저장을 건 뒤에 플래그를 푼다 */
+    window.__segDrag = false;
+    buildTimeline(); renderLab();
+    if(who2 !== from) flashNote(labTaskName(now)+" → "+who2+" 로 옮겼습니다.");
   };
-  bar.addEventListener("pointermove", onMove);
-  bar.addEventListener("pointerup", onUp);
-  bar.addEventListener("pointercancel", onUp);
+  /* ⚠ `bar` 가 아니라 **window** 에 건다 — 끄는 도중 막대가 다시 그려지면(폴링·갱신)
+       bar 에 건 리스너는 옛 노드와 함께 사라져 `pointerup` 이 영영 안 온다. */
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
   ev.preventDefault();
 }
 (function(){ const sc=document.querySelector("#labModal .lab-scroll");
@@ -10503,6 +10587,9 @@ document.getElementById("labGrid").addEventListener("click", e=>{
 /* 우측 패널 — 마일스톤 칩 · 일감 고르기(다시 누르면 선택 해제) */
 document.querySelector("#labModal .lab-side").addEventListener("click", e=>{
   if(e.target.closest("[data-trlink]")) return;               /* 트렐로 링크는 그대로 열리게 둔다 */
+  const eld = e.target.closest("[data-eldel]");
+  if(eld){ labItemDel(eld.dataset.eldel); return; }           /* 편집 상자에서 빼기 */
+  if(e.target.closest("#lpEd")) return;                       /* 편집 상자 안은 목록 고르기로 넘기지 않는다 */
   if(e.target.closest("[data-pkall]")){ labPickAll = !labPickAll; return renderLabPick(); }
   const ms = e.target.closest("[data-pkms]");
   if(ms){ labPick.ms = ms.dataset.pkms; return renderLabPick(); }
@@ -10510,11 +10597,20 @@ document.querySelector("#labModal .lab-side").addEventListener("click", e=>{
   if(pk){
     if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
     labPick.sel = (labPick.sel === pk.dataset.pkpick) ? null : pk.dataset.pkpick;
+    labPickItem = null;
     renderLabPick();
   }
 });
 (function(){ const q=document.getElementById("lpQ");
   if(q) q.oninput = ()=>{ labPick.q = q.value; renderLabPick(); };   /* ⚠ 입력칸은 다시 그리지 않는다 — 포커스·커서가 튄다 */
+})();
+/* 편집 상자의 날짜 입력 — `change`(값 확정) 에서만 반영한다. `input` 으로 하면 타이핑 중간값이 들어간다 */
+(function(){ const box=document.getElementById("lpEd"); if(!box) return;
+  box.addEventListener("change", e=>{
+    const inp = e.target.closest("input[data-ed]"); if(!inp) return;
+    const row = inp.closest("[data-eid]"); if(!row) return;
+    labEditSet(row.dataset.eid, inp.dataset.ed, inp.value);
+  });
 })();
 const _labBtn = document.getElementById("labBtn"); if(_labBtn) _labBtn.onclick = openLab;
 
