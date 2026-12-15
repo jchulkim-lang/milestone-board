@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121524;
+const APP_BUILD = 2026121601;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -57,6 +57,8 @@ async function ensureDb(env){
   try{ await env.DB.prepare("INSERT OR IGNORE INTO visit_days (email,d) SELECT email, date(last_seen,'+9 hours') FROM users WHERE last_seen IS NOT NULL").run(); }catch(_){}
   /* 시뮬레이션 요청(2026-12-15) — 요청 1건 = 행 1개(통째 JSON). 목록은 열 때 1회, 쓰기는 건별. 폴링 없음 */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sim_requests (id TEXT PRIMARY KEY, no INTEGER, owner TEXT, data TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1, updated_at TEXT, updated_by TEXT)").run();
+  /* Lab 마을 캐릭터 꾸미기(2026-12-16) — 사람 1명 = 행 1개. 보드 state·히스토리와 분리(lab-village) */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS avatars (email TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT)").run();
   DB_READY = true;
 }
 /* 표/열이 없어서 실패한 경우에만 ensureDb 후 1회 재시도 */
@@ -897,6 +899,16 @@ async function trelloImportAll(env, who, opts){
 }
 
 /* 보드에서 연결된 Task 를 지우면 트렐로 카드도 삭제 (PUT /api/state 이후 백그라운드) */
+/* 캐릭터 꾸미기 값 — village.html 의 AV_OPT 와 **같은 목록**이어야 한다(값이 늘면 둘 다 고칠 것) */
+const AV_OPT = { hair:["short","spiky","bob","long","pony"], top:["tee","hoodie","jacket"], bottom:["pants","shorts","skirt"],
+                 acc:["none","glasses","cap","headphones"], hairColor:8, skin:4, topColor:11, bottomColor:8 };
+function avClean(a){
+  if(!a || typeof a !== "object") return null;
+  const o = {};
+  ["hair","top","bottom","acc"].forEach(k=>{ o[k] = AV_OPT[k].includes(a[k]) ? a[k] : AV_OPT[k][0]; });
+  ["hairColor","skin","topColor","bottomColor"].forEach(k=>{ const n = Number(a[k]); o[k] = (Number.isInteger(n) && n>=0 && n<AV_OPT[k]) ? n : 0; });
+  return o;
+}
 async function handleApi(request, env, url, ctx){
   const p = url.pathname;
 
@@ -965,6 +977,29 @@ async function handleApi(request, env, url, ctx){
      · 월별 '접속자' = 그 달에 한 번이라도 들어온 **고유 인원**, '접속 일수' = 행 수(인원 x 날)
      · 합계의 '접속자' 도 전체 기간 **고유 인원**이라 월별 합과 다르다(같은 사람이 여러 달 등장).
      집계 쿼리 4개뿐이고 열어 볼 때만 돈다 — 무료 읽기 한도(2,500만/일)에 영향 없음. */
+  /* ===== Lab 마을 캐릭터 꾸미기 (2026-12-16) ===================================================
+     [stated] "유저=캐릭터 별로 커스터마이징 … 이부분만 사용자들이 직접 제어" · 저장은 "별도 작은 저장소" ·
+              "헤어 / 상의 / 하의 3개의 파츠" · Lab Lead 초기화 권한 "없음"
+     · 보드 state 에 넣지 않는다 — viewer 쓰기 예외 · 히스토리 50개 밀림 · 3-way 병합 위험을 피하려고.
+     · 쓰기는 **세션 이메일의 행 하나만**(남의 것은 바꿀 수 없다). 값은 아래 목록 안에서만 — 나머지는 버린다.
+     · 요청 수: 마을을 열 때 GET 1회 + 저장할 때 PUT 1회. 폴링 없음(free_tier_budget) */
+  if(p === "/api/avatars" && request.method === "GET"){
+    const { results } = await env.DB.prepare("SELECT email,data FROM avatars LIMIT 1000").all();
+    const avatars = {};
+    for(const r of (results||[])){ try{ avatars[String(r.email).toLowerCase()] = avClean(JSON.parse(r.data)); }catch(_){} }
+    return json({ ok:true, avatars });
+  }
+  if(p === "/api/avatars" && request.method === "PUT"){
+    let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const me = String(user.email||"").toLowerCase();
+    if(!b || b.avatar === null){                                   // 기본 모습으로 되돌리기
+      await env.DB.prepare("DELETE FROM avatars WHERE email=?").bind(me).run();
+      return json({ ok:true, avatar:null });
+    }
+    const a = avClean(b.avatar); if(!a) return json({ error:"bad avatar" }, 400);
+    await env.DB.prepare("INSERT INTO avatars (email,data,updated_at) VALUES (?,?,datetime('now')) ON CONFLICT(email) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at").bind(me, JSON.stringify(a)).run();
+    return json({ ok:true, avatar:a });
+  }
   /* ===== 시뮬레이션 요청 (2026-12-15, build 2026121506) =========================================
      [stated] "요청 리스트를 작성하여 건바이건으로 시뮬레이터를 돌릴 수 있는 기반" · "실제 게임이 구동" ·
               "요청자 각자 PC" · "되돌릴 수 없는 조작은 승인 후 실행"  → 페이지 /sim, 실행은 PC 의 simhelper(SVN)

@@ -25,7 +25,7 @@ button,input{font:inherit}
 .chip{font-size:12px;background:#5a381b;color:#fbe7b5;padding:4px 10px;border-radius:4px}
 #q{font-size:13px;width:220px;padding:7px 10px;border-radius:4px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;outline:none}
 #q.on{border-color:#fde047}
-#me{margin-left:auto;font-size:12px;color:#c9b48a}
+#me{margin-left:12px;font-size:12px;color:#c9b48a}
 #main{position:absolute;top:56px;left:0;right:0;bottom:0;display:flex}
 #mapWrap{flex:1 1 auto;overflow:auto;background:#3b8bc4;position:relative}
 #map{position:relative;transform-origin:0 0}
@@ -95,6 +95,21 @@ button,input{font:inherit}
 .empty{font-size:13px;color:#a8977a;padding:12px;border:2px dashed #5a4632;border-radius:4px;line-height:1.5}
 .rule{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:start;background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:6px 9px;font-size:12px}
 .rule b{font-family:'Squada',sans-serif;font-weight:400;font-size:13px;text-align:center;border-radius:2px;color:#fff}
+#avM{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,12,9,.72);z-index:9500}
+#avM.on{display:flex}
+#avM .box{width:760px;max-width:96vw;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:18px 20px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px}
+#avM .pv{display:flex;flex-direction:column;align-items:center;gap:10px;background:#7cb342;border:3px solid #3d2614;border-radius:4px;padding:14px 0}
+#avM .pv div{width:96px;height:128px;image-rendering:pixelated;background-size:864px 128px}
+#avM .opts{display:flex;flex-direction:column;gap:9px;font-size:13px}
+#avM .row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center}
+#avM .row>span{color:#c9b48a;font-size:12px}
+#avM .ch{display:flex;flex-wrap:wrap;gap:5px}
+#avM .ch button{min-height:30px;font-size:12px;background:#1b1712;color:#f3ead7;border:2px solid #5a4632;border-radius:4px;padding:2px 9px;cursor:pointer}
+#avM .ch button.swc{width:30px;padding:0}
+#avM .ch button.on{border-color:#fde047;box-shadow:0 0 0 2px #fde047}
+#avM .act{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+#avM .act button{min-height:36px;font-size:13px;border-radius:4px;padding:4px 14px;cursor:pointer;border:2px solid #8a5a2b;background:#5a381b;color:#fbe7b5}
+#avM .act button.pri{background:#f59e0b;color:#2a1a08;border-color:#b45309}
 #over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(27,23,18,.94);z-index:9999}
 #over.on{display:flex}
 #over div{max-width:520px;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:22px 24px;line-height:1.6;font-size:14px}
@@ -111,6 +126,7 @@ button,input{font:inherit}
   <input id="q" placeholder="사람 · 일감 · 트렐로" autocomplete="off">
   <span id="qHit" style="font-size:12px;color:#fcd34d"></span>
   <span class="chip" id="cover" title="오늘 Lab 일정에 배치된 인원 / 전체 — 나머지는 보드 담당자·일정으로 자동 보충"></span>
+  <button id="avBtn" class="px" style="display:none;margin-left:auto;font-size:13px;background:#5a381b;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 10px;cursor:pointer">🎨 내 캐릭터 꾸미기</button>
   <span id="me"></span>
   <a href="/" style="font-size:12px;color:#a5b4fc;text-decoration:none">← 보드</a>
 </div>
@@ -123,6 +139,12 @@ button,input{font:inherit}
 </div>
 <div id="over"><div id="overMsg">불러오는 중…</div></div>
 <div id="toast"></div>
+<div id="avM" role="dialog" aria-label="내 캐릭터 꾸미기"><div class="box">
+  <div class="pv"><div id="avP1"></div><div id="avP2"></div><small style="color:#2a1a08;font-size:11px">위: 평소 · 아래: 바쁠 때</small></div>
+  <div class="opts" id="avOpts"></div>
+  <div class="act"><span style="margin-right:auto;font-size:11px;color:#a8977a">내 캐릭터만 바꿀 수 있습니다. 다른 사람에게는 다음에 마을을 열 때 보입니다.</span>
+    <button id="avReset">기본 모습</button><button id="avCancel">닫기</button><button id="avSave" class="pri">저장</button></div>
+</div></div>
 <script>
 "use strict";
 /* ======================================================================
@@ -179,6 +201,7 @@ async function boot(){
     }
     $("#me").textContent = (ME.name || ME.email || "") + " · " + ({ master:"마스터", admin:"부관리자", manager:"매니저", editor:"편집", viewer:"읽기" }[ME.role] || "");
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
+    try{ const a = await api("/api/avatars"); AVS = a.avatars || {}; }catch(e){ if(blocked) throw e; }
     $("#over").classList.remove("on");
     rebuild(true);
     schedulePoll();
@@ -322,7 +345,7 @@ function model(){
     q.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || a.tier - b.tier || a.dd - b.dd);
     const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
     const hidden = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
-    people.push({ name, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
+    people.push({ name, email:m.email, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
   };
   R.lead.forEach(m => add(m, "hq"));
   R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
@@ -495,10 +518,30 @@ function roofOf(k){
   const hw = st.hw, hx = st.right ? b(z.x + z.w) - hw - 6 : b(z.x) + 6;
   return { x:(hx + hw / 2) * S, y:(b(z.y) + 8) * S + (hw > 50 ? 9 : 4) };
 }
-/* ---------------- 캐릭터 스프라이트 (브라우저에서 생성) ---------------- */
+/* ---------------- 캐릭터 스프라이트 — 파츠 조합 (브라우저에서 생성, 이미지 요청 0) ----------------
+ * [stated] 2026-12-16 "유저=캐릭터 별로 커스터마이징 … 여자로도 바꿀 수 있고" · "헤어 / 상의 / 하의 3개의 파츠"
+ * 한 프레임 12×16 기준 픽셀(×4 확대). 머리 6줄 + 몸 8줄. 프레임 9개 = 서기 1 + 걷기 4 + 지친 질주 4.
+ * ⚠ 어떤 조합이든 **지친 얼굴(눈 감음·볼 빨강·벌린 입)과 땀**이 나와야 한다 — 바쁨 표현이 꾸미기에 가려지면 안 된다. */
+const AV_OPT = { hair:["short","spiky","bob","long","pony"], top:["tee","hoodie","jacket"], bottom:["pants","shorts","skirt"],
+                 acc:["none","glasses","cap","headphones"], hairColor:8, skin:4, topColor:11, bottomColor:8 };   // ⚠ 워커 AV_OPT 와 같게
+const AV_NAME = { hair:{ short:"짧은 머리", spiky:"삐죽 머리", bob:"단발", long:"긴 머리", pony:"묶은 머리" },
+                  top:{ tee:"티셔츠", hoodie:"후드", jacket:"재킷" }, bottom:{ pants:"바지", shorts:"반바지", skirt:"치마" },
+                  acc:{ none:"없음", glasses:"안경", cap:"모자", headphones:"헤드폰" } };
+const HAIRC = ["#1d1f24", "#3b2a20", "#6b4423", "#a0522d", "#d6a75a", "#d1d5db", "#7c3aed", "#db2777"];
+const SKINC = ["#f6d7b8", "#f2c9a0", "#d9a274", "#a86b45"];
+const TOPC = [null, "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#f1f5f9", "#374151"];   // 0 = Cell 색
+const BOTC = ["#3a3d56", "#1f2937", "#1e3a8a", "#78350f", "#9ca3af", "#7f1d1d", "#ec4899", "#f1f5f9"];
+/* 기본 모습 = 예전과 같다(짧은 머리 · 이름으로 정해지는 머리색 · Cell 색 티셔츠 · 바지) */
+const avDefault = name => ({ hair:"short", hairColor:[1, 0, 2, 0, 3][(name.charCodeAt(0) + name.length) % 5], skin:1, top:"tee", topColor:0, bottom:"pants", bottomColor:0, acc:"none" });
 const SPR = (() => {
-  const HEAD = ["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH.", ".SSESSESS.", "..SSSSSS.."];
-  const TIRED = ["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHHW", ".HSSSSSSHW", ".SEESSEES.", "..RSOOSR.."];
+  const HAIR = {
+    short:["..HHHHHH..", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH."],
+    spiky:[".H.HH.HH.H", ".HHHHHHHH.", ".HHSSSSHH.", ".HSSSSSSH."],
+    bob:  ["..HHHHHH..", ".HHHHHHHH.", "HHHSSSSHHH", "HHSSSSSSHH"],
+    long: ["..HHHHHH..", ".HHHHHHHH.", "HHHSSSSHHH", "HHSSSSSSHH"],
+    pony: ["..HHHHHH..", ".HHHHHHHHH", ".HHSSSSHHH", ".HSSSSSSHH"]
+  };
+  const FACE = [".SSESSESS.", "..SSSSSS.."], TIRED = [".SEESSEES.", "..RSOOSR.."];
   const BODY = {
     idle:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "..PP..PP..", "..KK..KK.."],
     w1:["..BBBBBB..", "SBBBBBBBB.", "SBBBBBBBBS", ".BBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", ".PP....PP.", ".KK....KK."],
@@ -507,16 +550,40 @@ const SPR = (() => {
     w4:["..BBBBBB..", ".BBBBBBBB.", "SBBBBBBBBS", "SBBBBBBDBS", ".BBBBBBDD.", "..PP..PP..", "...PP.PP..", "...KK.KK.."]
   };
   const FR = [["idle", 0, 0], ["w1", 0, 0], ["w2", -1, 0], ["w3", 0, 0], ["w4", -1, 0], ["w1", 0, 1], ["w2", -2, 1], ["w3", 0, 1], ["w4", -2, 1]];
-  const HAIR = ["#3b2a20", "#1d1f24", "#6b4423", "#2b2b3a", "#7a5230"];
   const cache = {};
-  const dark = h => { const v = parseInt(h.slice(1), 16); return "rgb(" + [(v >> 16) * .7 | 0, ((v >> 8) & 255) * .7 | 0, (v & 255) * .7 | 0] + ")"; };
-  return (body, hair) => {
-    const key = body + hair; if(cache[key]) return cache[key];
+  const shade = (h, k) => { const v = parseInt(h.slice(1), 16); return "#" + [v >> 16, (v >> 8) & 255, v & 255].map(c => Math.max(0, Math.min(255, Math.round(c * k)))).map(c => c.toString(16).padStart(2, "0")).join(""); };
+  const grid = (av, f, tired) => {          // 머리 6줄 + 몸 8줄 = 14줄 × 11칸(오른쪽 1칸은 묶은 머리용)
+    const G = [];
+    const hairRows = HAIR[av.hair] || HAIR.short;
+    for(let r = 0; r < 4; r++) G.push([...(hairRows[r] + "..").slice(0, 11)]);
+    const face = tired ? TIRED : FACE;
+    for(let r = 0; r < 2; r++) G.push([...(face[r] + ".")]);
+    if(av.hair === "bob" || av.hair === "long"){ G[4][0] = G[4][9] = "H"; G[5][0] = G[5][9] = "H"; }
+    if(av.hair === "pony"){ G[1][10] = G[2][10] = G[3][10] = "H"; G[4][10] = "H"; }
+    if(tired){ G[2][9] = "W"; G[3][9] = "W"; }
+    BODY[f].forEach(row => G.push([...(row + ".")]));
+    const b = 6;                            // 몸 시작 줄
+    if(av.hair === "long"){ G[b][1] = G[b][8] = "H"; G[b + 1][1] = G[b + 1][8] = "H"; G[b + 2][1] = G[b + 2][8] = "H"; }
+    if(av.top === "hoodie"){ for(let r = 1; r <= 3; r++){ if(G[r][0] === ".") G[r][0] = "B"; if(G[r][9] === ".") G[r][9] = "B"; } G[b + 1][4] = G[b + 1][5] = "N"; G[b + 3][3] = G[b + 3][4] = G[b + 3][5] = "D"; }
+    if(av.top === "jacket"){ for(let r = b; r <= b + 4; r++){ if(G[r][4] !== ".") G[r][4] = "N"; if(G[r][5] !== ".") G[r][5] = "N"; } G[b][3] = G[b][6] = "D"; }
+    // 하의: 몸 5·6줄(엉덩이·다리)
+    if(av.bottom === "shorts") G[b + 6] = G[b + 6].map(c => c === "P" ? "S" : c);
+    if(av.bottom === "skirt"){ G[b + 5] = [..."PPPPPPPPPP."].map((c, x) => x === 0 || x === 9 ? "." : c); G[b + 5][1] = G[b + 5][8] = "Q"; G[b + 6] = G[b + 6].map(c => c === "P" ? "S" : c); }
+    if(av.acc === "glasses"){ [2, 4, 5, 7].forEach(x => G[4][x] = "G"); }
+    if(av.acc === "cap"){ G[0] = [..."..CCCCCC..."]; G[1] = [...".CCCCCCCC.."]; G[2] = G[2].map((c, x) => x >= 0 && x <= 8 && c !== "." ? "c" : c); G[2][0] = "c"; }
+    if(av.acc === "headphones"){ for(let x = 2; x <= 7; x++) G[0][x] = "G"; G[1][1] = G[1][8] = "G"; G[3][0] = G[4][0] = "A"; G[3][9] = G[4][9] = "A"; }
+    return G;
+  };
+  return (av, cellColor) => {
+    const key = JSON.stringify(av) + cellColor; if(cache[key]) return cache[key];
+    const top = TOPC[av.topColor] || cellColor, bot = BOTC[av.bottomColor] || BOTC[0];
+    const pal = { H:HAIRC[av.hairColor] || HAIRC[0], S:SKINC[av.skin] || SKINC[1], E:"#1d1f24", B:top, D:shade(top, .7), N:av.top === "jacket" ? "#f8fafc" : shade(top, 1.35),
+                  P:bot, Q:shade(bot, .75), K:"#2a1a10", R:"#ef6b6b", O:"#5a1a1a", W:"#7dd3fc", G:"#30343f", C:top, c:shade(top, .7), A:shade(top, .85) };
     const SW = 12, SH = 16, cv = document.createElement("canvas"); cv.width = SW * 9; cv.height = SH;
-    const g = cv.getContext("2d"), pal = { H:hair, S:"#f2c9a0", E:"#1d1f24", B:body, D:dark(body), P:"#3a3d56", K:"#2a1a10", R:"#ef6b6b", O:"#5a1a1a", W:"#7dd3fc" };
+    const g = cv.getContext("2d");
     FR.forEach(([f, bob, tired], fi) => {
-      const T = (tired ? TIRED : HEAD).concat(BODY[f]), oy = 2 + bob, mask = [];
-      T.forEach((row, y) => [...row].forEach((ch, x) => { if(pal[ch] && y + oy >= 0 && y + oy < SH){ g.fillStyle = pal[ch]; g.fillRect(fi * SW + x + 1, y + oy, 1, 1); (mask[y + oy] = mask[y + oy] || [])[x + 1] = 1; } }));
+      const T = grid(av, f, tired), oy = 2 + bob, mask = [];
+      T.forEach((row, y) => row.forEach((ch, x) => { if(pal[ch] && y + oy >= 0 && y + oy < SH && x + 1 < SW){ g.fillStyle = pal[ch]; g.fillRect(fi * SW + x + 1, y + oy, 1, 1); (mask[y + oy] = mask[y + oy] || [])[x + 1] = 1; } }));
       g.fillStyle = "#1d1410";
       for(let y = 0; y < SH; y++) for(let x = 0; x < SW; x++){ if(mask[y] && mask[y][x]) continue; if([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => mask[y + c] && mask[y + c][x + a])) g.fillRect(fi * SW + x, y, 1, 1); }
     });
@@ -525,7 +592,8 @@ const SPR = (() => {
     return (cache[key] = big.toDataURL());
   };
 })();
-const HAIRS = ["#3b2a20", "#1d1f24", "#6b4423", "#2b2b3a", "#7a5230"];
+let AVS = {};                               // 이메일(소문자) → 꾸미기 값. 마을을 열 때 1회 받는다
+const avOf = p => Object.assign(avDefault(p.name), AVS[String(p.email || "").toLowerCase()] || {});
 
 /* ---------------- 화면 ---------------- */
 let M = null, L = null, LKEY = "", sel = "", tab = "p", tick = 0, A = {};
@@ -549,10 +617,66 @@ function rebuild(first){
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
   if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
+  $("#avBtn").style.display = mePerson() ? "" : "none";
   renderLayer(); renderPanel(); fit();
 }
 function fit(){ const w = $("#mapWrap").clientWidth, s = Math.min(1, w / L.W); $("#map").style.transform = s < 1 ? "scale(" + s + ")" : ""; $("#map").style.marginBottom = s < 1 ? (-(1 - s) * L.H) + "px" : ""; }
 addEventListener("resize", () => L && fit());
+
+/* ---------------- 내 캐릭터 꾸미기 — 본인만, 별도 저장소(/api/avatars) ----------------
+ * 마을 명단(명부의 Lab)에 내 이메일이 있을 때만 버튼이 보인다. 서버도 세션 이메일의 행만 쓴다. */
+const myEmail = () => String((ME && ME.email) || "").toLowerCase();
+const mePerson = () => M && M.people.find(p => String(p.email || "").toLowerCase() === myEmail());
+let AVD = null;                              // 편집 중인 값
+function avCellColor(p){ return p.cell === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === p.cell) || {}).color || "#a78bfa"; }
+function avPaint(){
+  const p = mePerson(); if(!p || !AVD) return;
+  const url = SPR(AVD, avCellColor(p));
+  $("#avP1").style.backgroundImage = $("#avP2").style.backgroundImage = "url(" + url + ")";
+  const chip = (k, v, label, sw) => '<button type="button" data-k="' + k + '" data-v="' + v + '" class="' + (String(AVD[k]) === String(v) ? "on " : "") + (sw ? "swc" : "") + '"' + (sw ? ' title="' + esc(label) + '" style="background:' + sw + '"' : "") + '>' + (sw ? "" : esc(label)) + '</button>';
+  const row = (t, html) => '<div class="row"><span class="px">' + t + '</span><div class="ch">' + html + '</div></div>';
+  $("#avOpts").innerHTML =
+      '<div class="px" style="font-size:16px;color:#fbe7b5">헤어</div>'
+    + row("모양", AV_OPT.hair.map(v => chip("hair", v, AV_NAME.hair[v])).join(""))
+    + row("색", HAIRC.map((c, i) => chip("hairColor", i, "머리색 " + (i + 1), c)).join(""))
+    + row("피부", SKINC.map((c, i) => chip("skin", i, "피부색 " + (i + 1), c)).join(""))
+    + '<div class="px" style="font-size:16px;color:#fbe7b5">상의</div>'
+    + row("모양", AV_OPT.top.map(v => chip("top", v, AV_NAME.top[v])).join(""))
+    + row("색", TOPC.map((c, i) => i === 0 ? chip("topColor", 0, "Cell 색") : chip("topColor", i, "상의 색 " + i, c)).join(""))
+    + '<div class="px" style="font-size:16px;color:#fbe7b5">하의</div>'
+    + row("모양", AV_OPT.bottom.map(v => chip("bottom", v, AV_NAME.bottom[v])).join(""))
+    + row("색", BOTC.map((c, i) => chip("bottomColor", i, "하의 색 " + (i + 1), c)).join(""))
+    + '<div class="px" style="font-size:16px;color:#fbe7b5">소품</div>'
+    + row("", AV_OPT.acc.map(v => chip("acc", v, AV_NAME.acc[v])).join(""));
+}
+let avAnim = 0;
+function avOpen(){
+  const p = mePerson(); if(!p) return;
+  AVD = avOf(p); $("#avM").classList.add("on"); avPaint();
+  let f = 0; clearInterval(avAnim);
+  avAnim = setInterval(() => { f++; $("#avP1").style.backgroundPosition = (-(1 + f % 4) * 96) + "px 0"; $("#avP2").style.backgroundPosition = (-(5 + f % 4) * 96) + "px 0"; }, 160);
+}
+function avClose(){ $("#avM").classList.remove("on"); clearInterval(avAnim); AVD = null; }
+async function avPut(body){
+  const r = await fetch("/api/avatars", { method:"PUT", credentials:"same-origin", headers:{ "content-type":"application/json", "X-App-Version":String(BUILD) }, body:JSON.stringify(body) });
+  if(!r.ok) throw new Error("저장 실패 " + r.status);
+  return r.json();
+}
+$("#avBtn").addEventListener("click", avOpen);
+$("#avCancel").addEventListener("click", avClose);
+$("#avM").addEventListener("click", e => { if(e.target.id === "avM") avClose(); });
+$("#avOpts").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if(!b || !AVD) return;
+  const k = b.dataset.k; AVD[k] = typeof AV_OPT[k] === "number" ? Number(b.dataset.v) : b.dataset.v; avPaint();
+});
+$("#avSave").addEventListener("click", async () => {
+  try{ const j = await avPut({ avatar:AVD }); AVS[myEmail()] = j.avatar; avClose(); renderLayer(); toast("저장했습니다"); }
+  catch(e){ toast(e.message || "저장 실패"); }
+});
+$("#avReset").addEventListener("click", async () => {
+  try{ await avPut({ avatar:null }); delete AVS[myEmail()]; avClose(); renderLayer(); toast("기본 모습으로 되돌렸습니다"); }
+  catch(e){ toast(e.message || "저장 실패"); }
+});
 /* 조립 인계 배지 — 내가 기획한 일감 중 개발 마감 D-2 이내(아직 개발 미완료). 가장 급한 것의 D- 와 건수만. */
 function handBadge(p){
   const s = p.planned.filter(x => x.h.soon).sort((a, b) => a.h.left - b.h.left); if(!s.length) return "";
@@ -575,16 +699,15 @@ function renderLayer(){
   M.people.forEach(p => {
     const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (L.slots[k] || [])[i] || { x:20, y:20 }; idx[k]++;
     const color = k === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === k) || {}).color || "#a78bfa";
-    const h = HAIRS[(p.name.charCodeAt(0) + p.name.length) % 5];
     p.x = s.x; p.y = s.y; p.zone = k;
     const ok = hit(p); if(q && ok) hits++;
     const dev = p.planned.find(x => x.h.soon) || p.planned[0];
     if(p.planned.some(x => x.h.soon)) gate++;
     html += '<div class="p' + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
-      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(color, h) + ');background-size:432px 64px"></div>'
+      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 64px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
-      + '</div><div class="tag px"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
+      + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
       + handBadge(p)
       + (dev ? '<div class="dev">' + dev.h.st.map(x => '<span style="background:' + ({ done:"#22c55e", doing:"#3b82f6", todo:"#6b7280" }[x.s]) + '"></span>').join("") + '</div>' : "")
       + '</div>';
