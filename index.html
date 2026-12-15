@@ -696,6 +696,15 @@
   .lab-hc.out{ opacity:.34; }
   .lab-cl.msS, .lab-hc.msS{ box-shadow:inset 2px 0 0 var(--accent); }
   .lab-cl.msE, .lab-hc.msE{ box-shadow:inset -2px 0 0 var(--accent); }
+  /* 차이 표의 맞추기 버튼 */
+  .ld-all{ display:flex; gap:7px; margin-top:9px; }
+  .ld-tb td.ld-fx{ white-space:nowrap; }
+  .ld-tb u.ldb{ text-decoration:none; cursor:pointer; display:inline-block; font-size:10px; font-weight:800;
+     padding:3px 7px; border-radius:7px; border:1px solid var(--line); color:var(--muted); background:var(--panel2); }
+  .ld-tb u.ldb + u.ldb{ margin-left:4px; }
+  .ld-tb u.ldb:hover{ border-color:var(--accent); color:var(--text); background:rgba(99,102,241,.18); }
+  .ld-tb u.ldb.off{ opacity:.25; cursor:default; background:none; border-style:dashed; }
+  .ld-tb u.ldb.off:hover{ border-color:var(--line); color:var(--muted); background:none; }
   .lab-chip u.msr{ text-decoration:none; margin-left:9px; padding:1px 7px; border-radius:999px;
      background:rgba(99,102,241,.2); color:var(--text); font-weight:800; }
   /* 칸 폭 — 1일 칸이 좁으면 일감 이름이 안 보인다 (2026-12-15 요청) */
@@ -6606,6 +6615,13 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModals);
 /* ⚠ Lab 창 **위에** 뜨는 모달은 전역 data-close(=closeModals)를 반드시 덮어쓴다 — 안 그러면 아래 창까지 닫힌다 */
 labDiffModal.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>labDiffClose());
 labDiffModal.addEventListener("click", e=>{ if(e.target===labDiffModal) labDiffClose(); });
+/* 맞추기 — 한 줄씩 / 전부. ⚠ 자동으로 덮어쓰지 않는다, 누른 것만 바뀐다 */
+labDiffModal.addEventListener("click", e=>{
+  const one = e.target.closest("[data-ldfix]");
+  if(one){ labSyncOne(one.dataset.ldid, one.dataset.ldfix); return; }
+  const all = e.target.closest("[data-ldall]");
+  if(all){ labSyncAll(all.dataset.ldall); return; }
+});
 [noteModal,taskModal,auditModal,holModal,planModal,roadmapModal,trelloModal,deptModal,linkModal,schedModal,msModal,deptMgrModal,catMgrModal,lbMgrModal,titleModal,dashModal,historyModal,notifyModal,noticePopup,noticeEditModal,askModal,mineModal,dnModal,dnPvModal,labModal,bdModal].forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) closeModals(); }));
 
 /* ===== 종류 관리 (아트·전투 등 종류 방식 분류) ===== */
@@ -10195,6 +10211,82 @@ function renderLab(){
   renderLabPick();                           /* 배치 인원 배지·건수를 같이 맞춘다 */
 }
 /* 차이 표 — 「보드와 다름 N건 ▸」 칩에서 연다. 읽기 전용(고치는 건 그리드에서) */
+/* ── 보드 ↔ Lab 맞추기 (2026-12-15, build 2026121516) ─────────────────────────────
+   [stated] "2개가 연동되었으면 합니다. 한쪽에서 변경하면 한쪽도 같이 수정되도록"
+   [stated] 세 안 중 **③ 건별로 고르기** 채택 — "3번으로 해봐주세요. 그 기반으로 제가 재조정해보겠습니다"
+   ⚠ **자동으로 덮어쓰지 않는다.** 차이 표에서 한 건씩(또는 「전부」) 눌렀을 때만 바뀐다.
+     실측(2026-12-15 M12): 보드에 Lab 인원이 담당인 칸 58개 중 **일정이 든 건 10개뿐**이라
+     보드→Lab 한 방향만으로는 거의 아무것도 안 옮겨 온다. 그래서 양쪽 다 열어 뒀다. */
+function labSyncToLab(id){                     /* 보드 값으로 Lab 배치를 맞춘다 */
+  const it = (labState().items||[]).find(x=>x && x.id===id); if(!it) return false;
+  const d = labDiff(it);
+  if(d.kind !== "end" || !LAB_YMD.test(d.bSd||"") || !LAB_YMD.test(d.bEd||"")) return false;
+  it.sd = d.bSd; it.ed = d.bEd;
+  return true;
+}
+function labSyncToBoard(id){                   /* Lab 배치 날짜를 보드에 써넣는다 */
+  const it = (labState().items||[]).find(x=>x && x.id===id); if(!it) return false;
+  const t = findTask(it.taskId); if(!t) return false;
+  const dep = labDepOf(t, it.who); if(!dep) return false;        /* 보드에 담당이 없으면 못 한다 */
+  const seg = (t.depts||{})[dep]; if(!seg || !seg.on) return false;
+  const si = nearestWorkdayIndex(it.sd), ei0 = nearestWorkdayIndex(it.ed);
+  if(si < 0 || ei0 < 0 || !N) return false;
+  const ei = Math.max(si, ei0);
+  const many = ((seg.assignees||[]).length > 1);
+  const had  = !!(seg.sched && segEndYmd(seg));
+  if(!had){
+    /* 부서 일정이 아예 없다 → **부서 일정으로 켠다**. 개별만 두면 기준이 없어 성립하지 않는다.
+       ⚠ 담당자가 여럿이면 그 일정이 나머지에게도 적용된다 — 원래 아무 일정도 없던 칸이라 악화는 아니다. */
+    seg.start = si; seg.end = ei; seg.sched = true; segStamp(seg);
+  }else if(many){
+    /* ⚠ 담당자가 여럿이면 **개별 일정**으로 쓴다 — 부서 일정을 바꾸면 남의 일정까지 움직인다. */
+    if(!seg.asgSched || typeof seg.asgSched !== "object") seg.asgSched = {};
+    const m = (seg.asgSched[it.who] = seg.asgSched[it.who] || {});
+    m.s = si; m.e = ei; asgStamp(m);
+  }else{
+    seg.start = si; seg.end = ei; segStamp(seg);
+  }
+  return true;
+}
+/* 그 줄에서 할 수 있는 것: 보드→Lab 은 `end` 만, Lab→보드 는 `end`·`nosched` */
+const labSyncCan = (kind) => ({ toLab: kind==="end", toBoard: (kind==="end" || kind==="nosched") });
+function labSyncOne(id, dir){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  const ok = (dir==="lab") ? labSyncToLab(id) : labSyncToBoard(id);
+  if(!ok){ flashNote("이 건은 맞출 수 없습니다."); return; }
+  save(); buildTimeline(); renderLab(); render();
+  flashNote(dir==="lab" ? "보드 값으로 맞췄습니다." : "Lab 값을 보드에 썼습니다.");
+  openLabDiff();
+}
+function labSyncAll(dir){
+  if(!labCanEdit()){ flashNote("일정 변경은 매니저 이상만 할 수 있습니다."); return; }
+  const R = labRange(), DF = labDiffMap(R);
+  const list = (labState().items||[]).filter(it=>{
+    const d = it && DF.map[it.id]; if(!d || d.kind==="ok") return false;
+    return labSyncCan(d.kind)[dir==="lab" ? "toLab" : "toBoard"];
+  });
+  if(!list.length){ flashNote("맞출 수 있는 건이 없습니다."); return; }
+  const what = (dir==="lab")
+    ? list.length+"건을 **보드 일정**으로 맞춥니다.\n(Lab 배치의 날짜가 보드 값으로 바뀝니다)"
+    : list.length+"건을 **보드에 써넣습니다**.\n(보드의 부서·담당자 일정이 Lab 값으로 바뀝니다)";
+  if(!confirm(what.replace(/\*\*/g,"")+"\n\n진행할까요?")) return;
+  let n = 0;
+  list.forEach(it => { if(dir==="lab" ? labSyncToLab(it.id) : labSyncToBoard(it.id)) n++; });
+  save(); buildTimeline(); renderLab(); render();
+  flashNote(n+"건을 맞췄습니다.");
+  openLabDiff();
+}
+/* 한 줄의 맞추기 버튼 — 할 수 없는 쪽은 흐리게 두고 이유를 title 에 적는다 */
+function labSyncBtns(id, kind){
+  if(!labCanEdit()) return '<span class="dim">—</span>';
+  const can = labSyncCan(kind);
+  const why = { nodep:"보드에 이 사람이 담당으로 없습니다 — 보드에서 담당자부터 넣어 주세요",
+                nosched:"보드에 일정이 없습니다", gone:"없어진 일감입니다" }[kind] || "";
+  return '<u class="ldb'+(can.toLab?"":" off")+'" '+(can.toLab?'data-ldfix="lab" data-ldid="'+escapeHtml(id)+'"':'')
+       + ' title="'+escapeHtml(can.toLab?"Lab 배치를 보드 일정으로 맞춥니다":why)+'">◀ 보드</u>'
+       + '<u class="ldb'+(can.toBoard?"":" off")+'" '+(can.toBoard?'data-ldfix="board" data-ldid="'+escapeHtml(id)+'"':'')
+       + ' title="'+escapeHtml(can.toBoard?"Lab 날짜를 보드에 써넣습니다":why)+'">Lab ▶</u>';
+}
 function openLabDiff(){
   const R = labRange(), DF = labDiffMap(R);
   const rows = (labState().items||[]).map(it=>{
@@ -10209,7 +10301,12 @@ function openLabDiff(){
   document.getElementById("ldSub").innerHTML =
     '보드(마일스톤 메뉴)에 등록된 <b>그 사람의 마감일</b>과 Lab 배치가 다른 것만 모았습니다 · '
     + escapeHtml((R.m||{}).name||"") + ' 구간 <b>' + rows.length + '</b>건'
-    + '<br><span class="dn-note">담당자별 개별 일정이 있으면 그 사람 몫과 비교합니다. 여기서는 고칠 수 없습니다 — Lab 화면에서 막대를 끌어 맞추세요.</span>';
+    + '<br><span class="dn-note">담당자별 개별 일정이 있으면 그 사람 몫과 비교합니다. '
+    + '한 줄씩 <b>맞추기</b>를 누르면 그 건만 바뀝니다 — 자동으로 덮어쓰지 않습니다.'
+    + (labCanEdit() ? ' 담당자가 여럿인 부서는 <b>개별 일정</b>으로 써서 남의 일정을 건드리지 않습니다.' : ' (읽기 전용)')
+    + '</span>'
+    + (labCanEdit() ? '<div class="ld-all"><button class="btn ghost sm" data-ldall="lab">◀ 전부 보드 값으로</button>'
+                    + '<button class="btn ghost sm" data-ldall="board">전부 보드에 쓰기 ▶</button></div>' : '');
   const body = rows.map(x=>{
     const it = x.it, d = x.d;
     const lab = md(it.sd)+" ~ "+md(it.ed);
@@ -10222,11 +10319,12 @@ function openLabDiff(){
       + '<td>'+escapeHtml(lab)+'</td>'
       + '<td class="'+(d.kind==="end"?"b":"dim")+'">'+escapeHtml(brd)+'</td>'
       + '<td class="'+(d.kind==="end"?"b":"dim")+'">'+escapeHtml(gap)+'</td>'
-      + '<td class="'+(d.dep?"":"dim")+'">'+escapeHtml(d.dep || "—")+(d.own?" (개별)":"")+'</td></tr>';
+      + '<td class="'+(d.dep?"":"dim")+'">'+escapeHtml(d.dep || "—")+(d.own?" (개별)":"")+'</td>'
+      + '<td class="ld-fx">'+labSyncBtns(it.id, d.kind)+'</td></tr>';
   }).join("");
   document.getElementById("ldBody").innerHTML = rows.length
     ? '<div class="ld-wrap"><table class="ld-tb"><thead><tr><th>이름</th><th style="text-align:left">일감</th>'
-      + '<th>차이</th><th>Lab 일정</th><th>보드 일정</th><th>마감 차</th><th>부서</th></tr></thead>'
+      + '<th>차이</th><th>Lab 일정</th><th>보드 일정</th><th>마감 차</th><th>부서</th><th>맞추기</th></tr></thead>'
       + '<tbody>'+body+'</tbody></table></div>'
     : '<div class="lab-empty">보드 일정과 다른 배치가 없습니다.</div>';
   labDiffModal.classList.add("show");
