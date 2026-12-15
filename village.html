@@ -369,7 +369,7 @@ function model(){
     const qaIds = new Set(R.cells.filter(c => c.short === "QA").flatMap(c => c.members).map(qaTrelloId).filter(Boolean));
     const qaNone = qaAll.filter(t => !((QAI.cards || {})[t.trelloCardId] || []).some(id => qaIds.has(id))).length;
     people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, qa:true,
-                  qaStat: "이 마일스톤 개발 · QA 검증 " + qaAll.length + "건 · 이 중 QA Cell 이 아무도 join 안 된 카드 " + qaNone + "건", qaNote: QAI.ok === false ? "트렐로 카드를 읽지 못했습니다" : !tid ? "트렐로 계정을 찾지 못했습니다 — 보드 「🙋 내 일감」에서 계정 연결" : "" });
+                  qaStat: "이 마일스톤 개발 · QA 검증 " + qaAll.length + "건 · 이 중 QA 체크리스트 담당이 없는 카드 " + qaNone + "건", qaNote: QAI.ok === false ? "트렐로 카드를 읽지 못했습니다" : !tid ? "트렐로 계정을 찾지 못했습니다 — 보드 「🙋 내 일감」에서 계정 연결" : "" });
   };
   R.lead.forEach(m => add(m, "hq"));
   R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
@@ -821,7 +821,7 @@ function renderPanel(){
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
       + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
-      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드에 그 사람이 <b>join</b>(멤버) 된 것만. 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드의 <b>QA 체크리스트</b>에 그 사람이 담당으로 들어간 것만(완료 여부 무관). 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><span class="hb px" style="position:static;justify-self:start">조립 인계<br><span class="nm">D-1</span></span><div><div>말풍선 아님 — 이름표 아래 배지</div><div style="color:#a8977a">내가 기획한 일감의 개발 마감이 D-2 이내 · 가장 급한 D- 와 건수. 점선은 가운데 조립 나무로</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
       + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
@@ -833,7 +833,7 @@ function renderPanel(){
   const T = n => TIER[n];
   let h = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="px" style="font-size:21px;color:#fbe7b5">' + esc(p.name) + '</span><span style="font-size:11px;padding:2px 7px;border-radius:3px;background:' + cell.color + ';color:#1d1408">' + esc(cell.short) + '</span><span style="font-size:12px;color:#fdba74">' + MODE_TXT[p.mode] + '</span></div>';
   h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>오늘 일감</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
-  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.qa ? "QA 검증 단계 · 트렐로 카드 join 멤버" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
   if(p.qa) h += '<div style="font-size:11px;color:#a8977a">' + esc(p.qaStat) + '</div>';
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
   if(!p.items.length) h += '<div class="empty">' + (p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';

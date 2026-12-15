@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121607;
+const APP_BUILD = 2026121608;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -135,7 +135,7 @@ async function mineScanBoards(env, force){
       let nItems=0;
       if(b.chk){
         let chks=[];
-        try{ chks = await trelloFetch(env, `/boards/${b.id}/checklists?fields=idCard&checkItems=all&checkItem_fields=name,state,due,idMember`); }catch(_){ chks=[]; }
+        try{ chks = await trelloFetch(env, `/boards/${b.id}/checklists?fields=idCard,name&checkItems=all&checkItem_fields=name,state,due,idMember`); }catch(_){ chks=[]; }
         const byCard={}; mine.forEach(c=>{ byCard[c.id]=c; });
         (chks||[]).forEach(cl=>{
           const c=byCard[cl && cl.idCard]; if(!c) return;
@@ -145,7 +145,7 @@ async function mineScanBoards(env, force){
                Lab 마을 QA 담당 찾기는 완료 여부와 상관없이 **배정만** 본다 (2026-12-16) */
             const x = ci.state==="complete";
             out.items.push({ b:b.key, card:c.id, cn:c.n, u:c.u, n:ci.name||"",
-                             due:ci.due?String(ci.due).slice(0,10):"", m:ci.idMember, x });
+                             due:ci.due?String(ci.due).slice(0,10):"", m:ci.idMember, x, cl:cl.name||"" });
             if(!x) nItems++;
           });
         });
@@ -1130,7 +1130,9 @@ async function handleApi(request, env, url, ctx){
       const addM = (cid, mid) => { if(!cid || !mid) return; const a = cards[cid] = cards[cid] || []; if(a.indexOf(mid) < 0) a.push(mid); };
       /* [stated] 2026-12-16 재지시: "해당 마일스톤의 QA 검증 단계에 있는 task에 연결된 트렐로의 **join된 member만**"
          → 체크리스트 담당은 더 이상 보지 않는다. Dev 보드 카드의 idMembers 만. */
-      scan.cards.forEach(c => { if(c.b === "dev") (c.m || []).forEach(mid => addM(c.id, mid)); });
+      /* [stated] 2026-12-16 최종: "join된 member보단 **QA 체크리스트에 적용된 member** 기준이 더 적합"
+         → 이름에 QA 가 들어간 체크리스트의 항목 담당만(완료 여부 무관). 카드 join 멤버는 보지 않는다. */
+      scan.items.forEach(i => { if(i.b === "dev" && /qa/i.test(i.cl || "")) addM(i.card, i.m); });
       const { results } = await env.DB.prepare("SELECT email,trello_id FROM users WHERE trello_id IS NOT NULL AND trello_id<>''").all();
       const links = {}; (results||[]).forEach(r => { links[String(r.email).toLowerCase()] = r.trello_id; });
       return json({ ok:true, at:scan.at, cards, members:scan.members.map(m => ({ id:m.id, name:m.name, user:m.user })), links });
