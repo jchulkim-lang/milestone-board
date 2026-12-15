@@ -382,14 +382,23 @@
      *  · 숨긴 탭에서는 아무 호출도 하지 않는다(예전엔 접속자 하트비트가 24시간 계속 돌았다).
      *  · 조작 중에는 8초, 5분간 아무 조작이 없으면 30초 간격으로 완화. 다시 만지면 즉시 8초로 복귀.
      *  · 접속자 표시는 이 폴링 응답에 함께 실려 오므로 별도 요청이 없다. */
-    const POLL_ACTIVE=8000, POLL_IDLE=30000, IDLE_AFTER=5*60*1000;
+    /* 읽기 전용(viewer)은 더 느리게 — 무료 한도 천장을 올린다 (2026-12-15, build 2026121502)
+     *  [stated] 「BR 본부의 Jira」가 목표 → 쓰는 사람이 늘면 폴링이 먼저 벽에 부딪힌다.
+     *  실측: 요청의 99% 가 이 폴링이다(페이지 로드 3건 · 화면 열기 11건 · 다시 열면 캐시로 0건).
+     *  ⚠ **editor 는 느리게 하지 않는다.** editor 는 Task 생성·상태·메모·라벨을 **고치는** 등급이라
+     *    남의 변경을 늦게 받으면 덮어쓸 위험이 생긴다. 고치기가 하나도 안 되는 건 viewer 뿐이다. [[roles]]
+     *  ⚠ 역할은 /api/me 가 와야 정해진다 → 상수로 굳히지 말고 **매번 계산**한다. */
+    const POLL_ACTIVE=8000,  POLL_IDLE=30000;          // 편집하는 사람 (editor 이상)
+    const POLL_ACTIVE_RO=20000, POLL_IDLE_RO=60000;    // 읽기 전용 (viewer)
+    const IDLE_AFTER=5*60*1000;
     let lastAct=Date.now(), lastPoll=Date.now();
     const touch=()=>{ lastAct=Date.now(); };
     ["pointerdown","keydown","wheel"].forEach(ev=>document.addEventListener(ev, touch, {passive:true}));
     setInterval(() => {
       if(_blocked || document.visibilityState!=="visible") return;
       const now=Date.now();
-      const gap=(now-lastAct > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
+      const ro  = !canEdit();
+      const gap = (now-lastAct > IDLE_AFTER) ? (ro?POLL_IDLE_RO:POLL_IDLE) : (ro?POLL_ACTIVE_RO:POLL_ACTIVE);
       if(now-lastPoll < gap) return;
       lastPoll=now; remote.pull(false);
     }, 2000);
