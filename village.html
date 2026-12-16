@@ -83,8 +83,8 @@ button,input{font:inherit}
 .body{position:relative;width:48px;height:78px;border-radius:4px}
 .p.hit .body{outline:3px solid #fde047;outline-offset:3px}
 .shadow{position:absolute;left:6px;bottom:-3px;width:36px;height:9px;border-radius:50%;background:rgba(29,20,8,.35)}
-.act{position:absolute;top:22px;font-size:20px;line-height:1;pointer-events:none;display:none;transform-origin:30% 85%}
-.p.atree .act{display:block;animation:hmr .28s ease-in-out infinite alternate}
+.hmr{position:absolute;top:22px;font-size:20px;line-height:1;pointer-events:none;display:none;transform-origin:30% 85%}
+.p.atree .hmr{display:block;animation:hmr .28s ease-in-out infinite alternate}
 @keyframes hmr{0%{rotate:-50deg}100%{rotate:25deg}}
 #tree.hit{animation:tshk .3s steps(2) infinite}
 @keyframes tshk{0%,100%{translate:0 0}50%{translate:2px 0}}
@@ -169,6 +169,10 @@ button,input{font:inherit}
 #over.on{display:flex}
 #over div{max-width:520px;background:#2a2118;border:3px solid #5a381b;border-radius:6px;padding:22px 24px;line-height:1.6;font-size:14px}
 #over a{color:#fde047}
+#newb{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:9800;display:none;align-items:center;gap:10px;background:#1f2937;color:#f9fafb;border:2px solid #fde047;border-radius:4px;padding:7px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#newb.on{display:flex}
+#newb button{font-size:12px;border-radius:3px;padding:3px 10px;cursor:pointer;border:1px solid #fde047;background:#fde047;color:#1f2937;font-weight:700}
+#newb button.l{background:transparent;color:#d1d5db;border-color:#6b7280;font-weight:400}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#2a1a08;color:#fbe7b5;border:2px solid #f59e0b;font-size:13px;padding:8px 14px;border-radius:4px;z-index:9000;display:none}
 </style>
 </head>
@@ -196,6 +200,7 @@ button,input{font:inherit}
 </div>
 <div id="over"><div id="overMsg">불러오는 중…</div></div>
 <div id="toast"></div>
+<div id="newb">🔄 새 버전이 배포됐습니다 <button id="newbGo">지금 새로고침</button><button class="l" id="newbLater">나중에</button></div>
 <div id="ordM" role="dialog" aria-label="지시 쓰기"><div class="box">
   <div class="px" style="font-size:17px;color:#fbe7b5">지시 쓰기</div>
   <div><div style="color:#c9b48a;font-size:12px;margin-bottom:4px">받는 사람</div><div id="ordTo"></div></div>
@@ -222,6 +227,13 @@ button,input{font:inherit}
  *   지도·캐릭터 그림은 브라우저가 직접 그린다(이미지 요청 0건).
  * ====================================================================== */
 const BUILD = Number("__APP_BUILD__") || 0;
+/* 🐾 데스크톱 펫 모드 — [stated] 2026-12-16 "현재 개발한 마을의 내 캐릭터가 윈도우 위에 떠있게 … 펫 표시 기능" (2안 = 윈도우 프로그램)
+   펫 프로그램(BRPet.exe)은 투명 창에 /village?pet=1 을 띄우는 껍데기일 뿐 — 그림·규칙은 전부 이 파일이라 배포.bat 만으로 바뀐다.
+   · 내 캐릭터 하나만 보인다(마을 규칙 그대로: 바쁨 동작·말풍선·감옥·나무 왕복 망치질)
+   · 요청: 10분에 1번(/api/state?v=, 바뀐 게 없으면 본문 없음) · 지시/일정변경 주기 갱신 안 함 · 창을 숨기면 0회
+   · 로그인: 90일짜리 읽기 전용 펫 토큰(/pet-link 에서 브라우저로 승인) */
+const PET = new URLSearchParams(location.search).has("pet");
+if(PET) document.documentElement.classList.add("pet");
 /* ⚙ 설정·규칙(Lab 목록·말풍선·감옥·바쁨·QA·시네마)은 village-rules.js 로 옮겼다 (2026-12-16 유지보수) */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -233,11 +245,25 @@ function over(html){ $("#overMsg").innerHTML = html; $("#over").classList.add("o
 function toast(t){ const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => e.style.display = "none", 2200); }
 async function api(path){
   const r = await fetch(path, { credentials:"same-origin", headers:{ "X-App-Version": String(BUILD) } });
+  if(r.status === 401 && PET){ blocked = true; petLinkUi(); throw new Error("401"); }
   if(r.status === 401){ blocked = true; over('보드에 로그인돼 있지 않거나 세션이 끝났습니다.<br><a href="/">보드에서 로그인</a>한 뒤 이 창을 새로고침해 주세요.'); throw new Error("401"); }
-  if(r.status === 426){ blocked = true; over('새 버전이 배포됐습니다. <b>새로고침</b>(Ctrl+Shift+R) 해 주세요.'); throw new Error("426"); }
+  if(r.status === 426){ blocked = true; over('새 버전이 배포됐습니다. 잠시 뒤 자동으로 새로고침합니다… <a href="" onclick="location.reload();return false">지금 새로고침</a>'); setTimeout(() => location.reload(), 3000); throw new Error("426"); }
   if(!r.ok) throw new Error(path + " " + r.status);
-  return r.json();
+  const j = await r.json();
+  if(j && BUILD && Number(j.build) > BUILD) newBuild();
+  return j;
 }
+/* 🔄 배포 알림 — [stated] 2026-12-16 "배포할때, 마을도 같이 새로고침이 떴으면 합니다" (보드의 선택 경로와 같은 방식)
+   서버 /api/state 응답의 build 가 내 빌드보다 크면 상단 배너. 「나중에」를 눌러도 5분 뒤 · 지시 창이 닫혀 있고 입력 중이 아닐 때 조용히 적용.
+   BUILD 가 숫자가 아니면(로컬 파일) 비교하지 않는다. 숨긴 탭은 폴링이 없으니 다시 볼 때 첫 응답에서 뜬다. */
+let NEWB = 0;
+function newBuild(){
+  if(PET){ location.reload(); return; }
+  if(NEWB) return; NEWB = Date.now(); $("#newb").classList.add("on");
+  setInterval(() => { const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.id !== "q";
+    if(Date.now() - NEWB > 300000 && !typing && !$("#ordM").classList.contains("on")) location.reload(); }, 15000);
+}
+document.addEventListener("click", e => { if(e.target.id === "newbGo") location.reload(); else if(e.target.id === "newbLater") $("#newb").classList.remove("on"); });
 async function boot(){
   try{
     const me = await api("/api/me"); ME = me.user || {};
@@ -256,7 +282,7 @@ async function boot(){
     }
     const want = new URLSearchParams(location.search).get("lab");
     /* [stated] 2026-12-16 "마을을 뎁스화하여서 도시 안에 각 마을을 들어갈 수 있는 구조" — 주소에 lab 이 없으면 도시(1뎁스) */
-    CITY = !allowed.includes(want);
+    CITY = !PET && !allowed.includes(want);
     LAB_ROOT_NAME = allowed.includes(want) ? want : (mine[0] || allowed[0]);
     if(CITY){
       document.title = "BR 본부 도시"; $("#labTitle").textContent = "BR 본부 도시";
@@ -290,7 +316,7 @@ async function boot(){
 function schedulePoll(){
   clearTimeout(pollT);
   if(blocked || document.hidden) return;                // 숨긴 탭 = 0회
-  const gap = (Date.now() - lastInput > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
+  const gap = PET ? 600000 : (Date.now() - lastInput > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
   pollT = setTimeout(async () => {
     try{
       const s = await api("/api/state?v=" + VERSION);
@@ -301,7 +327,7 @@ function schedulePoll(){
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(CITY){ if(Date.now() - ORDSUM.at > 60000) loadOrderSum().then(() => STATE && cityRender()); } else if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
 /* 지시는 보드 데이터가 아니라 별도 저장소 — 3분마다 한 번(보일 때만). 보드 폴링에는 얹지 않는다 */
-setInterval(() => { if(document.hidden || blocked) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) Promise.all([loadOrders(), Date.now() - SCH.at > 15 * 60000 ? loadSched() : null]).then(() => { renderLayer(); renderPanel(); }); }, 180000);   // 일정 변경은 15분에 1번
+setInterval(() => { if(document.hidden || blocked || PET) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) Promise.all([loadOrders(), Date.now() - SCH.at > 15 * 60000 ? loadSched() : null]).then(() => { renderLayer(); renderPanel(); }); }, 180000);   // 일정 변경은 15분에 1번
 ["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { const was = Date.now() - lastInput > IDLE_AFTER; lastInput = Date.now(); if(was) schedulePoll(); }, { passive:true }));
 
 /* ---------------- 배치(인원 기반) ---------------- */
@@ -624,7 +650,7 @@ function rebuild(first){
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
   $("#cover").style.display = LAB_ROOT_NAME === PLAN_LAB ? "" : "none";   // 🧪 Lab 일정은 기획 1 Lab 전용
-  if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
+  if(PET) sel = ""; else if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
   $("#avBtn").style.display = mePerson() ? "" : "none";
   renderLayer(); renderPanel(); fit();
 }
@@ -826,8 +852,9 @@ function stackHtml(p){
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
   return '<div class="list' + (n > 3 ? " up" : "") + '">' + win.map(bubHtml).join("") + '</div>' + (n > 3 ? '<span class="more">+' + (n - 3) + ' 대기</span>' : "");
 }
-/* 🌳 나무 왕복 대상 — 감옥이 아니고, 내 조립 일감이 남았거나 내가 기획한 일감의 조립 인계가 D-2 이내 */
-const goTree = p => p.zone !== "jail" && ((p.asm || []).length > 0 || p.planned.some(x => x.h.soon));
+/* 🌳 나무 왕복 대상 — [stated] 2026-12-16 "조립 부서의 담당 일감만으로만 판단 … 마지막 조립 작업을 통해서 나무를 키운다는 느낌"
+   = 감옥이 아니고, 고른 마일스톤에서 내 조립 칸이 아직 ✓ 전인 Task 가 있다. (조립 인계 D-2 는 이름표 아래 배지만 — 왕복 조건 아님) */
+const goTree = p => p.zone !== "jail" && (p.asm || []).length > 0;
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
   const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
@@ -838,7 +865,7 @@ function renderLayer(){
     const ok = hit(p); if(q && ok) hits++;
     const dev = p.planned.find(x => x.h.soon) || p.planned[0];
     if(p.planned.some(x => x.h.soon)) gate++;
-    html += '<div class="p' + (k === "jail" ? " jailed" : "") + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
+    html += '<div class="p' + (PET && String(p.email || "").toLowerCase() === String((ME || {}).email || "").toLowerCase() ? " me" : "") + (k === "jail" ? " jailed" : "") + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
       + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
       + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
@@ -859,8 +886,7 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복하며 망치질 = 내 조립 일감 남음 · 조립 인계 D-2 이내 (바쁠수록 빨리)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
-  M.people.forEach(p => { if(p.zone !== "jail" && p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복하며 망치질 = 내 조립 일감이 남음 (바쁠수록 빨리)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   $("#layer").innerHTML = html;
   drawTree($("#tree"), M.tree.stage);
   $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
@@ -917,7 +943,7 @@ function renderPanel(){
   B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
+$("#layer").addEventListener("click", e => { if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
@@ -1137,8 +1163,8 @@ function animate(t){
       if(dist < 2){ a.fi = 0; a.wait -= dt; if(a.wait <= 0){ const ang = Math.random() * 6.283, rr = P0.r * (.4 + Math.random() * .6); a.tx = Math.max(R0.x0, Math.min(R0.x1, a.bx + Math.cos(ang) * rr)); a.ty = Math.max(R0.y0, Math.min(R0.y1, a.by + Math.sin(ang) * rr * .6)); a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } }
       else { const s = Math.min(dist, P0.v * dt); a.x += dx / dist * s; a.y += dy / dist * s; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
     }
-    if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".act"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "act"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
-    if(atT){ const ac = el.querySelector(".act"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
+    if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".hmr"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "hmr"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
+    if(atT){ const ac = el.querySelector(".hmr"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
     el.style.zIndex = p.name === sel ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
@@ -1149,6 +1175,52 @@ function animate(t){
 }
 requestAnimationFrame(animate);
 boot();
+</script>
+<div id="petBar"><button id="petVil" title="마을 열기(브라우저)">🏘</button><button id="petHide" title="트레이로 숨기기">—</button></div>
+<div id="petMsg"></div>
+<style>
+#petBar,#petMsg{display:none}
+html.pet,html.pet body,html.pet #main,html.pet #mapWrap{background:transparent!important}
+html.pet #top,html.pet #panel,html.pet #bg,html.pet #newb,html.pet #toast{display:none!important}
+html.pet #mapWrap{overflow:hidden!important}
+html.pet #map{transform:none!important}
+html.pet #layer>:not(.p.me){display:none!important}
+html.pet #layer .p.me{position:fixed!important;left:50%!important;top:auto!important;bottom:30px;transform:translateX(-50%)!important;zoom:1.35}
+html.pet #layer .p.me .body{-webkit-app-region:drag;cursor:move}
+html.pet #layer .p.me .tag{cursor:pointer}
+html.pet #over{background:transparent}
+html.pet #over div{max-width:250px;font-size:12px;padding:12px 14px}
+html.pet #petBar{display:flex;position:fixed;right:4px;top:4px;gap:3px;opacity:.25;transition:opacity .2s;z-index:9990}
+html.pet #petBar:hover{opacity:1}
+html.pet #petBar button{width:24px;height:22px;font-size:12px;line-height:1;border-radius:4px;border:1px solid #5a381b;background:#2a2118;color:#fbe7b5;cursor:pointer;padding:0}
+html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
+html.pet #petMsg a{color:#fde047}
+</style>
+<script>
+/* 🐾 펫 모드 보조 — 껍데기(preload)가 주는 window.brpet: setIgnore(bool) · hide() · (없으면 일반 브라우저에서 미리보기) */
+function petOpen(){ window.open(location.origin + "/village?lab=" + encodeURIComponent(LAB_ROOT_NAME || "")); }
+function petLinkUi(msg){
+  over((msg ? msg + "<br>" : "") + '🐾 보드 계정과 아직 연결되지 않았습니다.<br><button id="petLinkBtn" style="margin-top:8px;font-size:13px;padding:5px 14px;background:#fde047;border:0;border-radius:4px;cursor:pointer;font-weight:700">계정 연결</button><br><span style="font-size:11px;color:#c9b48a">브라우저가 열리면 「연결」을 눌러 주세요 (보드에 로그인된 브라우저)</span>');
+}
+async function petLink(){
+  const c = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  window.open(location.origin + "/pet-link?c=" + c);
+  over('🐾 브라우저에서 「연결」을 눌러 주세요…<br><span style="font-size:11px;color:#c9b48a">3분 동안 기다립니다</span>');
+  for(let i = 0; i < 60; i++){
+    await new Promise(r => setTimeout(r, 3000));
+    try{ const r = await fetch("/api/pet/claim", { method:"POST", credentials:"same-origin", headers:{ "content-type":"application/json" }, body:JSON.stringify({ code:c }) });
+      const j = await r.json().catch(() => ({})); if(j.ok){ location.reload(); return; } if(r.status === 410) break; }catch(_){}
+  }
+  petLinkUi("시간이 지났습니다.");
+}
+if(PET){
+  document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
+  /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
+  let ign = null;
+  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #over.on > div, #petMsg"); if(window.brpet && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
+  setInterval(() => { if(!M || blocked) return; const me = document.querySelector("#layer .p.me");
+    $("#petMsg").innerHTML = me ? "" : '내 캐릭터가 마을 명단에 없습니다 — <a href="#" onclick="petOpen();return false">마을 열기</a>'; }, 3000);
+}
 </script>
 </body>
 </html>

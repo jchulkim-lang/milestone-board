@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121626;
+const APP_BUILD = 2026121627;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -63,6 +63,8 @@ async function ensureDb(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS village_orders (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT, updated_at TEXT)").run();
   /* 일정(마감) 변경 이력(2026-12-16) — 변경 1건 = 행 1개. 최근 3000건 유지 */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sched_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, data TEXT NOT NULL)").run();
+  /* 🐾 데스크톱 펫 연결(2026-12-16) — 펫 앱이 만든 1회용 코드 ↔ 브라우저에서 로그인한 사람. 10분 안에 펫이 가져가면 지운다 */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS pet_links (code TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, at INTEGER NOT NULL)").run();
   DB_READY = true;
 }
 /* 표/열이 없어서 실패한 경우에만 ensureDb 후 1회 재시도 */
@@ -548,14 +550,18 @@ async function notifyAskStatus(env, oldStr, newStr, actorEmail, actorName, origi
   }
 }
 
-async function createSessionToken(user, env){
-  const payload = { email:user.email, name:user.name||"", exp:Math.floor(Date.now()/1000)+SESSION_TTL };
+/* 🐾 펫 토큰 — [stated] 2026-12-16 "펫 작업은 2안(윈도우 프로그램)" · "로그인 처리는 괜찮습니다"
+   PC 를 밤새 끄면 12시간 세션은 끊긴다 → 펫은 90일짜리 **읽기 전용** 토큰(pet:1)을 쓴다. 서버가 GET 몇 개 외엔 막는다(handleApi). */
+const PET_TTL = 60 * 60 * 24 * 90;
+async function createSessionToken(user, env, pet){
+  const payload = { email:user.email, name:user.name||"", exp:Math.floor(Date.now()/1000)+(pet ? PET_TTL : SESSION_TTL) };
+  if(pet) payload.pet = 1;
   const p = b64urlFromStr(JSON.stringify(payload));
   const key = await hmacKey(env.SESSION_SECRET);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(p));
   return p + "." + b64urlFromBytes(sig);
 }
-function sessionCookie(t){ return `session=${t}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL}`; }
+function sessionCookie(t, pet){ return `session=${t}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${pet ? PET_TTL : SESSION_TTL}`; }
 function clearCookie(){ return `session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`; }
 /* 세션 연장 — 페이지를 계속 열어 두면 폴링이 쿠키를 갱신해 준다.
  * 예전엔 로그인 때 딱 한 번만 발급해서 12시간이 지나면 /api/state 가 401 을 내고,
@@ -564,8 +570,8 @@ function clearCookie(){ return `session=; HttpOnly; Secure; SameSite=Lax; Path=/
 const SESSION_RENEW_AT = SESSION_TTL / 2;      // 남은 시간이 절반 아래면 재발급
 async function renewHeader(user, env){
   if(!user || !user.exp) return {};
-  if(user.exp - Math.floor(Date.now()/1000) > SESSION_RENEW_AT) return {};
-  try{ return { "Set-Cookie": sessionCookie(await createSessionToken(user, env)) }; }catch(_){ return {}; }
+  if(user.exp - Math.floor(Date.now()/1000) > (user.pet ? PET_TTL / 2 : SESSION_RENEW_AT)) return {};
+  try{ return { "Set-Cookie": sessionCookie(await createSessionToken(user, env, user.pet), user.pet) }; }catch(_){ return {}; }
 }
 async function verifySession(request, env){
   const c = request.headers.get("Cookie") || ""; const m = c.match(/(?:^|;\s*)session=([^;]+)/); if(!m) return null;
@@ -575,7 +581,7 @@ async function verifySession(request, env){
   if(!ok) return null;
   let pl; try{ pl = JSON.parse(dec.decode(bytesFromB64url(p))); }catch(_){ return null; }
   if(!pl.exp || pl.exp < Math.floor(Date.now()/1000)) return null;
-  return { email:pl.email, name:pl.name, exp:pl.exp };
+  return { email:pl.email, name:pl.name, exp:pl.exp, pet:!!pl.pet };
 }
 
 let JWKS = { keys:null, exp:0 };
@@ -1214,9 +1220,33 @@ async function handleApi(request, env, url, ctx){
     }catch(e){ return json({ error:"auth failed", detail:String(e && e.message || e) }, 401); }
   }
 
+  /* 🐾 펫이 연결 코드를 가져간다(로그인 전). 코드는 펫 앱이 만든 128비트 난수 — 브라우저에서 /pet-link 로 승인된 것만 통한다.
+     펫은 3초마다 최대 3분 묻는다(연결할 때 한 번뿐이라 무료 한도 영향 없음). */
+  if(p === "/api/pet/claim" && request.method === "POST"){
+    let code = ""; try{ code = String((await request.clone().json()).code || ""); }catch(_){}   // clone: 표가 없어 withDb 가 다시 부를 때도 본문을 읽을 수 있게
+    if(!/^[0-9a-f]{32}$/.test(code)) return json({ error:"bad code" }, 400);
+    const row = await env.DB.prepare("SELECT email,name,at FROM pet_links WHERE code=?").bind(code).first();
+    if(!row) return json({ pending:true });
+    await env.DB.prepare("DELETE FROM pet_links WHERE code=? OR at < ?").bind(code, Date.now() - 600000).run();
+    if(Date.now() - row.at > 600000) return json({ error:"expired" }, 410);
+    const tok = await createSessionToken({ email:row.email, name:row.name || "" }, env, true);
+    return json({ ok:true, user:{ email:row.email, name:row.name || "" } }, 200, { "Set-Cookie": sessionCookie(tok, true) });
+  }
+
   // 여기부터는 로그인 필요
   const user = await verifySession(request, env);
   if(!user) return json({ error:"unauthorized" }, 401);
+  /* 🐾 펫 토큰은 읽기 전용 — 마을이 읽는 GET 만 (쓰기·관리·다른 기능 전부 403) */
+  if(user.pet && !(request.method === "GET" && (p === "/api/me" || p === "/api/state" || p === "/api/avatars" || p.startsWith("/api/village/"))))
+    return json({ error:"pet token: read only" }, 403);
+  /* 🐾 브라우저(일반 로그인)에서 펫 연결 승인 — /pet-link 페이지가 부른다 */
+  if(p === "/api/pet/link" && request.method === "POST"){
+    if(user.pet) return json({ error:"forbidden" }, 403);
+    let code = ""; try{ code = String((await request.clone().json()).code || ""); }catch(_){}   // clone: 표가 없어 withDb 가 다시 부를 때도 본문을 읽을 수 있게
+    if(!/^[0-9a-f]{32}$/.test(code)) return json({ error:"bad code" }, 400);
+    await env.DB.prepare("INSERT OR REPLACE INTO pet_links (code,email,name,at) VALUES (?,?,?,?)").bind(code, user.email, user.name || "", Date.now()).run();
+    return json({ ok:true });
+  }
 
   if(p === "/api/me" && request.method === "GET"){ const role=await effectiveRole(env, user.email); return json({ user:{ email:user.email, name:user.name, role } }); }
   if(p === "/api/logout" && request.method === "POST") return json({ ok:true }, 200, { "Set-Cookie": clearCookie() });
@@ -2228,6 +2258,22 @@ export default {
         return new Response(html, { status: res.status, headers: h });
       }
       return res;
+    }
+    /* 🐾 펫 연결 승인 페이지 — 펫 앱이 기본 브라우저로 연다(이미 보드에 로그인된 브라우저). 파일 없이 여기서 바로 그린다. */
+    if(url.pathname === "/pet-link"){
+      const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BR 펫 연결</title>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1b1712;color:#f3ead7;font-family:'Malgun Gothic',sans-serif">
+<div style="max-width:440px;background:#2a2118;border:3px solid #5a381b;border-radius:8px;padding:26px 28px;line-height:1.7;text-align:center">
+<div style="font-size:42px">🐾</div><h2 style="margin:6px 0 10px">BR 데스크톱 펫 연결</h2><div id="m">확인 중…</div></div>
+<script>
+const c=new URLSearchParams(location.search).get("c")||"",m=document.getElementById("m");
+if(!/^[0-9a-f]{32}$/.test(c)) m.textContent="연결 코드가 올바르지 않습니다. 펫 창에서 다시 「연결」을 눌러 주세요.";
+else fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
+ const u=j.user||{};m.innerHTML="<b>"+(u.name||u.email)+"</b> 계정으로 펫을 연결할까요?<br><span style='font-size:12px;color:#c9b48a'>펫은 마을을 <b>읽기만</b> 합니다 · 90일 유지</span><br><br><button id=b style='font-size:15px;padding:8px 22px;background:#fde047;border:0;border-radius:4px;cursor:pointer;font-weight:700'>연결</button>";
+ document.getElementById("b").onclick=()=>fetch("/api/pet/link",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({code:c})}).then(r=>{m.innerHTML=r.ok?"✅ 연결했습니다.<br>펫 창이 몇 초 안에 내 캐릭터를 불러옵니다. 이 탭은 닫아도 됩니다.":"연결하지 못했습니다 ("+r.status+")";});
+}).catch(()=>{m.innerHTML="보드에 로그인돼 있지 않습니다.<br><a style='color:#fde047' href='/' target='_blank'>보드에서 로그인</a>한 뒤 이 탭을 <b>새로고침</b>해 주세요.";});
+</script>`;
+      return new Response(html, { headers:{ "content-type":"text/html; charset=utf-8", "cache-control":"no-store" } });
     }
     // 시뮬레이션 요청 페이지(2026-12-15) — /village 와 같은 방식(Pages 가 /sim.html → /sim 으로 리다이렉트)
     if(url.pathname === "/sim" || url.pathname === "/sim/" || url.pathname === "/sim.html"){
