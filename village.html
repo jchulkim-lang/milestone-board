@@ -816,7 +816,6 @@ function stackHtml(p){
   /* [stated] 2026-12-16 말풍선 한 번에 보기 = A안 — 캐릭터(이름표)를 눌러 고른 사람은 3개 제한 없이 전부 펼친다 */
   if(p.name === sel && n) return '<div class="list">' + hot.concat(rest).map(bubHtml).join("") + '</div>';
   if(p.jail && L && L.jail){ const w = p.q.filter(z => z.hot && z.dd < 0).sort((a, b) => a.dd - b.dd)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }
-  if(p.zone === "tree"){ const w = hot.concat(rest)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }   // 나무 옆은 좁아서 가장 급한 1개만(누르면 전부)
   if(!n) win = [{ tier:0, t: p.cell === "hq" ? ordLeadLine() : "배정 없음" }];
   else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
@@ -824,18 +823,9 @@ function stackHtml(p){
 }
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
-  /* 🌳 나무 옆 — [stated] 2026-12-16 "조립 일정이 필요한 캐릭터들은 나무 옆에 붙어 있게"
-     = 조립 인계 배지가 뜬 사람(내가 기획한 일감의 개발 마감 D-2 이내·미완료). 나무 바로 아래 광장 줄에 2명씩 선다.
-     감옥이 우선. 광장 줄이 모자라면 나머지는 제자리에서 점선으로 나무를 가리킨다(예전 방식). */
-  const needT = p => !(p.jail && L.jail) && p.planned.some(x => x.h.soon);
-  const TG = treeGround(), tx0 = L.cx - PLAZA / 2, ty0 = TG + 96, TGY = 150;   // 감옥처럼 말풍선 1개만 → 줄 간격을 좁힌다
-  const tCap = 2 * Math.max(1, Math.floor((L.river - 120 - ty0) / TGY) + 1), nT = Math.min(tCap, M.people.filter(needT).length);
-  const tSlots = Array.from({ length:nT }, (_, i) => ({ x:Math.round(tx0 + (PLAZA / 2 - 72) / 2 + (i % 2) * PLAZA / 2), y:ty0 + Math.floor(i / 2) * TGY }));
-  L.roam.tree = { x0:tx0 + 4, x1:tx0 + PLAZA - 78, y0:ty0 - 6, y1:ty0 + Math.max(0, Math.ceil(nT / 2) - 1) * TGY + 8 };
-  let tUsed = 0;
-  const cellKey = p => (p.jail && L.jail) ? "jail" : (needT(p) && tUsed < nT) ? (tUsed++, "tree") : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
+  const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
   M.people.forEach(p => {
-    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : k === "tree" ? tSlots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
+    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
     const color = p.cell === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === p.cell) || {}).color || "#a78bfa";
     p.x = s.x; p.y = s.y; p.zone = k;
     const ok = hit(p); if(q && ok) hits++;
@@ -862,8 +852,8 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무 밑 = 조립 인계 D-2 이내(개발 마감 임박)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
-  M.people.forEach(p => { if(p.zone !== "tree" && p.zone !== "jail" && p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복 = 조립 인계 D-2 이내(개발 마감 임박)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
+  M.people.forEach(p => { if(p.zone !== "jail" && p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
   drawTree($("#tree"), M.tree.stage);
   $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
@@ -1122,7 +1112,15 @@ function animate(t){
     const R0 = L.roam[p.zone], md0 = p.mode, P0 = MV[md0], sp = el.querySelector(".spr"); if(!R0 || !sp) continue;
     let a = A[p.name]; if(!a || a.bx !== p.x || a.by !== p.y){ a = A[p.name] = { x:p.x, y:p.y, tx:p.x, ty:p.y, wait:Math.random() * 2, face:1, fi:0, ft:0, bx:p.x, by:p.y }; }
     let bob = 0;
-    if(md0 === "run"){ a.ft += dt; a.wait -= dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi >= 5 && a.fi < 8 ? a.fi + 1 : 5; } if(a.wait <= 0){ a.face = -a.face; a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } bob = (a.fi === 6 || a.fi === 8) ? -3 : 0; }
+    /* 🌳 조립 인계 왕복 — [stated] 2026-12-16 "원래 위치에서 나무로 왔다갔다 했으면 좋겠습니다"
+       조립 인계 D-2 이내(배지 뜬 사람)는 제자리 동작 대신 자기 자리 ↔ 나무 밑동 앞을 걸어서 오간다. 감옥이면 안 간다. */
+    if(p.zone !== "jail" && p.planned.some(x => x.h.soon)){
+      if(!a.trip){ a.trip = 1; a.tw = Math.random() * 1.5; a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; }
+      const gx = a.trip === 1 ? a.tox : a.bx, gy = a.trip === 1 ? a.toy : a.by, dx = gx - a.x, dy = gy - a.y, dist = Math.hypot(dx, dy);
+      if(dist < 2){ a.fi = 0; a.tw -= dt; if(a.tw <= 0){ a.trip = a.trip === 1 ? 2 : 1; a.tw = a.trip === 1 ? 1.5 + Math.random() * 2 : 2.5 + Math.random() * 2; if(a.trip === 1){ a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; } } }
+      else { const st = Math.min(dist, 70 * dt); a.x += dx / dist * st; a.y += dy / dist * st; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / 9){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
+    }
+    else if(md0 === "run"){ a.ft += dt; a.wait -= dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi >= 5 && a.fi < 8 ? a.fi + 1 : 5; } if(a.wait <= 0){ a.face = -a.face; a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } bob = (a.fi === 6 || a.fi === 8) ? -3 : 0; }
     else if(md0 === "stand"){ a.wait -= dt; if(a.wait <= 0){ a.face = -a.face; a.wait = 3 + Math.random() * 3; } a.fi = 0; }
     else {
       const dx = a.tx - a.x, dy = a.ty - a.y, dist = Math.hypot(dx, dy);
