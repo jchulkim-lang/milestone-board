@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121617;
+const APP_BUILD = 2026121618;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1205,6 +1205,14 @@ async function handleApi(request, env, url, ctx){
      · 쓰기·고치기·닫기·지우기 = Lab Lead(villageLeads) 만. 받은 사람은 **자기 확인(ack)만** 찍을 수 있다.
      · 요청 수: 마을을 열 때 + 3분마다 GET 1회(보일 때만), 행동마다 1회. 보드 /api/state 와 무관. */
   if(p === "/api/village/orders" && request.method === "GET"){
+    /* 도시(1뎁스) 요약 — Lab 별 열린 지시 수 · 아직 확인 안 한 사람 수. 한 번 호출로 전 Lab (2026-12-16) */
+    if(url.searchParams.get("summary") === "1"){
+      const { results } = await env.DB.prepare("SELECT data FROM village_orders ORDER BY created_at DESC LIMIT 400").all();
+      const labs = {}; VILLAGE_LABS.forEach(l => labs[l] = { open:0, pending:0 });
+      for(const r of (results||[])){ try{ const d = JSON.parse(r.data); if(d.closed) continue; const L = labs[vLab(d.lab)]; L.open++;
+        L.pending += (d.to||[]).filter(e => !(d.acks||{})[e]).length; }catch(_){} }
+      return json({ ok:true, labs });
+    }
     const lab = vLab(url.searchParams.get("lab"));
     const { results } = await env.DB.prepare("SELECT id,data FROM village_orders ORDER BY created_at DESC LIMIT 400").all();
     const items = []; for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; if(vLab(d.lab) === lab) items.push(d); }catch(_){} }

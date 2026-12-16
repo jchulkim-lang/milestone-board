@@ -46,6 +46,24 @@ button,input{font:inherit}
 .hand{position:absolute;height:0;border-top:3px dashed #f59e0b;transform-origin:0 0;pointer-events:none;z-index:3}
 .p{position:absolute;width:72px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;user-select:none}
 .p.dim{opacity:.25}
+.p.jailed .bub{max-width:108px}
+.p.jailed .hb{display:none}
+.jailbars{position:absolute;pointer-events:none;z-index:3000;background:repeating-linear-gradient(90deg,rgba(38,40,48,.78) 0 4px,transparent 4px 22px);border:4px solid #3a3d46;border-top-width:0}
+.jailsign{background:#4b4f5a !important;border-color:#1f2127 !important;box-shadow:inset 0 -3px 0 #3a3d46,2px 2px 0 rgba(0,0,0,.35) !important}
+/* 도시(1뎁스) */
+.dist{position:absolute;cursor:pointer;border:3px solid transparent;border-radius:6px}
+.dist:hover{border-color:#fde047;background:rgba(253,224,71,.07)}
+.dchips{position:absolute;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;transform:translateX(-50%);z-index:6}
+.dchip{font-size:12px;padding:2px 8px;border-radius:3px;border:2px solid #3d2614;box-shadow:2px 2px 0 rgba(0,0,0,.3);white-space:nowrap;background:#fff3d6;color:#2a1a08}
+.dchip.red{background:#dc2626;color:#fff;border-color:#7f1d1d}
+.dchip.jail{background:#4b4f5a;color:#fff;border-color:#1f2127}
+.dchip.amber{background:#f59e0b;color:#2a1a08}
+.dchip.run{background:#fdba74;color:#2a1a08}
+.smoke{position:absolute;width:10px;height:10px;border-radius:50%;background:#f3f4f6;opacity:0;pointer-events:none;animation:smk 2.6s ease-out infinite}
+@keyframes smk{0%{opacity:.8;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(10px,-46px) scale(1.8)}}
+.flowlbl{position:absolute;transform:translate(-50%,-50%);font-size:13px;background:#fde047;color:#2a1a08;border:2px solid #3d2614;box-shadow:2px 2px 0 rgba(0,0,0,.35);padding:2px 8px;border-radius:3px;white-space:nowrap;cursor:pointer;z-index:8}
+.flowlbl.on{background:#fff;outline:3px solid #f59e0b}
+#map.zoom{transition:transform .45s ease-in}
 .stack{position:absolute;bottom:100%;margin-bottom:4px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px}
 .stack .list{display:flex;flex-direction:column;align-items:center;gap:3px}
 .stack .list.up{animation:vbUp .45s steps(4)}
@@ -96,7 +114,7 @@ button,input{font:inherit}
 #ordM .act{display:flex;gap:8px;justify-content:flex-end}
 #ordM .act button{min-height:36px;font-size:13px;border-radius:4px;padding:4px 14px;cursor:pointer;border:2px solid #8a5a2b;background:#5a381b;color:#fbe7b5}
 #ordM .act button.pri{background:#f59e0b;color:#2a1a08;border-color:#b45309}
-.legend{position:absolute;left:12px;display:flex;flex-wrap:wrap;gap:12px;background:rgba(27,23,18,.9);border:2px solid #5a381b;padding:5px 10px;border-radius:4px;font-size:11px;z-index:5}
+.legend{position:absolute;left:12px;width:max-content;max-width:1500px;display:flex;flex-wrap:wrap;gap:12px;background:rgba(27,23,18,.9);border:2px solid #5a381b;padding:5px 10px;border-radius:4px;font-size:11px;z-index:5}
 .card{min-width:0;background:#1b1712;border:2px solid #3d2e20;border-radius:4px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
 .card.warn{border-color:#7f1d1d}
 .card .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -140,7 +158,8 @@ button,input{font:inherit}
 <body>
 <div id="top">
   <h1 class="px" id="labTitle">Lab 마을</h1>
-  <select id="labSel" class="px" style="display:none;font-size:13px;background:#3d2e20;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 6px;cursor:pointer" title="다른 Lab 마을 보기(관리자)"></select>
+  <a id="cityBtn" class="px" href="/village" style="display:none;font-size:13px;background:#3d2e20;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 10px;text-decoration:none" title="BR 본부 도시로 — 모든 Lab 마을을 한눈에">🏙 도시</a>
+  <select id="labSel" class="px" style="display:none;font-size:13px;background:#3d2e20;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 6px;cursor:pointer" title="다른 Lab 마을로 이동"></select>
   <select id="msSel" class="px" title="이 마일스톤의 일감만 말풍선·바쁨 계산에 씁니다"></select>
   <span class="nm" id="today" style="font-size:17px;color:#c9b48a"></span>
   <label for="q" style="margin-left:10px;font-size:12px;color:#c9b48a">찾기</label>
@@ -223,6 +242,7 @@ const md = s => s ? s.slice(5).replace("-", "/") : "—";
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ---------------- 네트워크 ---------------- */
+let CITY = false;                                       // true = 도시(1뎁스) 화면
 let ME = null, ORG = null, STATE = null, VERSION = null, lastInput = Date.now(), pollT = 0, blocked = false;
 function over(html){ $("#overMsg").innerHTML = html; $("#over").classList.add("on"); }
 function toast(t){ const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => e.style.display = "none", 2200); }
@@ -241,13 +261,30 @@ async function boot(){
     ORG = orgIndex(await r.json());
     const my = String(ME.email || "").toLowerCase(), admin = ME.role === "master" || ME.role === "admin" || VILLAGE_ALL.includes(my);
     const memberOf = nm => { const d = ORG.depts.find(x => x.name === nm); return !!d && [...ORG.sub(d.id)].some(id => String((ORG.users[id] || {}).email || "").toLowerCase() === my); };
-    const mine = VILLAGE_LABS.filter(memberOf), allowed = admin ? VILLAGE_LABS.slice() : mine;
+    /* [stated] 2026-12-16 "다른 lab 마을도 들어갈 수 있도록 하시죠" — 어느 마을이든 소속이면 모든 마을을 볼 수 있다.
+       (지시 쓰기는 여전히 그 마을 Lead 만 — 서버가 판정) */
+    const mine = VILLAGE_LABS.filter(memberOf), allowed = (admin || mine.length) ? VILLAGE_LABS.slice() : [];
     if(!allowed.length){
       over("이 마을은 <b>" + VILLAGE_LABS.map(labShort).join(" · ") + "</b> 소속만 볼 수 있습니다.<br>명부(org.json)에 내 이메일이 없으면 Lab Lead 에게 「📇 명부 갱신」을 요청해 주세요.<br><a href=\"/\">보드로 돌아가기</a>");
       return;
     }
     const want = new URLSearchParams(location.search).get("lab");
+    /* [stated] 2026-12-16 "마을을 뎁스화하여서 도시 안에 각 마을을 들어갈 수 있는 구조" — 주소에 lab 이 없으면 도시(1뎁스) */
+    CITY = !allowed.includes(want);
     LAB_ROOT_NAME = allowed.includes(want) ? want : (mine[0] || allowed[0]);
+    if(CITY){
+      document.title = "BR 본부 도시"; $("#labTitle").textContent = "BR 본부 도시";
+      $("#me").textContent = (ME.name || ME.email || "") + " · " + ({ master:"마스터", admin:"부관리자", manager:"매니저", editor:"편집", viewer:"읽기" }[ME.role] || "");
+      ["#cover", "#avBtn", "#q", "#qHit"].forEach(x => $(x).style.display = "none"); $('label[for="q"]').style.display = "none";
+      document.querySelector(".tabs").style.display = "none";
+      const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
+      await loadOrderSum();
+      $("#over").classList.remove("on");
+      cityRender();
+      schedulePoll();
+      return;
+    }
+    $("#cityBtn").style.display = "";
     { const tt = (isCineLab() ? "시네마 Lab" : LAB_ROOT_NAME.replace(/^BR\s*/, "")) + " 마을"; document.title = tt; $("#labTitle").textContent = tt; }
     if(allowed.length > 1){
       const sl = $("#labSel"); sl.style.display = "";
@@ -271,14 +308,14 @@ function schedulePoll(){
   pollT = setTimeout(async () => {
     try{
       const s = await api("/api/state?v=" + VERSION);
-      if(!s.unchanged && s.data){ STATE = s.data; VERSION = s.version; await loadQa(false); rebuild(false); }
+      if(!s.unchanged && s.data){ STATE = s.data; VERSION = s.version; if(CITY) cityRender(); else { await loadQa(false); rebuild(false); } }
     }catch(_){}
     schedulePoll();
   }, gap);
 }
-document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(CITY){ if(Date.now() - ORDSUM.at > 60000) loadOrderSum().then(() => STATE && cityRender()); } else if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
 /* 지시는 보드 데이터가 아니라 별도 저장소 — 3분마다 한 번(보일 때만). 보드 폴링에는 얹지 않는다 */
-setInterval(() => { if(!document.hidden && !blocked && M) loadOrders().then(() => { renderLayer(); renderPanel(); }); }, 180000);
+setInterval(() => { if(document.hidden || blocked) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) loadOrders().then(() => { renderLayer(); renderPanel(); }); }, 180000);
 ["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { const was = Date.now() - lastInput > IDLE_AFTER; lastInput = Date.now(); if(was) schedulePoll(); }, { passive:true }));
 
 /* ---------------- 명부 ---------------- */
@@ -410,7 +447,11 @@ function model(){
     q.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || a.tier - b.tier || a.dd - b.dd);
     const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
     const hidden = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= today && today <= it.ed) || boardRanges(t, name).some(r => r.sd <= today && today <= r.ed))).length;
-    people.push({ name, email:m.email, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden });
+    /* ⛓ 감옥 — [stated] 2026-12-16 "일정이 넘어간 사람은 각 마을마다 감옥을 추가 배치해서 넣어주세요"
+       = 말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 오늘보다 앞인 것이 하나라도 있으면.
+       완료(✓) 처리된 칸은 애초에 대상이 아니다. QA Cell·시네마는 날짜가 없어 해당 없음. */
+    const late = items.filter(x => x.left < 0);
+    people.push({ name, email:m.email, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden, jail:late.length > 0, late:late.length, lateMax:late.reduce((a, x) => Math.max(a, -x.left), 0) });
   };
   /* ===== QA Cell 만 다른 규칙 (2026-12-16) =====
      [stated] "QA cell Task 상태가 QA 검증으로 넘어가 있는 티켓에서 트렐로의 체크리스트를 확인하고 배정된 QA 담당자를
@@ -494,13 +535,18 @@ function short(n){ n = String(n || ""); const m = n.match(/^(#\S+\s*)?(\[[^\]]*\
 
 /* ---------------- 배치(인원 기반) ---------------- */
 const MW = 1560, S = 3, GX = 140, GY = 186, YARD = 100, HEAD = 74, MAXC = 4, PLAZA = 220, BOARD_W = 250;
-function layout(R){
+const JC = 3, JGX = 110, JGY = 140, JTOP = 92;         // 감옥 칸: 최대 3열 · 칸 110×140 · 위 여백(팻말+말풍선 1개)
+function layout(R, nJail){
   const Rw = (MW - PLAZA - 40) / 2;
   const size = (n, maxc) => { const rows = Math.max(1, Math.ceil(n / maxc)), cols = Math.max(1, Math.ceil(n / rows)); return { cols, rows, w:cols * GX + 40, h:YARD + HEAD + (rows - 1) * GY + 112 }; };
   const cells = R.cells, Z = {};
   const top = cells.slice(0, 2), rest = cells.slice(2);
   top.forEach(c => Z[c.short] = size(c.members.length, MAXC));
   Z.hq = size(R.lead.length || 1, MAXC);
+  // 감옥은 Lab 본부 구역 아래쪽(게시판 왼쪽)에 붙인다 — 갇힌 인원에 따라 줄 수가 늘어난다. nJail == null 이면 감옥 없음(시네마)
+  const jCols = Math.max(1, Math.min(JC, Math.floor((Rw - BOARD_W - 16 - 30 - 16) / JGX)));   // 감옥 폭 = 본부 구역 - 게시판
+  const jRows = nJail == null ? 0 : Math.max(1, Math.ceil(nJail / jCols)), JH = jRows ? JTOP + jRows * JGY : 0, hqBase = Z.hq.h;
+  Z.hq.h += JH;
   // 오른쪽 아래: 1명짜리는 좁게 끝에, 나머지는 남는 폭을 나눠 쓴다
   const small = rest.filter(c => c.members.length <= 1), big = rest.filter(c => c.members.length > 1);
   const smallW = small.length * 196, bigW = big.length ? (Rw - smallW) / big.length : 0;
@@ -526,7 +572,15 @@ function layout(R){
     roam[k] = { x0:z.x + 10, x1:(k === "hq" ? board.x - 82 : z.x + z.w - 82), y0:z.y + YARD + HEAD - 6, y1:z.y + z.h - 92 };
   };
   cells.forEach(c => put(c.short, c.members.length)); put("hq", R.lead.length || 1);
-  return { W:MW, H, road, river, cx, Z, board, bd, slots, roam };
+  let jail = null;
+  if(jRows){
+    roam.hq.y1 = Math.max(roam.hq.y0, Z.hq.y + hqBase - 92);
+    const jx = Z.hq.x + 14, jw = board.x - Z.hq.x - 30, jy = Z.hq.y + hqBase - 6, cols = jCols;
+    const ox = jx + (jw - cols * JGX) / 2 + (JGX - 72) / 2;
+    jail = { x:jx, y:jy, w:jw, h:JH - 4, rows:jRows, slots:Array.from({ length:Math.max(nJail, 0) }, (_, i) => ({ x:Math.round(ox + (i % cols) * JGX), y:jy + JTOP + Math.floor(i / cols) * JGY })) };
+    roam.jail = { x0:jx + 6, x1:jx + jw - 78, y0:jy + JTOP - 4, y1:Math.max(jy + JTOP - 4, jy + JH - 110) };
+  }
+  return { W:MW, H, road, river, cx, Z, board, bd, slots, roam, jail };
 }
 
 /* ---------------- 지도 그리기 (브라우저에서 1회) ---------------- */
@@ -596,6 +650,12 @@ function drawMap(L, canvas){
       rect(bx0 - 2, by0 + 2, bx0, by1 + 6, "#5a381b"); rect(bx1, by0 + 2, bx1 + 2, by1 + 6, "#5a381b"); rect(bx0, by0, bx1, by1, "#8a5a2b"); rect(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2, "#b8875a");
       for(let yy = by0 + 6; yy < by1 - 2; yy += 6) line(bx0 + 2, yy, bx1 - 2, "#a77a4f"); line(bx0 - 3, by0 - 1, bx1 + 3, "#4a3291"); line(bx0 - 2, by0 - 2, bx1 + 2, "#6d4fc2"); }
   });
+  // ⛓ 감옥 — 돌바닥 + 두꺼운 벽 + 지붕 띠 (창살은 사람 위에 DOM 으로 덮는다)
+  if(L.jail){ const J = L.jail, x0 = b(J.x), y0 = b(J.y), x1 = b(J.x + J.w), y1 = b(J.y + J.h);
+    for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const n = R(); P(x, y, (y % 6 === 0 || (x + ((y / 6 | 0) % 2 ? 4 : 0)) % 8 === 0) ? "#6b6862" : n < .6 ? "#8d8a84" : n < .9 ? "#85827c" : "#97948e"); }
+    rect(x0 - 2, y0 - 2, x1 + 2, y0 + 4, "#3a3d46"); rect(x0 - 2, y0 + 5, x1 + 2, y0 + 6, "#2a2c33");
+    rect(x0 - 2, y0, x0, y1 + 2, "#4b4f5a"); rect(x1, y0, x1 + 2, y1 + 2, "#4b4f5a"); rect(x0 - 2, y1, x1 + 2, y1 + 2, "#4b4f5a");
+    for(let x = x0 + 2; x < x1; x += 8) P(x, y0 + 1, "#6b6f7a"); }
   // 우물 (가운데 나무는 진척도에 따라 drawTree 가 따로 그린다)
   const wx = cx + 26, wy = cy + 14; ell(wx - 5, wy - 3, wx + 5, wy + 4, "#8f8a80"); ell(wx - 3, wy - 2, wx + 3, wy + 2, "#2f6f9e"); rect(wx - 5, wy - 10, wx - 5, wy - 1, "#6b4423"); rect(wx + 5, wy - 10, wx + 5, wy - 1, "#6b4423"); line(wx - 7, wy - 11, wx + 7, "#8e3516"); line(wx - 6, wy - 12, wx + 6, "#c4552b");
   // 빈 땅 나무
@@ -781,13 +841,15 @@ function msOptions(){
   $("#msSel").innerHTML = live.map(m => '<option value="' + esc(m.id) + '"' + (m.id === MS ? " selected" : "") + '>' + esc(m.name || "마일스톤") + (m.id === cur ? " · 진행 중" : "") + '</option>').join("")
     + '<option value=""' + (MS === "" ? " selected" : "") + '>전체 마일스톤</option>';
 }
-$("#msSel").addEventListener("change", e => { MS = e.target.value; try{ localStorage.setItem("vil_ms", MS); }catch(_){} rebuild(false); });
+$("#msSel").addEventListener("change", e => { MS = e.target.value; try{ localStorage.setItem("vil_ms", MS); }catch(_){} if(CITY) cityRender(); else rebuild(false); });
 function rebuild(first){
   msOptions();
   M = model();
   if(!M){ over("명부에서 「" + LAB_ROOT_NAME + "」 부서를 찾지 못했습니다."); return; }
-  const key = M.R.cells.map(c => c.short + c.members.length).join("|") + "|" + M.R.lead.length;
-  if(key !== LKEY){ LKEY = key; L = layout(M.R); drawMap(L, $("#bg")); A = {}; }
+  const nJail = isCineLab() ? null : M.people.filter(p => p.jail).length;
+  const key = M.R.cells.map(c => c.short + c.members.length).join("|") + "|" + M.R.lead.length + "|j" + (nJail == null ? "-" : nJail);
+  if(key !== LKEY){ LKEY = key; L = layout(M.R, nJail); drawMap(L, $("#bg")); A = {}; }
+  else if(L.jail){ const J = layout(M.R, nJail).jail; L.jail.slots = J.slots; }
   $("#map").style.width = L.W + "px"; $("#map").style.height = L.H + "px";
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
@@ -948,6 +1010,7 @@ function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div c
 function stackHtml(p){
   const n = p.q.length, hot = p.q.filter(z => z.hot), rest = p.q.filter(z => !z.hot);
   let win;
+  if(p.jail && L && L.jail){ const w = p.q.filter(z => z.hot && z.dd < 0).sort((a, b) => a.dd - b.dd)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }
   if(!n) win = [{ tier:0, t: p.cell === "hq" ? ordLeadLine() : "배정 없음" }];
   else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
@@ -955,15 +1018,15 @@ function stackHtml(p){
 }
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
-  const cellKey = p => p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
+  const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
   M.people.forEach(p => {
-    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (L.slots[k] || [])[i] || { x:20, y:20 }; idx[k]++;
-    const color = k === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === k) || {}).color || "#a78bfa";
+    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
+    const color = p.cell === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === p.cell) || {}).color || "#a78bfa";
     p.x = s.x; p.y = s.y; p.zone = k;
     const ok = hit(p); if(q && ok) hits++;
     const dev = p.planned.find(x => x.h.soon) || p.planned[0];
     if(p.planned.some(x => x.h.soon)) gate++;
-    html += '<div class="p' + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
+    html += '<div class="p' + (k === "jail" ? " jailed" : "") + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
       + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
       + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
@@ -976,6 +1039,9 @@ function renderLayer(){
   // 간판 · 게이트 · 게시판 · 범례 · 인계 선
   M.R.cells.forEach(c => { const r = roofOf(c.short); html += '<div class="sign px" style="left:' + r.x + 'px;top:' + r.y + 'px"><i style="background:' + c.color + '"></i>' + esc(c.short) + ' <span class="nm" style="color:#fbe7b5">' + c.members.length + '명</span></div>'; });
   { const r = roofOf("hq"); html += '<div class="sign px" style="left:' + r.x + 'px;top:' + r.y + 'px"><i style="background:#a78bfa"></i>Lab 본부</div>'; }
+  if(L.jail){ const J = L.jail, n = M.people.filter(p => p.jail).length;
+    html += '<div class="sign px jailsign" style="left:' + (J.x + J.w / 2) + 'px;top:' + (J.y + 12) + 'px" title="마감(Lab 일정·보드 부서 일정의 종료일)이 지났는데 완료가 아닌 일감이 있는 사람. 마감을 고치거나 완료하면 다음 갱신 때 나옵니다.">⛓ 감옥 · 일정 넘김 <span class="nm" style="color:#fbe7b5">' + n + '명</span></div>';
+    html += '<div class="jailbars" style="left:' + J.x + 'px;top:' + (J.y + 48) + 'px;width:' + J.w + 'px;height:' + (J.h - 48) + 'px"></div>'; }
   { const T = M.tree, gx = L.cx, gy = treeGround();
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
@@ -1004,6 +1070,7 @@ function renderPanel(){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
       + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#4b4f5a">⛓ 감옥</b><div><div>일정 넘김</div><div style="color:#a8977a">말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 지났는데 완료가 아닌 것이 하나라도 있으면 Lab 본부 아래 감옥으로. 완료(✓)하거나 일정을 고치면 나옵니다. QA Cell·시네마는 날짜가 없어 해당 없음.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드의 <b>QA 체크리스트</b>에 그 사람이 담당으로 들어간 것만(완료 여부 무관). 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><span class="hb px" style="position:static;justify-self:start">조립 인계<br><span class="nm">D-1</span></span><div><div>말풍선 아님 — 이름표 아래 배지</div><div style="color:#a8977a">내가 기획한 일감의 개발 마감이 D-2 이내 · 가장 급한 D- 와 건수. 점선은 가운데 조립 나무로</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
@@ -1017,6 +1084,7 @@ function renderPanel(){
   let h = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="px" style="font-size:21px;color:#fbe7b5">' + esc(p.name) + '</span><span style="font-size:11px;padding:2px 7px;border-radius:3px;background:' + cell.color + ';color:#1d1408">' + esc(cell.short) + '</span><span style="font-size:12px;color:#fdba74">' + MODE_TXT[p.mode] + '</span></div>';
   h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>오늘 일감</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.cine ? "시네마 보드 · 카드 멤버" : p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
+  if(p.jail) h += '<div class="empty" style="border-color:#4b4f5a;background:#2a2c33;color:#e5e7eb">⛓ 감옥 — 마감이 지난 일감 <b>' + p.late + '건</b> (가장 오래 <b>' + p.lateMax + '일</b>). 완료(✓)하거나 일정을 고치면 다음 갱신 때 풀려납니다.</div>';
   h += ordPanelHtml(p);
   if(p.qa) h += '<div style="font-size:11px;color:#a8977a">' + esc(p.qaStat) + '</div>';
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
@@ -1046,6 +1114,187 @@ setInterval(() => {
 
 /* 움직임 — DOM transform 만 바꾼다. 서버 요청 0 */
 const MV = { run:{ v:0, fps:13, pause:[0.8, 1.8], r:0 }, walk:{ v:45, fps:8, pause:[0.4, 1.4], r:48 }, stroll:{ v:22, fps:5, pause:[1.2, 3.2], r:28 }, stand:{ v:0, fps:0, pause:[3, 6], r:0 } };
+/* =====================================================================
+ * 🏙 도시(1뎁스) — [stated] 2026-12-16 "구성된 3개의 마을을 뎁스화하여서 도시 안에 각 마을을 들어갈 수 있는 구조"
+ *   · 도시는 사람이 아니라 **구역(마을)** 을 보여 준다 — 굴뚝 연기(바쁨) · 경고 · 감옥 · 지시 미확인 · 진척 나무
+ *   · 마을 사이 길 = **인계 수레** — 한 Lab 몫(부서 칸)이 끝났고 다른 Lab 몫이 남은 일감
+ *   · 데이터는 마을과 같은 /api/state 한 벌 + 지시 요약 1건(/api/village/orders?summary=1) — 요청이 늘지 않는다
+ * ===================================================================== */
+let ORDSUM = { labs:{}, at:0 }, C = null, CL = null, FLOW = "";
+async function loadOrderSum(){ try{ const j = await api("/api/village/orders?summary=1"); ORDSUM = { labs:j.labs || {}, at:Date.now() }; }catch(e){ if(blocked) throw e; } }
+const labTitle = l => l === CINE_LAB ? "시네마 Lab" : l.replace(/^BR\s*/, "");
+function cityModel(){
+  const save = LAB_ROOT_NAME, labs = [], nameLab = {};
+  VILLAGE_LABS.forEach(l => {
+    LAB_ROOT_NAME = l; const m = model(); if(!m) return;
+    const ppl = m.people, cine = isCineLab();
+    ppl.forEach(p => { if(!nameLab[p.name]) nameLab[p.name] = l; });
+    const staleIds = new Set(); if(cine) ppl.forEach(p => p.items.forEach(x => { if(x.tier === 3) staleIds.add(x.t.id); }));
+    labs.push({ lab:l, title:labTitle(l), cine, n:ppl.length, cells:m.R.cells.length,
+      run:ppl.filter(p => p.mode === "run").length, work:ppl.filter(p => p.items.length).length,
+      score:ppl.reduce((a, p) => a + p.score, 0),
+      hot:ppl.filter(p => p.items.some(x => x.tier === 1)).length, jail:ppl.filter(p => p.jail).length,
+      stale:staleIds.size, tree:m.tree, ord:(ORDSUM.labs || {})[l] || { open:0, pending:0 } });
+  });
+  LAB_ROOT_NAME = save;
+  /* 인계 수레: 개발 분류 · 고른 마일스톤(나무와 같은 범위) · 완료 아닌 일감 중
+     Lab A 사람이 담당인 부서 칸이 전부 완료(사람별 완료 포함)이고, Lab B 사람이 담당인 칸이 하나라도 남은 것 → A → B */
+  const fin = t => { const x = ((STATE.trackStatuses || {})[t.track] || []).find(s => s.key === t.status); return !!(x && x.done); };
+  const liveMs = new Set((STATE.milestones || []).filter(m => m && !m.free).map(m => m.id));
+  const flows = {};
+  (STATE.tasks || []).forEach(t => {
+    if(!t || t.track !== "개발" || fin(t) || !(MS ? t.milestoneId === MS : liveMs.has(t.milestoneId))) return;
+    const D = t.depts || {}, parts = [];
+    Object.keys(D).forEach(k => { const g = D[k]; if(!g || !g.on) return; (g.assignees || []).forEach(n => { const l = nameLab[n]; if(l) parts.push({ l, done:asgDone(g, n), k, n }); }); });
+    const ls = [...new Set(parts.map(x => x.l))]; if(ls.length < 2) return;
+    ls.forEach(a => { if(!parts.filter(x => x.l === a).every(x => x.done)) return;
+      ls.forEach(b => { if(b === a) return; const left = parts.filter(x => x.l === b && !x.done); if(!left.length) return;
+        (flows[a + ">" + b] = flows[a + ">" + b] || []).push({ t, to:left.map(x => x.n + "(" + x.k + ")").filter((v, i, z) => z.indexOf(v) === i) }); }); });
+  });
+  const scope = (STATE.tasks || []).filter(t => t && t.track === "개발" && (MS ? t.milestoneId === MS : liveMs.has(t.milestoneId)));
+  const done = scope.filter(fin).length, msObj = (STATE.milestones || []).find(m => m && m.id === MS);
+  return { labs, flows, tree:{ total:scope.length, done, stage:stageOf(done, scope.length), scope:msObj ? (msObj.name || "마일스톤") : "전체 마일스톤" } };
+}
+/* 구역 자리: 광장(가운데)을 둘러싼 네 귀퉁이 — 마을 4개까지. 귀퉁이 꼭짓점(gate)이 광장을 향한다 */
+function cityLayout(n){
+  const W = 1560, H = 1010, cx = 780, cy = 495, dw = 560, dh = 370;
+  const pos = [{ x:50, y:30, gx:610, gy:400 }, { x:950, y:30, gx:950, gy:400 }, { x:50, y:610, gx:610, gy:610 }, { x:950, y:610, gx:950, gy:610 }];
+  return { W, H, cx, cy, D:pos.slice(0, n).map(p => Object.assign({ w:dw, h:dh }, p)) };
+}
+function drawCity(CL, labs, canvas){
+  const W = CL.W / S | 0, H = Math.ceil(CL.H / S);
+  const off = document.createElement("canvas"); off.width = W; off.height = H;
+  const g2 = off.getContext("2d"), img = g2.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+  const R = rng(19), col = h => { const v = parseInt(h.slice(1), 16); return (255 << 24) | ((v & 255) << 16) | (((v >> 8) & 255) << 8) | (v >> 16); };
+  const CC = {}, c = h => CC[h] || (CC[h] = col(h));
+  const P = (x, y, h) => { x |= 0; y |= 0; if(x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = c(h); };
+  const rect = (x0, y0, x1, y1, h) => { for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++) P(x, y, h); };
+  const line = (x0, y, x1, h) => { for(let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) P(x, y, h); };
+  const ell = (x0, y0, x1, y1, h) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2 + .5, ry = (y1 - y0) / 2 + .5; for(let y = Math.floor(y0); y <= y1; y++) for(let x = Math.floor(x0); x <= x1; x++){ const dx = (x - cx) / rx, dy = (y - cy) / ry; if(dx * dx + dy * dy <= 1) P(x, y, h); } };
+  const pick = a => a[(R() * a.length) | 0], b = v => v / S | 0;
+  const G = ["#7cb342", "#74a83d", "#83ba48", "#78ae40"];
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) P(x, y, R() < .35 ? pick(G) : G[0]);
+  for(let i = 0; i < W * H / 140; i++){ const x = R() * W, y = R() * H; P(x, y, "#5f9233"); P(x, y - 1, "#6aa037"); }
+  for(let i = 0; i < W * H / 900; i++) P(R() * W, R() * H, pick(["#fff4d6", "#f7d64a", "#e98bb0", "#c9b8ff"]));
+  const cob = (x, y) => { const n = R(); P(x, y, ((x + y) % 5 === 0) ? "#a89170" : n < .55 ? "#d7c39c" : n < .85 ? "#cdb68d" : "#e2d1ae"); };
+  const road = (x0, y0, x1, y1, w) => { const L0 = Math.hypot(x1 - x0, y1 - y0); for(let i = 0; i <= L0; i += .5){ const x = x0 + (x1 - x0) * i / L0, y = y0 + (y1 - y0) * i / L0; for(let dy = -w; dy <= w; dy++) for(let dx = -w; dx <= w; dx++) if(dx * dx + dy * dy <= w * w) cob(x + dx, y + dy); } };
+  const cx = b(CL.cx), cy = b(CL.cy);
+  CL.D.forEach(d => road(b(d.gx), b(d.gy), cx, cy, 6));
+  const Rr = 46; for(let y = cy - Rr; y <= cy + Rr; y++) for(let x = cx - Rr; x <= cx + Rr; x++) if((x - cx) ** 2 + ((y - cy) * 1.15) ** 2 <= Rr * Rr) cob(x, y);
+  for(let a = 0; a < 360; a += 1.5) P(cx + Math.cos(a * Math.PI / 180) * Rr, cy + Math.sin(a * Math.PI / 180) * Rr / 1.15, "#8c7556");
+  const tree = (x, y, r) => { ell(x - r, y + r - 3, x + r + 2, y + r + 3, "#5c8f30"); rect(x - 1, y + r - 4, x + 1, y + r + 1, "#6b4423"); ell(x - r, y - r, x + r, y + r - 2, "#2f5d1f"); ell(x - r + 1, y - r + 1, x + r - 1, y + r - 3, "#4f8a2b"); ell(x - r + 2, y - r + 1, x + r / 2, y + r / 3 - 2, "#6fae38"); };
+  const house = (x0, y0, w, roof, roofd) => { const h = 13, rh = 11, wy = y0 + rh + 1;
+    for(let i = 0; i < rh; i++){ const xl = x0 - 2 - (i / 5 | 0), xr = x0 + w + 2 + (i / 5 | 0); line(xl, y0 + i, xr, i % 3 === 2 ? roofd : roof); }
+    rect(x0, wy, x0 + w, wy + h, "#efd9b0"); line(x0, wy + h, x0 + w, "#7a4b2a"); for(let x = x0; x <= x0 + w; x += 9) for(let y = wy; y <= wy + h; y++) P(x, y, "#7a4b2a");
+    const dx = x0 + (w / 2 | 0) - 3; rect(dx, wy + h - 8, dx + 5, wy + h, "#5a2f14"); [x0 + 3, x0 + w - 9].forEach(wx => { rect(wx, wy + 3, wx + 5, wy + 7, "#3d2614"); rect(wx + 1, wy + 4, wx + 4, wy + 6, "#f4d35e"); });
+    rect(x0 + w - 8, y0 - 6, x0 + w - 5, y0 + 2, "#9a8f84"); };
+  const ROOF = [["#c4552b", "#8e3516"], ["#2f5d8a", "#1f3f63"], ["#6d4fc2", "#4a3291"], ["#3f6b3a", "#2d4d2a"]];
+  const GROUND = [["#d8b878", "#c4a062"], ["#c9c2b0", "#b3ab98"], ["#cfc3a8", "#bcae90"], ["#d8b878", "#c4a062"]];
+  CL.D.forEach((d, i) => {
+    const x0 = b(d.x), y0 = b(d.y) + 26, x1 = b(d.x + d.w), y1 = b(d.y + d.h), gg = GROUND[i % 4];
+    for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++) P(x, y, R() < .88 ? gg[0] : gg[1]);
+    for(let x = x0 - 1; x <= x1 + 1; x++){ P(x, y0 - 1, "#8a5a2b"); P(x, y1 + 1, "#8a5a2b"); if(x % 6 === 0){ P(x, y0 - 2, "#6b4423"); P(x, y1 + 2, "#6b4423"); } }
+    for(let y = y0 - 1; y <= y1 + 1; y++){ P(x0 - 1, y, "#8a5a2b"); P(x1 + 1, y, "#8a5a2b"); }
+    const lab = labs[i], nh = Math.max(2, Math.min(6, Math.ceil((lab ? lab.n : 4) / 3))), sp = (x1 - x0 - 16) / nh;
+    d.chim = [];
+    for(let k = 0; k < nh; k++){ const hx = x0 + 8 + (k * sp | 0) + ((sp - 34) / 2 | 0), hy = y0 + 18 + (k % 2) * 10; house(hx, hy, 34, ROOF[i % 4][0], ROOF[i % 4][1]); d.chim.push({ x:(hx + 34 - 7) * S, y:(hy - 7) * S }); }
+    for(let k = 0; k < 12; k++){ const side = k % 2 ? x0 + 6 + R() * ((x1 - x0) * .3) : x1 - 6 - R() * ((x1 - x0) * .3); tree(side, y1 - 8 - R() * 34, 4 + (R() * 3 | 0)); }
+    for(let k = 0; k < 7; k++) tree(x0 + 6 + R() * (x1 - x0 - 12), b(d.y) + 4 + R() * 16, 4 + (R() * 3 | 0));
+  });
+  const busy = (x, y, r) => CL.D.some(d => x > b(d.x) - r - 3 && x < b(d.x + d.w) + r + 3 && y > b(d.y) - r - 3 && y < b(d.y + d.h) + r + 3) || (x - cx) ** 2 + (y - cy) ** 2 < (Rr + r + 6) ** 2;
+  for(let n = 0, tr = 0; n < W * H / 1500 && tr < 20000; tr++){ const x = R() * W | 0, y = R() * H | 0, r = 5 + (R() * 4 | 0); if(!busy(x, y, r)){ let onRoad = false; CL.D.forEach(d => { const ax = b(d.gx), ay = b(d.gy), t = Math.max(0, Math.min(1, ((x - ax) * (cx - ax) + (y - ay) * (cy - ay)) / ((cx - ax) ** 2 + (cy - ay) ** 2))); if(Math.hypot(x - (ax + t * (cx - ax)), y - (ay + t * (cy - ay))) < r + 9) onRoad = true; }); if(!onRoad){ tree(x, y, r); n++; } } }
+  g2.putImageData(img, 0, 0);
+  canvas.width = CL.W; canvas.height = CL.H; canvas.style.width = CL.W + "px"; canvas.style.height = CL.H + "px";
+  const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, W * S, H * S);
+}
+function cityRender(){
+  msOptions();
+  C = cityModel();
+  if(!CL){ CL = cityLayout(C.labs.length); drawCity(CL, C.labs, $("#bg")); }
+  L = CL;
+  $("#map").style.width = CL.W + "px"; $("#map").style.height = CL.H + "px";
+  $("#today").textContent = ymd(new Date()).slice(5).replace("-", "/");
+  let html = "";
+  C.labs.forEach((lb, i) => {
+    const d = CL.D[i]; if(!d) return;
+    html += '<div class="dist" data-lab="' + esc(lb.lab) + '" title="' + esc(lb.title) + ' 마을로 들어가기" style="left:' + (d.x - 4) + 'px;top:' + (d.y - 4) + 'px;width:' + (d.w + 8) + 'px;height:' + (d.h + 8) + 'px;z-index:2"></div>';
+    html += '<div class="sign px" style="left:' + (d.x + d.w / 2) + 'px;top:' + (d.y + 8) + 'px;font-size:17px !important;z-index:7;pointer-events:none">' + esc(lb.title) + ' 마을 <span class="nm" style="color:#fbe7b5">' + lb.n + '명</span></div>';
+    const chips = [];
+    chips.push('<span class="dchip run" title="볼륨 점수 3+ (제자리 질주) 인원 / 진행 일감이 있는 인원">🔥 바쁨 ' + lb.run + ' · 일하는 중 ' + lb.work + '</span>');
+    if(lb.cine) chips.push('<span class="dchip' + (lb.stale ? " amber" : "") + '" title="트렐로 카드 활동이 2주 넘게 없는 진행 카드">⏸ 정체 ' + lb.stale + '건</span>');
+    else { chips.push('<span class="dchip' + (lb.hot ? " red" : "") + '" title="마감 D-1·오늘·지남 일감이 있는 인원">🚩 경고 ' + lb.hot + '명</span>');
+           chips.push('<span class="dchip' + (lb.jail ? " jail" : "") + '" title="마감이 지난 일감이 있는 인원 — 마을 감옥">⛓ 감옥 ' + lb.jail + '명</span>'); }
+    chips.push('<span class="dchip' + (lb.ord.pending ? " amber" : "") + '" title="열린 지시 ' + lb.ord.open + '건 중 아직 확인 안 한 사람 수">! 지시 미확인 ' + lb.ord.pending + '</span>');
+    html += '<div class="dchips" style="left:' + (d.x + d.w / 2) + 'px;top:' + (d.y + 236) + 'px;width:' + (d.w - 30) + 'px;pointer-events:none">' + chips.join("") + '</div>';
+    const T = lb.tree;
+    html += '<canvas class="mtree" data-st="' + T.stage + '" style="position:absolute;left:' + (d.x + d.w / 2 - TREE_W * 1.2 / 2) + 'px;top:' + (d.y + d.h - 104) + 'px;width:' + (TREE_W * 1.2) + 'px;height:' + (TREE_H * 1.2) + 'px;image-rendering:pixelated;z-index:5;pointer-events:none"></canvas>';
+    html += '<div class="gate px" style="left:' + (d.x + d.w / 2) + 'px;top:' + (d.y + d.h - 32) + 'px;transform:translateX(-50%);font-size:12px;z-index:6;pointer-events:none">' + (lb.cine ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + '</span></div>';
+    // 굴뚝 연기 = 바쁨 (질주 인원 비율 → 집마다 0~3 줄기)
+    const lvl = lb.n ? Math.min(3, Math.round((lb.run * 2 + lb.work) / lb.n * 1.5)) : 0;
+    (d.chim || []).forEach((ch, k) => { for(let j = 0; j < lvl; j++) html += '<span class="smoke" style="left:' + ch.x + 'px;top:' + ch.y + 'px;animation-delay:' + ((k * .37 + j * .85) % 2.6).toFixed(2) + 's;z-index:4"></span>'; });
+  });
+  // 광장: 본부 전체 나무 (개발 분류 · 고른 마일스톤)
+  html += '<canvas id="tree" style="position:absolute;left:' + (CL.cx - TREE_W * S / 2) + 'px;top:' + (CL.cy + 40 - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:5;pointer-events:none"></canvas>';
+  html += '<div class="gate px" style="left:' + CL.cx + 'px;top:' + (CL.cy + 50) + 'px;transform:translateX(-50%);z-index:6" title="' + esc(C.tree.scope) + ' 개발 일감 전체 중 완료 비율">본부 광장 · ' + TREE_NAME[C.tree.stage] + ' <span class="nm">' + C.tree.done + '/' + C.tree.total + (C.tree.total ? ' (' + Math.round(C.tree.done / C.tree.total * 100) + '%)' : '') + '</span></div>';
+  // 인계 수레
+  const idxOf = l => C.labs.findIndex(x => x.lab === l);
+  let svg = '<svg width="' + CL.W + '" height="' + CL.H + '" style="position:absolute;left:0;top:0;z-index:4;pointer-events:none">';
+  Object.keys(C.flows).forEach(key => {
+    const [a, bb] = key.split(">"), ia = idxOf(a), ib = idxOf(bb), A0 = CL.D[ia], B0 = CL.D[ib]; if(!A0 || !B0) return;
+    const n = C.flows[key].length, side = ia < ib ? 1 : -1;
+    const off = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; return [-dy / l * 9 * side, dx / l * 9 * side]; };
+    const [ox1, oy1] = off(A0.gx, A0.gy, CL.cx, CL.cy), [ox2, oy2] = off(CL.cx, CL.cy, B0.gx, B0.gy);
+    const path = "M" + (A0.gx + ox1) + " " + (A0.gy + oy1) + " L" + (CL.cx + (ox1 + ox2) / 2) + " " + (CL.cy + (oy1 + oy2) / 2) + " L" + (B0.gx + ox2) + " " + (B0.gy + oy2);
+    const k = Math.min(3, n), dur = 9;
+    svg += '<path d="' + path + '" fill="none" stroke="rgba(253,224,71,.55)" stroke-width="3" stroke-dasharray="6 8"/>';
+    for(let j = 0; j < k; j++) svg += '<g><rect x="-11" y="-12" width="22" height="11" rx="2" fill="#8a5a2b" stroke="#3d2614" stroke-width="2"/><rect x="-7" y="-18" width="14" height="7" fill="#f4d35e" stroke="#3d2614" stroke-width="1.5"/><circle cx="-6" cy="0" r="3.5" fill="#3d2614"/><circle cx="6" cy="0" r="3.5" fill="#3d2614"/><animateMotion dur="' + dur + 's" begin="' + (-j * dur / k).toFixed(2) + 's" repeatCount="indefinite" path="' + path + '"/></g>';
+    const t = .45, lx = A0.gx + ox1 * 2.4 + (CL.cx - A0.gx) * t, ly = A0.gy + oy1 * 2.4 + (CL.cy - A0.gy) * t;
+    html += '<div class="flowlbl px' + (FLOW === key ? " on" : "") + '" data-flow="' + esc(key) + '" style="left:' + lx + 'px;top:' + ly + 'px" title="' + esc(labTitle(a)) + ' 몫이 끝나고 ' + esc(labTitle(bb)) + ' 몫이 남은 일감 — 눌러서 목록 보기">🛒 ' + esc(labTitle(a).replace(/ Lab$/, "")) + ' → ' + esc(labTitle(bb).replace(/ Lab$/, "")) + ' <span class="nm">' + n + '건</span></div>';
+  });
+  svg += '</svg>';
+  $("#layer").innerHTML = svg + html;
+  drawTree($("#tree"), C.tree.stage);
+  document.querySelectorAll("canvas.mtree").forEach(cv => drawTree(cv, Number(cv.dataset.st)));
+  cityPanel(); fit();
+}
+function cityPanel(){
+  const B = $("#pbody");
+  let h = '<div class="px" style="font-size:16px;color:#fbe7b5">BR 본부 도시</div><div style="color:#a8977a;font-size:12px;line-height:1.5">구역을 누르면 그 마을로 들어갑니다. 길 위 수레 = 한 Lab 몫이 끝나고 다른 Lab 몫이 남은 일감(개발 분류 · 고른 마일스톤).</div>';
+  C.labs.forEach(lb => {
+    h += '<div class="card" style="cursor:pointer" data-enter="' + esc(lb.lab) + '"><div class="h"><span class="n px" style="font-size:15px">' + esc(lb.title) + ' 마을</span><span style="font-size:12px;color:#fcd34d">들어가기 →</span></div>'
+      + '<div class="meta"><span>' + lb.n + '명 · Cell ' + lb.cells + '</span><span>🔥 바쁨 ' + lb.run + '</span>' + (lb.cine ? '<span' + (lb.stale ? ' style="color:#fcd34d"' : '') + '>⏸ 정체 ' + lb.stale + '건</span>' : '<span' + (lb.hot ? ' style="color:#fca5a5"' : '') + '>🚩 ' + lb.hot + '명</span><span' + (lb.jail ? ' style="color:#e5e7eb;background:#4b4f5a;padding:0 4px;border-radius:2px"' : '') + '>⛓ ' + lb.jail + '명</span>') + '<span>! ' + lb.ord.pending + '</span><span>나무 ' + lb.tree.done + '/' + lb.tree.total + '</span></div></div>';
+  });
+  const keys = Object.keys(C.flows).sort((a, b) => C.flows[b].length - C.flows[a].length);
+  h += '<div class="px" style="font-size:14px;color:#fde047;margin-top:4px">🛒 인계 수레</div>';
+  if(!keys.length) h += '<div class="empty">지금 마을 사이로 넘어가는 일감이 없습니다.</div>';
+  keys.forEach(k => { const [a, b] = k.split(">"); h += '<div class="card' + (FLOW === k ? " warn" : "") + '" style="cursor:pointer" data-flow="' + esc(k) + '"><div class="h"><span class="n">' + esc(labTitle(a)) + ' → ' + esc(labTitle(b)) + '</span><span class="nm" style="font-size:15px;color:#fde047">' + C.flows[k].length + '건</span></div></div>'; });
+  if(FLOW && C.flows[FLOW]){
+    h += '<div class="px" style="font-size:13px;color:#d9c9a8">' + esc(FLOW.split(">").map(labTitle).join(" → ")) + ' · 남은 몫(받는 사람)</div>';
+    C.flows[FLOW].slice().sort((a, b) => String(a.t.name).localeCompare(String(b.t.name), "ko")).forEach(x => {
+      h += '<div class="card"><div class="h"><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span>' + (x.t.trelloCardId ? '<a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a>' : "") + '</div><div class="meta"><span>남은 몫: ' + esc(x.to.join(", ")) + '</span></div></div>';
+    });
+  }
+  B.innerHTML = h;
+}
+function cityEnter(lab){
+  const i = C.labs.findIndex(x => x.lab === lab), d = CL.D[i]; const u = new URL(location.href); u.searchParams.set("lab", lab);
+  if(!d){ location.href = u.toString(); return; }
+  const m = $("#map"), s0 = Math.min(1, $("#mapWrap").clientWidth / CL.W);
+  m.style.transformOrigin = (d.x + d.w / 2) + "px " + (d.y + d.h / 2) + "px"; m.classList.add("zoom");
+  requestAnimationFrame(() => { m.style.transform = "scale(" + (s0 * 2.4) + ")"; m.style.opacity = ".2"; });
+  setTimeout(() => { location.href = u.toString(); }, 420);
+}
+$("#layer").addEventListener("click", e => {
+  if(!CITY) return;
+  const f = e.target.closest("[data-flow]"); if(f){ FLOW = FLOW === f.dataset.flow ? "" : f.dataset.flow; cityRender(); e.stopPropagation(); return; }
+  const d = e.target.closest(".dist"); if(d) cityEnter(d.dataset.lab);
+}, true);
+$("#pbody").addEventListener("click", e => {
+  if(!CITY) return;
+  const en = e.target.closest("[data-enter]"); if(en){ cityEnter(en.dataset.enter); return; }
+  const f = e.target.closest("[data-flow]"); if(f){ FLOW = FLOW === f.dataset.flow ? "" : f.dataset.flow; cityRender(); }
+});
+
 let last = 0;
 function animate(t){
   requestAnimationFrame(animate);
