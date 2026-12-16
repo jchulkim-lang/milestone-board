@@ -83,7 +83,7 @@ button,input{font:inherit}
 .body{position:relative;width:48px;height:78px;border-radius:4px}
 .p.hit .body{outline:3px solid #fde047;outline-offset:3px}
 .shadow{position:absolute;left:6px;bottom:-3px;width:36px;height:9px;border-radius:50%;background:rgba(29,20,8,.35)}
-.hmr{position:absolute;top:22px;font-size:20px;line-height:1;pointer-events:none;display:none;transform-origin:30% 85%}
+.hmr{position:absolute;top:18px;font-size:24px;filter:drop-shadow(0 0 2px #fff) drop-shadow(1px 2px 0 rgba(0,0,0,.45));z-index:10;line-height:1;pointer-events:none;display:none;transform-origin:30% 85%}
 .p.atree .hmr{display:block;animation:hmr .28s ease-in-out infinite alternate}
 @keyframes hmr{0%{rotate:-50deg}100%{rotate:25deg}}
 #tree.hit{animation:tshk .3s steps(2) infinite}
@@ -103,6 +103,7 @@ button,input{font:inherit}
 .bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
 .bugcol{position:absolute;left:84px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;z-index:4}
 .bugcol .bub{max-width:186px;cursor:pointer}
+.bugcol .bub b{min-width:38px;text-align:center}   /* Cri·Maj·Prog·Cheat 길이가 달라 제목 시작을 맞춘다 */
 .bugcol .bub:hover{filter:brightness(1.06);outline:2px solid #fde047}
 .hb{position:absolute;left:58px;top:14px;text-align:center;font-size:10px;line-height:1.15;white-space:nowrap;background:#ffedd5;color:#7c2d12;border:2px dashed #c2410c;border-radius:3px;padding:0 5px;box-shadow:2px 2px 0 rgba(29,20,8,.3)}
 .hb .nm{font-size:12px;color:#c2410c}
@@ -686,23 +687,41 @@ let BUGS = { at:0, by:{}, linked:[] };
 const BUGOPEN = new Set();
 async function loadBugs(){ try{ const j = await api("/api/village/bugs"); BUGS = j && j.ok ? { at:Date.now(), by:j.byEmail || {}, linked:j.linked || [] } : Object.assign(BUGS, { at:Date.now() }); }catch(e){ if(blocked) throw e; BUGS.at = Date.now(); } }
 const bugsOf = p => BUGS.by[String((p && p.email) || "").toLowerCase()] || [];
-const BUGC = { 치명:["#fee2e2","#7f1d1d","#dc2626"], 주요:["#ffedd5","#7c2d12","#ea580c"], 경미:["#fef9c3","#713f12","#ca8a04"], 사소:["#f3f4f6","#374151","#6b7280"],
-               진행:["#dbeafe","#1e3a8a","#2563eb"], 머지:["#ccfbf1","#134e4a","#0d9488"], 신규:["#f3e8ff","#4c1d95","#7c3aed"], 기타:["#f5f5f4","#44403c","#78716c"], 치트:["#f5f5f4","#44403c","#78716c"] };
+const BUGC = { Cri:["#fee2e2","#7f1d1d","#dc2626"], Maj:["#ffedd5","#7c2d12","#ea580c"], Min:["#fef9c3","#713f12","#ca8a04"], Tri:["#f3f4f6","#374151","#6b7280"],
+               Prog:["#dbeafe","#1e3a8a","#2563eb"], Merge:["#ccfbf1","#134e4a","#0d9488"], New:["#f3e8ff","#4c1d95","#7c3aed"], Etc:["#f5f5f4","#44403c","#78716c"], Cheat:["#f5f5f4","#44403c","#78716c"] };
 const LADY = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="4" r="2.6" fill="#1f1f1f"/><ellipse cx="8" cy="9.6" rx="6" ry="5.6" fill="#e11d48" stroke="#1f1f1f" stroke-width="1"/><path d="M8 4.4v10.6" stroke="#1f1f1f" stroke-width="1.2"/><circle cx="5" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="11" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="5.4" cy="11.8" r="1" fill="#1f1f1f"/><circle cx="10.6" cy="11.8" r="1" fill="#1f1f1f"/></svg>';
 function bugHtml(p){
   const a = bugsOf(p); if(!a.length) return "";
   const open = BUGOPEN.has(p.name);
   return '<b class="bugbtn' + (open ? " on" : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + LADY + '<i>' + a.length + '</i></b>'
-    + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.기타;
+    + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.Etc;
         return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
 }
 function bugClick(e){
   const bb = e.target.closest(".bugbtn");
-  if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); return true; }
+  if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); bugColFix(); return true; }
   const bu = e.target.closest(".bugb[data-u]"); if(bu){ if(bu.dataset.u) window.open(bu.dataset.u); return true; }
   return false;
 }
-function petBugSync(){}                                   // 펫 모드에서 덮어쓴다(창 크기)
+function petBugSync(){}
+/* 🐞 목록 자리 맞추기 — [stated] 2026-12-16 "qa 목록을 열었을 때 개발 일감과 겹치지 않게 … 좀 넓어도 되요 … 바닥 위치도 맞춰"
+   · 가로: 캐릭터의 개발 일감 말풍선(.stack) 오른쪽 끝보다 더 오른쪽에서 시작(펫이 왼쪽으로 넓힌 창이면 반대로 왼쪽 끝보다 더 왼쪽)
+   · 세로: 목록 바닥 = 이름표 바닥. 말풍선 폭이 돌아가며 바뀌므로 1초마다 다시 잰다 */
+function bugColFix(){
+  const narrow = PET && document.documentElement.classList.contains("bugon") && !document.documentElement.classList.contains("rs");
+  const left = PET && document.documentElement.classList.contains("bl");
+  document.querySelectorAll("#layer .p .bugcol").forEach(col => {
+    const p = col.parentElement, pr = p.getBoundingClientRect(), z = (pr.width / p.offsetWidth) || 1;
+    const st = p.querySelector(".stack"), tg = p.querySelector(".tag");
+    const sr = st && st.offsetParent !== null ? st.getBoundingClientRect() : null;
+    if(!narrow){
+      if(left){ const r = Math.max(84, sr && sr.width ? (pr.right - sr.left) / z + 6 : 84); col.style.right = Math.round(r) + "px"; col.style.left = "auto"; }
+      else { const l = Math.max(84, sr && sr.width ? (sr.right - pr.left) / z + 6 : 84); col.style.left = Math.round(l) + "px"; }
+    }
+    if(tg){ const tr = tg.getBoundingClientRect(); col.style.bottom = Math.round(Math.max(0, (pr.bottom - tr.bottom) / z)) + "px"; }
+  });
+}
+setInterval(() => { if(BUGOPEN.size) bugColFix(); }, 1000);                                   // 펫 모드에서 덮어쓴다(창 크기)
 setInterval(() => { if(document.hidden || blocked || CITY || !M) return; if(Date.now() - BUGS.at > 15 * 60000) loadBugs().then(() => { if(M) renderLayer(); }); }, 60000);
 async function loadSched(){ try{ const j = await api("/api/village/sched?days=14"); SCH = { items:j.items || [], at:Date.now() }; }catch(e){ if(blocked) throw e; SCH.at = Date.now(); } }
 const schLeader = c => /^(manager|admin|master)$/.test(String(c.byRole || ""));
@@ -922,6 +941,7 @@ function renderLayer(){
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
   html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복하며 망치질 = 내 조립 일감이 남음 (바쁠수록 빨리)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   $("#layer").innerHTML = html;
+  if(BUGOPEN.size) bugColFix();
   drawTree($("#tree"), M.tree.stage);
   $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
 }
@@ -1207,7 +1227,8 @@ function animate(t){
     if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".hmr"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "hmr"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
     if(atT){ const ac = el.querySelector(".hmr"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
-    el.style.zIndex = (p.name === sel || BUGOPEN.has(p.name)) ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
+    el.style.zIndex = (p.name === sel || BUGOPEN.has(p.name)) ? 5000 : atT ? 4800 :   /* [stated] 2026-12-16 "망치는 무조건 뎁스를 최상으로" — 망치질 중엔 나무·간판보다 위 */
+       100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }
@@ -1256,8 +1277,9 @@ html.pet.fold #layer .p.me .stack{-webkit-app-region:drag;cursor:move}
 /* 🐞 펫에서 QA 목록 펼치기 — 본체(2026121606~)가 창을 넓혀 준다(rs). 오른쪽에 자리가 없으면 왼쪽으로 넓히고(bl) 목록도 왼쪽에 쌓는다 */
 html.pet .bugbtn,html.pet .bugcol,html.pet .bugcol *{-webkit-app-region:no-drag}
 html.pet .bugcol{max-height:calc((100vh - 60px) / 1.35);overflow-y:auto;overflow-x:hidden;padding-right:2px}
-html.pet.bugon.rs #layer .p.me{left:140px!important}
-html.pet.bugon.rs.bl #layer .p.me{left:calc(100% - 140px)!important}
+/* [stated] "qa 버튼을 눌렀을때 미니미가 위치 이동합니다" — 1.35배 확대 때문에 px 값이 1.35배로 늘어났다. 화면에서 140px 자리 = 140/1.35 */
+html.pet.bugon.rs #layer .p.me{left:103.7px!important}
+html.pet.bugon.rs.bl #layer .p.me{left:calc(100% - 103.7px)!important}
 html.pet.bugon.bl .bugcol{left:auto;right:84px;align-items:flex-end}
 /* [stated] 2026-12-16 "qa 목록은 캐릭터 중앙 상단이 아니라 겹치지 않게 우측에 표시해줘. 내가 제안한 이미지처럼"
    창을 넓힐 수 없는 예전 본체(~05)에서도 캐릭터를 창 왼쪽으로 붙이고 남는 오른쪽에 목록을 쌓는다 */
@@ -1293,7 +1315,7 @@ petBugSync = async function(){
   const on = petBugOpen(); if(on === PETBUG_ON) return; PETBUG_ON = on;
   document.documentElement.classList.toggle("bugon", on);
   if(window.brpet && window.brpet.resize){
-    let r = null; try{ r = await window.brpet.resize(on ? 560 : 280, on ? 640 : 360); }catch(_){}
+    let r = null; try{ r = await window.brpet.resize(on ? 660 : 280, on ? 640 : 360); }catch(_){}
     document.documentElement.classList.toggle("rs", on); document.documentElement.classList.toggle("bl", !!(on && r && r.side === "left"));
   }
 };
@@ -1329,7 +1351,11 @@ if(PET){
     const r = bd.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dg = $("#petDrag"), bar = $("#petBar");
     dg.style.left = Math.round(cx - 110) + "px"; dg.style.top = Math.round(cy - 110) + "px";
     let top = r.top - 30; if(st){ const sr = st.getBoundingClientRect(); if(sr.height) top = sr.top - 30; }
-    bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px"; }, 250);
+    bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px";
+    /* 🐞 QA 목록 높이 — [stated] 2026-12-16 "맨 위 목록이 짤리네요" : 목록은 아래가 고정이라, 창 위끝에서 6px 아래까지만 쓰고 나머지는 스크롤.
+       확대(zoom) 때문에 CSS 계산식으로는 어긋나서 실제 위치로 잰다 */
+    const col = me.querySelector(".bugcol"); if(col && col.offsetHeight){ const cr = col.getBoundingClientRect(), z = cr.height / col.offsetHeight || 1;
+      const mh = Math.max(60, Math.floor((cr.bottom - 6) / z)); if(col.style.maxHeight !== mh + "px") col.style.maxHeight = mh + "px"; } }, 250);
   /* 잡을 영역을 껍데기에 알려 준다(펫 빌드 2026121603~) — 판정은 껍데기가 커서 위치로 한다. 뒤에 다른 창이 있어도 캐릭터가 눌린다 */
   setInterval(() => { if(!window.brpet || !window.brpet.setHit) return; const R = [];
     document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #layer .p.me .bugbtn, #layer .p.me .bugcol, #petBar, #petDrag.on, #over.on > div, #petMsg, #petUpd.on").forEach(el => {

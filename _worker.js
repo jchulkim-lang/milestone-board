@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121639;
+const APP_BUILD = 2026121642;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1510,7 +1510,8 @@ async function handleApi(request, env, url, ctx){
     if(!trelloReady(env)) return json({ ok:false, reason:"not-configured" });
     try{
       const scan = await mineScanBoards(env, false);
-      const SEV = [["critical","치명",1],["major","주요",2],["minor","경미",3],["trivial","사소",4],["progress","진행",5],["머지","머지",6],["new","신규",7],["기타","기타",8],["cheat","치트",9]];
+      /* 머리 글자 = QA 보드 리스트 이름(영어) 약자 — [stated] 2026-12-16 "QA list에 있는 영어로 … Cri / Maj / Min / Tri / Prog / cheat" */
+      const SEV = [["critical","Cri",1],["major","Maj",2],["minor","Min",3],["trivial","Tri",4],["progress","Prog",5],["머지","Merge",6],["new","New",7],["기타","Etc",8],["cheat","Cheat",9]];
       const sevOf = ln => { const n = String(ln || "").toLowerCase(); return SEV.find(x => n.includes(x[0])) || null; };
       const byTid = {};
       scan.cards.forEach(c => {
