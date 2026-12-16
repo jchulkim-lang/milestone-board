@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121613;
+const APP_BUILD = 2026121614;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -796,6 +796,8 @@ const trelloCallbackUrl = (env, url) => String(env.TRELLO_CALLBACK || (url.origi
 /* 웹훅 액션 1건 반영 */
 async function applyTrelloAction(env, act, origin){
   const type = act && act.type, d = (act && act.data) || {};
+  /* 시네마 보드 이벤트는 따로 처리한다 — 개발 보드 규칙(리스트=마일스톤)과 섞이면 안 된다 */
+  if(d.board && d.board.id && d.board.id === await cineRealBoardId(env)) return applyCineAction(env, act);
   const card = d.card || {}; if(!card.id) return false;
   const listName = (d.list && d.list.name) || (d.listAfter && d.listAfter.name) || "";
   const findIdx = st => (st.tasks||[]).findIndex(t => t && t.trelloCardId === card.id);
@@ -916,7 +918,7 @@ async function trelloImportAll(env, who, opts){
        예전엔 10건까지 자동 삭제했는데, 그 길로 실수 보관 한 건에 값이 통째로 날아갔다.
        진짜로 뺄 Task 는 보드에서 직접 지운다(카드는 그대로 — trelloIgnored 로 다시 안 들어온다). */
     const openIds = new Set((cards||[]).map(c => c.id));      // 보드의 열린 카드 전체(대상 밖 리스트 포함)
-    const dead = st.tasks.filter(t => t && t.trelloCardId && !openIds.has(t.trelloCardId) && !t.trelloClosed);
+    const dead = st.tasks.filter(t => t && t.trelloCardId && t.track !== CINE_TRACK && !openIds.has(t.trelloCardId) && !t.trelloClosed);
     if(dead.length){
       dead.forEach(t => { t.trelloClosed = true; });
       summary.closedMarked = dead.length;
@@ -924,6 +926,150 @@ async function trelloImportAll(env, who, opts){
       changed = true;
     }
     return dry ? false : changed;                            // 미리보기면 저장하지 않는다
+  });
+  return summary;
+}
+
+
+/* =====================================================================
+ * 분류 「시네마」 — 트렐로 「Project_R [시퀀스 제작]」 보드(mUN5GOkj) 자동 등록 (2026-12-16)
+ * [stated] "이거 전용 분류를 만들어야 … 명칭 「시네마」 … 트렐로 카드리스트에 포함된 것 기반으로 자동으로 등록
+ *          … 시네마쪽 분류는 관리가 제 주체가 아니라서 꼼꼼하게 신경쓰지 않을 것 같거든요"
+ * [stated] 진행 = 레이아웃 · 연출/애니메이션 제작 · 이펙트 / 완료 = 시퀀스 완료 · 다이얼로그 완료 / 나머지 리스트 제외
+ * [stated] 마일스톤 = 카드 라벨(M11·M12…), 처음 가져오기는 진행 리스트만, 막대 없이 「리스트 단계·담당·마지막 활동일」
+ *
+ *  - **트렐로가 기준**: 이름·상태(=리스트)·담당(=카드 멤버)·마지막 활동일을 카드에서 그대로 받는다.
+ *  - 새 Task 는 **진행 리스트 카드만** 만든다. 완료 리스트에서 처음 보는 카드는 만들지 않는다(옛 완료 180여 장 제외).
+ *  - 제외 리스트(보류·탬플릿·리깅 등)로 옮겨지면 지우지 않고 `cineOut` 표시 → 화면에서 숨김. 돌아오면 다시 보인다.
+ *  - 마일스톤: 라벨 중 마일스톤 이름과 맞는 것(msIdForList 규칙) — 없으면 손대지 않는다(새 Task 는 「마일스톤 미지정」).
+ *  - 개발 보드 동기화(attachOrCreate · 가져오기의 보관 표시)와 섞이지 않게 track 「시네마」 로 갈라 둔다.
+ *  - 요청: 웹훅 1건당 카드 1장 읽기(+D1 1회). 가져오기는 트렐로 3회. [[free-tier-budget]]
+ * ===================================================================== */
+const CINE_TRACK = "시네마";
+const cineBoardId = env => String(env.TRELLO_BOARD_CINE || "mUN5GOkj").trim();
+const CINE_REAL_FALLBACK = "6826bf6ba9e1b24b5a8feafd";            // mUN5GOkj 의 실제 id (2026-12-16 확인)
+const cineNorm = v => String(v||"").replace(/[\s\/·_-]/g,"");
+const CINE_STATUSES = [
+  { key:"레이아웃", color:"#8b5cf6" },
+  { key:"연출 / 애니메이션 제작", color:"#ec4899" },
+  { key:"이펙트", color:"#f59e0b" },
+  { key:"완료", color:"#10b981", done:true },
+];
+const CINE_ACTIVE = { "레이아웃":"레이아웃", "연출애니메이션제작":"연출 / 애니메이션 제작", "이펙트":"이펙트" };
+const CINE_DONE = ["시퀀스완료","다이얼로그완료"];
+const cineListKind = ln => { const k = cineNorm(ln); return CINE_ACTIVE[k] ? "active" : CINE_DONE.includes(k) ? "done" : ""; };
+async function cineRealBoardId(env){
+  const raw = cineBoardId(env);
+  if(/^[0-9a-f]{24}$/i.test(raw)) return raw;
+  if(TRELLO_ID_CACHE[raw]) return TRELLO_ID_CACHE[raw];
+  if(raw === "mUN5GOkj") return (TRELLO_ID_CACHE[raw] = CINE_REAL_FALLBACK);
+  try{ const b = await trelloFetch(env, `/boards/${raw}?fields=id`); if(b && b.id) return (TRELLO_ID_CACHE[raw] = b.id); }catch(_){}
+  return raw;
+}
+/* 상태 목록 보장 — 사용자가 이름·색을 바꿔도 덮지 않고, 빠진 키만 완료 앞에 넣는다 */
+function cineEnsureStatuses(st){
+  if(!st.trackStatuses || typeof st.trackStatuses !== "object") st.trackStatuses = {};
+  let l = st.trackStatuses[CINE_TRACK];
+  if(!Array.isArray(l) || !l.length){ st.trackStatuses[CINE_TRACK] = CINE_STATUSES.map(x=>({ ...x })); return true; }
+  let ch = false;
+  CINE_STATUSES.filter(x=>!x.done).forEach(x=>{
+    if(l.some(y=>y && y.key===x.key)) return;
+    const di = l.findIndex(y=>y && y.done); l.splice(di<0 ? l.length : di, 0, { ...x }); ch = true; });
+  if(!l.some(y=>y && y.done)){ l.push({ ...CINE_STATUSES[CINE_STATUSES.length-1] }); ch = true; }
+  return ch;
+}
+const cineDoneKey = st => ((st.trackStatuses[CINE_TRACK]||[]).find(x=>x && x.done) || {}).key || "완료";
+/* 라벨 → 마일스톤. 여러 개면 마일스톤 목록에서 뒤쪽(최신) 것 */
+function cineMsFromLabels(st, labels){
+  const ms = (st.milestones||[]).filter(x=>x && !x.free);
+  let best = -1;
+  (labels||[]).forEach(l=>{ const id = msIdForList(st, l && l.name); if(!id) return;
+    const i = ms.findIndex(x=>x.id===id); if(i > best) best = i; });
+  return best >= 0 ? ms[best].id : null;
+}
+const cineFreeId = st => ((st.milestones||[]).find(m=>m && m.free) || {}).id || "__free";
+/* 카드 1장 반영. c = { id, name, closed, shortUrl|shortLink, dateLastActivity, labels:[{name}], memberNames:[...] }
+   반환 "added" | "updated" | false */
+function cineApply(st, c, listName, allowCreate){
+  if(!Array.isArray(st.tasks)) st.tasks = [];
+  const statusCh = cineEnsureStatuses(st);
+  const kind = cineListKind(listName);
+  let t = st.tasks.find(x => x && x.trelloCardId === c.id);
+  if(t && (t.track||"개발") !== CINE_TRACK) return statusCh ? "updated" : false;   // 개발 Task 에 손으로 붙인 카드 — 건드리지 않는다
+  let added = false;
+  if(!t){
+    if(!allowCreate || kind !== "active" || c.closed) return statusCh ? "updated" : false;
+    if(Array.isArray(st.trelloIgnored) && st.trelloIgnored.includes(c.id)) return statusCh ? "updated" : false;
+    t = { id:"cn_"+c.id, name:"", track:CINE_TRACK, status:"", milestoneId:cineFreeId(st), kickoff:"Skip",
+          links:{ plan:"", trello:"" }, depts:{}, trelloCardId:c.id, trelloList:"" };
+    st.tasks.unshift(t); added = true;
+  }
+  let ch = added || statusCh;
+  const set = (k, v) => { if(JSON.stringify(t[k]) !== JSON.stringify(v)){ t[k] = v; ch = true; } };
+  const del = k => { if(k in t){ delete t[k]; ch = true; } };
+  set("name", (c.name||"").trim() || "(제목 없음)");
+  set("trelloList", listName || "");
+  if(kind === "active") set("status", CINE_ACTIVE[cineNorm(listName)]);
+  else if(kind === "done") set("status", cineDoneKey(st));
+  if(kind) del("cineOut"); else set("cineOut", true);
+  if(c.closed) set("trelloClosed", true); else del("trelloClosed");
+  set("cineMembers", (c.memberNames||[]).filter(Boolean));
+  if(c.dateLastActivity) set("trelloActivity", c.dateLastActivity);
+  const ms = cineMsFromLabels(st, c.labels); if(ms) set("milestoneId", ms);
+  if(!t.links) t.links = { plan:"", trello:"" };
+  const u = cardUrl(c); if(u && t.links.trello !== u){ t.links.trello = u; ch = true; }
+  return added ? "added" : (ch ? "updated" : false);
+}
+const CINE_FETCH_TYPES = new Set(["createCard","copyCard","moveCardToBoard","updateCard","addMemberToCard","removeMemberFromCard",
+  "addLabelToCard","removeLabelFromCard","commentCard","convertToCardFromCheckItem","addAttachmentToCard","addChecklistToCard","updateCheckItemStateOnCard"]);
+async function applyCineAction(env, act){
+  const type = act && act.type, d = (act && act.data) || {};
+  const card = d.card || {}; if(!card.id) return false;
+  if(type === "deleteCard"){
+    return (await mutateState(env, "trello-cine", st => {
+      const i = (st.tasks||[]).findIndex(t => t && t.trelloCardId === card.id && t.track === CINE_TRACK);
+      if(i < 0) return false; st.tasks.splice(i,1); return true; })).changed;
+  }
+  if(type === "moveCardFromBoard"){
+    return (await mutateState(env, "trello-cine", st => {
+      const t = (st.tasks||[]).find(x => x && x.trelloCardId === card.id && x.track === CINE_TRACK);
+      if(!t || t.cineOut) return false; t.cineOut = true; return true; })).changed;
+  }
+  if(!CINE_FETCH_TYPES.has(type)) return false;
+  /* 새로 만들어지는 카드가 진행 리스트가 아니면 읽지 않는다(트렐로 호출 절약) */
+  if((type === "createCard" || type === "copyCard" || type === "convertToCardFromCheckItem") && cineListKind((d.list||{}).name) !== "active") return false;
+  let c;
+  try{ c = await trelloFetch(env, `/cards/${card.id}?fields=id,name,closed,shortUrl,dateLastActivity,labels,idList&list=true&list_fields=name&members=true&member_fields=fullName`); }
+  catch(_){ return false; }
+  if(!c || !c.id) return false;
+  c.memberNames = (c.members||[]).map(m => m && (m.fullName||m.username)).filter(Boolean);
+  const ln = (c.list && c.list.name) || "";
+  return (await mutateState(env, "trello-cine", st => !!cineApply(st, c, ln, true))).changed;
+}
+/* 전체 가져오기 — 최초 도입 + 웹훅이 놓친 것 복구. 진행 리스트 카드만 새로 만들고, 이미 있는 것은 전부 맞춘다. */
+async function cineImportAll(env, who, dry){
+  const b = cineBoardId(env);
+  const [lists, cards, members] = await Promise.all([
+    trelloFetch(env, `/boards/${b}/lists?fields=id,name&filter=open`),
+    trelloFetch(env, `/boards/${b}/cards?fields=id,name,idList,closed,shortUrl,dateLastActivity,labels,idMembers&filter=open`),
+    trelloFetch(env, `/boards/${b}/members?fields=fullName,username`).catch(()=>[]) ]);
+  const lname = {}; (lists||[]).forEach(l => lname[l.id] = l.name);
+  const mname = {}; (members||[]).forEach(m => mname[m.id] = m.fullName || m.username || "");
+  const summary = { dry, added:0, updated:0, closedMarked:0, addedNames:[],
+    lists:(lists||[]).map(l => ({ name:l.name, kind:cineListKind(l.name) || "제외", cards:(cards||[]).filter(c=>c.idList===l.id).length })) };
+  await mutateState(env, who, st => {
+    let changed = false;
+    (cards||[]).forEach(c => {
+      c.memberNames = (c.idMembers||[]).map(id => mname[id]).filter(Boolean);
+      const r = cineApply(st, c, lname[c.idList] || "", true);
+      if(r === "added"){ summary.added++; if(summary.addedNames.length < 60) summary.addedNames.push(c.name); changed = true; }
+      else if(r === "updated"){ summary.updated++; changed = true; }
+    });
+    const open = new Set((cards||[]).map(c => c.id));
+    (st.tasks||[]).forEach(t => { if(t && t.track === CINE_TRACK && t.trelloCardId && !open.has(t.trelloCardId) && !t.trelloClosed){
+      t.trelloClosed = true; summary.closedMarked++; changed = true; } });
+    summary.total = (st.tasks||[]).filter(t => t && t.track === CINE_TRACK).length;
+    return dry ? false : changed;
   });
   return summary;
 }
@@ -1884,7 +2030,10 @@ async function trelloAudit(env){
         out.scopeLists = out.scopeMap.map(x => x.list);
         out.linked = ((st.tasks)||[]).filter(t => t && t.trelloCardId).length;
         const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
-        out.hooks = (hooks||[]).filter(h => h && h.callbackURL === cb).map(h => ({ id:h.id, active:h.active }));
+        const cineId = await cineRealBoardId(env);
+        out.hooks = (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel !== cineId).map(h => ({ id:h.id, active:h.active }));
+        out.cine = { board: cineBoardId(env), hooks: (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel === cineId).map(h => ({ id:h.id, active:h.active })),
+                     tasks: ((st.tasks)||[]).filter(t => t && t.track === CINE_TRACK).length };
       }catch(e){ out.error = String(e && e.message || e); }
       return json(out);
     }
@@ -1899,19 +2048,40 @@ async function trelloAudit(env){
       if(!trelloReady(env)) return json({ error:"trello not configured" }, 400);
       try{
         const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
-        const dup = (hooks||[]).find(h => h && h.callbackURL === cb);
-        if(dup) return json({ ok:true, already:true, id:dup.id });
         const idModel = await trelloRealBoardId(env);          // 짧은 링크는 여기서 실제 ID로 변환
+        /* 같은 콜백으로 시네마 보드 웹훅도 걸리므로 보드(idModel)까지 같아야 「이미 있음」 (2026-12-16) */
+        const dup = (hooks||[]).find(h => h && h.callbackURL === cb && h.idModel === idModel);
+        if(dup) return json({ ok:true, already:true, id:dup.id });
         const made = await trelloFetch(env, `/webhooks/`, { method:"POST",
           headers:{ "content-type":"application/json" },
           body: JSON.stringify({ description:"마일스톤 보드 동기화", callbackURL: cb, idModel }) });
         return json({ ok:true, id: made && made.id, idModel });
       }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
     }
+    /* 시네마 — 가져오기(?dry=1 미리보기) · 웹훅 걸기/떼기 (관리자) */
+    if(p === "/api/trello/cine/import" && request.method === "POST"){
+      if(!trelloReady(env)) return json({ error:"trello not configured" }, 400);
+      try{ return json({ ok:true, summary: await cineImportAll(env, "trello-cine-import:"+user.email, url.searchParams.get("dry")==="1") }); }
+      catch(e){ return json({ error:String(e && e.message || e) }, 502); }
+    }
+    if(p === "/api/trello/cine/hook" && (request.method === "POST" || request.method === "DELETE")){
+      if(!trelloReady(env)) return json({ error:"trello not configured" }, 400);
+      try{
+        const idModel = await cineRealBoardId(env);
+        const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
+        const mine = (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel === idModel);
+        if(request.method === "DELETE"){ for(const h of mine) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" }); return json({ ok:true, removed:mine.length }); }
+        if(mine.length) return json({ ok:true, already:true, id:mine[0].id });
+        const made = await trelloFetch(env, `/webhooks/`, { method:"POST", headers:{ "content-type":"application/json" },
+          body: JSON.stringify({ description:"마일스톤 보드 · 시네마 동기화", callbackURL: cb, idModel }) });
+        return json({ ok:true, id: made && made.id, idModel });
+      }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
+    }
     if(p === "/api/trello/hook" && request.method === "DELETE"){
       try{
         const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
-        for(const h of (hooks||[])) if(h && h.callbackURL === cb) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" });
+        const cineId = await cineRealBoardId(env);             // 시네마 웹훅은 남긴다(아래 /api/trello/cine/hook 으로 따로 관리)
+        for(const h of (hooks||[])) if(h && h.callbackURL === cb && h.idModel !== cineId) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" });
         return json({ ok:true });
       }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
     }
