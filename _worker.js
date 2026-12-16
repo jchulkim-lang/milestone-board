@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121636;
+const APP_BUILD = 2026121637;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -114,13 +114,28 @@ async function mineScanBoards(env, force){
     for(const b of boards){
       let lists, cards, mems;
       try{
-        [lists, cards, mems] = await Promise.all([
-          /* ⚠ 리스트는 **filter=all**. open 만 받으면 보관된 리스트에 남아 있는 열린 카드가
-             이름을 못 찾아 「(리스트 없음)」 으로 뭉친다(2026-11-23 실제로 16건). */
-          trelloFetch(env, `/boards/${b.id}/lists?fields=id,name,closed&filter=all`),
-          trelloFetch(env, `/boards/${b.id}/cards?fields=id,name,idList,idMembers,due,dueComplete,shortUrl&filter=open`),
-          trelloFetch(env, `/boards/${b.id}/members?fields=fullName,username`).catch(()=>[]),
-        ]);
+        if(b.key === "qa"){
+          /* ⚠⚠ QA 보드는 보드 전체 카드(/boards/{id}/cards)로 받지 않는다 (2026-12-16)
+             [stated] "지금 제 QA 일감을 봣는데, 제대로 갱신되고 있지 않은 것 같습니다"
+             QA 보드는 Closed·Resolved 리스트에 **열린 카드가 계속 쌓인다**(내 카드만 50건 중 24건이 Closed).
+             보드 전체를 한 번에 받으면 양이 너무 많아 최근 카드가 빠지거나 응답이 무거워진다.
+             → 리스트를 먼저 받고, **끝나지 않은(열린·완료 아닌) 리스트만** 리스트별로 받는다. 끝난 카드는 「내 일감」에서도 어차피 기본 숨김. */
+          [lists, mems] = await Promise.all([
+            trelloFetch(env, `/boards/${b.id}/lists?fields=id,name,closed&filter=all`),
+            trelloFetch(env, `/boards/${b.id}/members?fields=fullName,username`).catch(()=>[]),
+          ]);
+          const live = (lists||[]).filter(l => l && l.id && !l.closed && !mineDone(env, l.name)).slice(0, 20);
+          const per = await Promise.all(live.map(l => trelloFetch(env, `/lists/${l.id}/cards?fields=id,name,idList,idMembers,due,dueComplete,shortUrl,labels,dateLastActivity`).catch(() => [])));
+          cards = [].concat(...per);
+        } else {
+          [lists, cards, mems] = await Promise.all([
+            /* ⚠ 리스트는 **filter=all**. open 만 받으면 보관된 리스트에 남아 있는 열린 카드가
+               이름을 못 찾아 「(리스트 없음)」 으로 뭉친다(2026-11-23 실제로 16건). */
+            trelloFetch(env, `/boards/${b.id}/lists?fields=id,name,closed&filter=all`),
+            trelloFetch(env, `/boards/${b.id}/cards?fields=id,name,idList,idMembers,due,dueComplete,shortUrl&filter=open`),
+            trelloFetch(env, `/boards/${b.id}/members?fields=fullName,username`).catch(()=>[]),
+          ]);
+        }
       }catch(e){ out.boards.push({ key:b.key, name:b.name, error:String(e && e.message || e) }); continue; }
       const lname={}, lpos={}, lclosed={};
       (lists||[]).forEach((l,i)=>{ if(l && l.id){ lname[l.id]=(l.name||"")+(l.closed?" (보관됨)":""); lpos[l.id]=i;
@@ -136,7 +151,8 @@ async function mineScanBoards(env, force){
         mine.push({ id:c.id, b:b.key, n:c.name||"", l:ln, o:(lpos[c.idList]!==undefined?lpos[c.idList]:999), m:c.idMembers||[],
                     due:c.due?String(c.due).slice(0,10):"", u:c.shortUrl||"",
                     lc: !!lclosed[c.idList],
-                    done: !!c.dueComplete || mineDone(env, ln) });
+                    done: !!c.dueComplete || mineDone(env, ln),
+                    ...(b.key === "qa" ? { lb:(c.labels||[]).map(x => x && x.name || "").filter(Boolean), a:String(c.dateLastActivity||"").slice(0,10) } : {}) });
       });
       let nItems=0;
       if(b.chk){
@@ -1485,6 +1501,32 @@ async function handleApi(request, env, url, ctx){
      · 카드별 체크 항목 담당자(트렐로 멤버 id)만 돌려준다. 완료 여부는 따지지 않는다(배정만).
      · 사람 매칭용으로 users.trello_id(계정 연결) 를 이메일과 함께 준다 — 이름 매칭은 보조.
      · 요청 수: 마을을 열 때 1회(+ QA 상태 일감 목록이 바뀔 때). 폴링 없음. */
+  /* 🐞 QA 보드 일감 — 마을 캐릭터·펫의 무당벌레 (2026-12-16)
+     [stated] "QA Board에 일감들도 출력하고 싶어 … 무당벌레 QA 버튼을 누르면 우측에 모든 티켓들이 위로 쌓이는 형태 …
+              심각도 순서로 높은 심각도가 위로 … QA 카드는 감옥이랑 상관 없어. 마을에도 띄우고, 미니미에도"
+     = QA 보드에서 **join 된 멤버**(idMembers)별로, 끝나지 않은 리스트의 카드. 트렐로 계정 연결(users.trello_id)이 된 사람만.
+     스캔은 「내 일감」과 같은 3분 캐시(mineScanBoards)를 나눠 쓴다 — 사람이 늘어도 트렐로 호출은 그대로. */
+  if(p === "/api/village/bugs" && request.method === "GET"){
+    if(!trelloReady(env)) return json({ ok:false, reason:"not-configured" });
+    try{
+      const scan = await mineScanBoards(env, false);
+      const SEV = [["critical","치명",1],["major","주요",2],["minor","경미",3],["trivial","사소",4],["progress","진행",5],["머지","머지",6],["new","신규",7],["기타","기타",8],["cheat","치트",9]];
+      const sevOf = ln => { const n = String(ln || "").toLowerCase(); return SEV.find(x => n.includes(x[0])) || null; };
+      const byTid = {};
+      scan.cards.forEach(c => {
+        if(c.b !== "qa" || c.done || c.lc) return;
+        const sv = sevOf(c.l); if(!sv) return;                  // 이슈 아님·템플릿·구분선 등은 뺀다
+        const it = { id:c.id, n:c.n, u:c.u, t:sv[1], r:sv[2], l:c.l, ms:(c.lb||[]).filter(x => /^M\d+/i.test(x)).join(" "), a:c.a || "" };
+        (c.m || []).forEach(mid => { (byTid[mid] = byTid[mid] || []).push(it); });
+      });
+      const { results } = await env.DB.prepare("SELECT email,trello_id FROM users WHERE trello_id IS NOT NULL AND trello_id<>''").all();
+      const byEmail = {}, linked = [];
+      (results || []).forEach(r => { const e = String(r.email).toLowerCase(); linked.push(e);
+        const a = (byTid[r.trello_id] || []).slice().sort((x, y) => x.r - y.r || String(y.a).localeCompare(String(x.a)));
+        if(a.length) byEmail[e] = a.slice(0, 60); });
+      return json({ ok:true, at:scan.at, byEmail, linked });
+    }catch(e){ return json({ ok:false, reason:"scan", detail:String((e && e.message) || e).slice(0,300) }); }
+  }
   if(p === "/api/village/qa" && request.method === "GET"){
     if(!trelloReady(env)) return json({ ok:false, reason:"not-configured" });
     try{

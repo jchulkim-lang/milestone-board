@@ -230,7 +230,7 @@ const BUILD = Number("__APP_BUILD__") || 0;
 /* 🐾 데스크톱 펫 모드 — [stated] 2026-12-16 "현재 개발한 마을의 내 캐릭터가 윈도우 위에 떠있게 … 펫 표시 기능" (2안 = 윈도우 프로그램)
    펫 프로그램(BRPet.exe)은 투명 창에 /village?pet=1 을 띄우는 껍데기일 뿐 — 그림·규칙은 전부 이 파일이라 배포.bat 만으로 바뀐다.
    · 내 캐릭터 하나만 보인다(마을 규칙 그대로: 바쁨 동작·말풍선·감옥·나무 왕복 망치질)
-   · 요청: 10분에 1번(/api/state?v=, 바뀐 게 없으면 본문 없음) · 지시/일정변경 주기 갱신 안 함 · 창을 숨기면 0회
+   · 요청: 5분에 1번(/api/state?v=, 바뀐 게 없으면 본문 없음) · 지시/일정변경 주기 갱신 안 함 · 창을 숨기면 0회
    · 로그인: 90일짜리 읽기 전용 펫 토큰(/pet-link 에서 브라우저로 승인) */
 const PET = new URLSearchParams(location.search).has("pet");
 if(PET) document.documentElement.classList.add("pet");
@@ -316,7 +316,7 @@ async function boot(){
 function schedulePoll(){
   clearTimeout(pollT);
   if(blocked || document.hidden) return;                // 숨긴 탭 = 0회
-  const gap = PET ? 600000 : (Date.now() - lastInput > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
+  const gap = PET ? 300000 : (Date.now() - lastInput > IDLE_AFTER) ? POLL_IDLE : POLL_ACTIVE;
   pollT = setTimeout(async () => {
     try{
       const s = await api("/api/state?v=" + VERSION);
