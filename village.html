@@ -98,6 +98,12 @@ button,input{font:inherit}
 .tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
 .tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
 .tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
+.bugbtn{position:absolute;left:52px;top:46px;display:flex;align-items:center;gap:1px;cursor:pointer;z-index:3;filter:drop-shadow(1px 1px 0 rgba(29,20,8,.35))}
+.bugbtn i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
+.bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
+.bugcol{position:absolute;left:84px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;z-index:4}
+.bugcol .bub{max-width:186px;cursor:pointer}
+.bugcol .bub:hover{filter:brightness(1.06);outline:2px solid #fde047}
 .hb{position:absolute;left:58px;top:14px;text-align:center;font-size:10px;line-height:1.15;white-space:nowrap;background:#ffedd5;color:#7c2d12;border:2px dashed #c2410c;border-radius:3px;padding:0 5px;box-shadow:2px 2px 0 rgba(29,20,8,.3)}
 .hb .nm{font-size:12px;color:#c2410c}
 .dev{display:flex;gap:2px;padding:1px;background:#2a1a08;border-radius:2px}
@@ -307,7 +313,7 @@ async function boot(){
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
     try{ const a = await api("/api/avatars"); AVS = a.avatars || {}; }catch(e){ if(blocked) throw e; }
     await loadQa(true);
-    await loadOrders(); await loadSched();
+    await loadOrders(); await loadSched(); await loadBugs();
     $("#over").classList.remove("on");
     rebuild(true);
     schedulePoll();
@@ -671,6 +677,33 @@ const ordOpen = () => ORD.items.filter(o => !o.closed);
      ① Lab 본부 게시판 아래 「이번 주 일정 변경」 ② 이름표 「↻N」(이번 주 미룬 횟수) ③ 보드 Task 행 ↻ (index.html)
    · 리더 조정 = 바꾼 사람 권한이 매니저 이상. 불러오기 = 열 때 + 15분에 1번(보일 때만, 지시 3분 주기에 끼워서) — 보드 폴링에 얹지 않는다(얹으면 저장마다 D1 을 수백 행 읽는다) */
 let SCH = { items:[], at:0 };
+/* ===== 🐞 QA 보드 일감 (2026-12-16) =====
+   [stated] "QA Board에 일감들도 출력 … 무당벌레 QA 버튼을 누르면 우측에 모든 티켓들이 위로 쌓이는 형태 … 정렬은 심각도 순서로
+            높은 심각도가 위로 … 말풍선 머리 글자 좋습니다 … 열리고 닫을 수 있어야 … 감옥이랑 상관 없어 … 마을에도, 미니미에도"
+   · 데이터: GET /api/village/bugs (서버 3분 캐시 공유) — 열 때 + 15분마다. 트렐로 계정을 연결한 사람만 나온다.
+   · 바쁨 점수·감옥·말풍선 3개 규칙과 **무관** — 무당벌레 버튼과 펼친 목록으로만 보인다. */
+let BUGS = { at:0, by:{}, linked:[] };
+const BUGOPEN = new Set();
+async function loadBugs(){ try{ const j = await api("/api/village/bugs"); BUGS = j && j.ok ? { at:Date.now(), by:j.byEmail || {}, linked:j.linked || [] } : Object.assign(BUGS, { at:Date.now() }); }catch(e){ if(blocked) throw e; BUGS.at = Date.now(); } }
+const bugsOf = p => BUGS.by[String((p && p.email) || "").toLowerCase()] || [];
+const BUGC = { 치명:["#fee2e2","#7f1d1d","#dc2626"], 주요:["#ffedd5","#7c2d12","#ea580c"], 경미:["#fef9c3","#713f12","#ca8a04"], 사소:["#f3f4f6","#374151","#6b7280"],
+               진행:["#dbeafe","#1e3a8a","#2563eb"], 머지:["#ccfbf1","#134e4a","#0d9488"], 신규:["#f3e8ff","#4c1d95","#7c3aed"], 기타:["#f5f5f4","#44403c","#78716c"], 치트:["#f5f5f4","#44403c","#78716c"] };
+const LADY = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="4" r="2.6" fill="#1f1f1f"/><ellipse cx="8" cy="9.6" rx="6" ry="5.6" fill="#e11d48" stroke="#1f1f1f" stroke-width="1"/><path d="M8 4.4v10.6" stroke="#1f1f1f" stroke-width="1.2"/><circle cx="5" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="11" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="5.4" cy="11.8" r="1" fill="#1f1f1f"/><circle cx="10.6" cy="11.8" r="1" fill="#1f1f1f"/></svg>';
+function bugHtml(p){
+  const a = bugsOf(p); if(!a.length) return "";
+  const open = BUGOPEN.has(p.name);
+  return '<b class="bugbtn' + (open ? " on" : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + LADY + '<i>' + a.length + '</i></b>'
+    + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.기타;
+        return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
+}
+function bugClick(e){
+  const bb = e.target.closest(".bugbtn");
+  if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); return true; }
+  const bu = e.target.closest(".bugb[data-u]"); if(bu){ if(bu.dataset.u) window.open(bu.dataset.u); return true; }
+  return false;
+}
+function petBugSync(){}                                   // 펫 모드에서 덮어쓴다(창 크기)
+setInterval(() => { if(document.hidden || blocked || CITY || !M) return; if(Date.now() - BUGS.at > 15 * 60000) loadBugs().then(() => { if(M) renderLayer(); }); }, 60000);
 async function loadSched(){ try{ const j = await api("/api/village/sched?days=14"); SCH = { items:j.items || [], at:Date.now() }; }catch(e){ if(blocked) throw e; SCH.at = Date.now(); } }
 const schLeader = c => /^(manager|admin|master)$/.test(String(c.byRole || ""));
 const schKind = c => c.to === "미정" ? "미정으로" : c.to > c.from ? "연기" : "당김";
@@ -873,6 +906,7 @@ function renderLayer(){
       + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (schDelays(p).length ? '<b class="chg" title="이번 주 마감을 ' + schDelays(p).length + '번 미룸 — 눌러서 패널에서 보기">↻' + schDelays(p).length + '</b>' : "") + '</div>'
       + whyHtml(p)
       + handBadge(p)
+      + bugHtml(p)
       + (dev ? '<div class="dev">' + dev.h.st.map(x => '<span style="background:' + ({ done:"#22c55e", doing:"#3b82f6", todo:"#6b7280" }[x.s]) + '"></span>').join("") + '</div>' : "")
       + '</div>';
   });
@@ -943,7 +977,7 @@ function renderPanel(){
   B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
+$("#layer").addEventListener("click", e => { if(bugClick(e)) return; if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
@@ -1173,7 +1207,7 @@ function animate(t){
     if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".hmr"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "hmr"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
     if(atT){ const ac = el.querySelector(".hmr"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
-    el.style.zIndex = p.name === sel ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
+    el.style.zIndex = (p.name === sel || BUGOPEN.has(p.name)) ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }
@@ -1219,6 +1253,13 @@ html.pet.fold #petBar .i-open{display:block}
 html.pet.fold #layer .p.me > :not(.stack){display:none!important}
 html.pet.fold #petDrag{display:none!important}
 html.pet.fold #layer .p.me .stack{-webkit-app-region:drag;cursor:move}
+/* 🐞 펫에서 QA 목록 펼치기 — 본체(2026121606~)가 창을 넓혀 준다(rs). 오른쪽에 자리가 없으면 왼쪽으로 넓히고(bl) 목록도 왼쪽에 쌓는다 */
+html.pet .bugbtn,html.pet .bugcol,html.pet .bugcol *{-webkit-app-region:no-drag}
+html.pet .bugcol{max-height:calc((100vh - 60px) / 1.35);overflow-y:auto;overflow-x:hidden;padding-right:2px}
+html.pet.bugon.rs #layer .p.me{left:140px!important}
+html.pet.bugon.rs.bl #layer .p.me{left:calc(100% - 140px)!important}
+html.pet.bugon.bl .bugcol{left:auto;right:84px;align-items:flex-end}
+html.pet.bugon:not(.rs) .bugcol{left:-46px;bottom:128px;max-height:calc((100vh - 220px) / 1.35)}
 html.pet.fold #layer .p.me .bub{max-width:186px}   /* 접으면 자리가 남으니 일감 이름을 더 길게(×1.35 확대 = 창 폭 안) */
 html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
 html.pet #petMsg a{color:#fde047}
@@ -1240,6 +1281,17 @@ function petFold(){
   $("#petFold").title = PETFOLD ? "캐릭터 펼치기" : "캐릭터 접기 — 일감(말풍선)만 보기";
   sel = PETFOLD ? petMeName() : ""; if(M) renderLayer();
 }
+let PETBUG_WANT = false, PETBUG_ON = null; try{ PETBUG_WANT = localStorage.getItem("brpet_bug") === "1"; }catch(_){}
+function petBugOpen(){ const n = petMeName(); const me = n && M && M.people.find(p => p.name === n); return !!me && BUGOPEN.has(n) && bugsOf(me).length > 0; }
+petBugSync = async function(){
+  const n = petMeName(); if(n){ PETBUG_WANT = BUGOPEN.has(n); try{ localStorage.setItem("brpet_bug", PETBUG_WANT ? "1" : "0"); }catch(_){} }
+  const on = petBugOpen(); if(on === PETBUG_ON) return; PETBUG_ON = on;
+  document.documentElement.classList.toggle("bugon", on);
+  if(window.brpet && window.brpet.resize){
+    let r = null; try{ r = await window.brpet.resize(on ? 560 : 280, on ? 640 : 360); }catch(_){}
+    document.documentElement.classList.toggle("rs", on); document.documentElement.classList.toggle("bl", !!(on && r && r.side === "left"));
+  }
+};
 function petOpen(){ window.open(location.origin + "/village?lab=" + encodeURIComponent(LAB_ROOT_NAME || "")); }
 function petLinkUi(msg){
   over((msg ? msg + "<br>" : "") + '🐾 보드 계정과 아직 연결되지 않았습니다.<br><button id="petLinkBtn" style="margin-top:8px;font-size:13px;padding:5px 14px;background:#fde047;border:0;border-radius:4px;cursor:pointer;font-weight:700">계정 연결</button><br><span style="font-size:11px;color:#c9b48a">브라우저가 열리면 「연결」을 눌러 주세요 (보드에 로그인된 브라우저)</span>');
@@ -1260,6 +1312,8 @@ if(PET){
      앞에 있는 no-drag 를 덮는다 — 끌기 원(#petDrag)이 body 맨 끝에 있어 버튼·이름표의 no-drag 를 지웠다. → 끌기 원을 body 맨 앞으로 */
   document.body.prepend($("#petDrag"));
   if(PETFOLD) document.documentElement.classList.add("fold");
+  /* 무당벌레 펼침 상태를 기억했다가 다시 켠다 · 티켓이 0건이 되면 창을 원래 크기로 */
+  setInterval(() => { if(!M) return; const n = petMeName(); if(PETBUG_WANT && n && !BUGOPEN.has(n)){ BUGOPEN.add(n); renderLayer(); } petBugSync(); }, 1000);
   { const sb = petShellBuild(); if(sb != null && sb < PET_SHELL_MIN) $("#petUpd").classList.add("on"); }
   document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petFold") petFold(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
@@ -1273,7 +1327,7 @@ if(PET){
     bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px"; }, 250);
   /* 잡을 영역을 껍데기에 알려 준다(펫 빌드 2026121603~) — 판정은 껍데기가 커서 위치로 한다. 뒤에 다른 창이 있어도 캐릭터가 눌린다 */
   setInterval(() => { if(!window.brpet || !window.brpet.setHit) return; const R = [];
-    document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #petBar, #petDrag.on, #over.on > div, #petMsg, #petUpd.on").forEach(el => {
+    document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #layer .p.me .bugbtn, #layer .p.me .bugcol, #petBar, #petDrag.on, #over.on > div, #petMsg, #petUpd.on").forEach(el => {
       const r = el.getBoundingClientRect(); if(r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none") R.push([Math.round(r.left) - 2, Math.round(r.top) - 2, Math.round(r.width) + 4, Math.round(r.height) + 4]); });
     window.brpet.setHit(R); }, 200);
   document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg, #petUpd"); if(window.brpet && !window.brpet.setHit && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
