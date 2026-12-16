@@ -188,12 +188,19 @@ const BUILD = Number("__APP_BUILD__") || 0;
 /* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — 워커·index.html 의 VILLAGE_LABS 와 같은 목록.
    [stated] "클라이언트 lab에서도 사용하고 싶다는데 … 나는 관리자라서 그것도 들어갈 수 있어야하고 클라이언트 Lab lead는 지시할 수 있어야되"
    → 주소 ?lab=<Lab 이름>. 소속 Lab 만 열리고, 마스터·부관리자는 모든 Lab 을 고를 수 있다. */
-const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];
+/* 시네마 마을(2026-12-16) — [stated] "이 기반으로 시네마 마을도 만들어주세요" (분류 「시네마」 = 트렐로 시퀀스 제작 보드)
+   말풍선은 부서 일정이 아니라 **시네마 Task 의 카드 멤버**로 뜬다(아래 addCine). */
+const CINE_LAB = "시네마 Production Lab";
+/* 명부에 Lab 직속으로 안 잡힌 Lab Lead (워커 VILLAGE_LEAD_EXTRA 와 같은 목록) — Lab 본부 집에 산다
+   [stated] 2026-12-16 "현재 시네마 lab lead는 이동준입니다." */
+const VILLAGE_LEAD_EXTRA = { "시네마 Production Lab":["samryudan@vicgamestudios.com"] };
+const isCineLab = () => LAB_ROOT_NAME === CINE_LAB;
 /* 모든 마을을 볼 수 있는 상위 직책자 — 역할(권한)과 무관하게 이메일로 연다. index.html 의 VILLAGE_ALL 과 같은 목록.
    [stated] 2026-12-16 "상위 직책자인 본부장님 이동준도 특별하게 모든 마을을 볼 수 있도록" */
 const VILLAGE_ALL = ["samryudan@vicgamestudios.com"];   // 이동준 (BR Studio 총괄PD)
 let LAB_ROOT_NAME = VILLAGE_LABS[0];
-const labShort = n => String(n || "").replace(/^BR\s*/, "").replace(/\s*Lab$/, "").trim();
+const labShort = n => n === CINE_LAB ? "시네마" : String(n || "").replace(/^BR\s*/, "").replace(/\s*Lab$/, "").trim();
 const POLL_ACTIVE = 20000, POLL_IDLE = 60000, IDLE_AFTER = 5 * 60000, TICK = 3000;
 const VOLW = { xl:3, l:2, m:1, s:0.5 };                 // [stated] 바쁨 = 볼륨 가중 점수
 const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" : "run";
@@ -241,7 +248,7 @@ async function boot(){
     }
     const want = new URLSearchParams(location.search).get("lab");
     LAB_ROOT_NAME = allowed.includes(want) ? want : (mine[0] || allowed[0]);
-    { const tt = LAB_ROOT_NAME.replace(/^BR\s*/, "") + " 마을"; document.title = tt; $("#labTitle").textContent = tt; }
+    { const tt = (isCineLab() ? "시네마 Lab" : LAB_ROOT_NAME.replace(/^BR\s*/, "")) + " 마을"; document.title = tt; $("#labTitle").textContent = tt; }
     if(allowed.length > 1){
       const sl = $("#labSel"); sl.style.display = "";
       sl.innerHTML = allowed.map(n => '<option value="' + esc(n) + '"' + (n === LAB_ROOT_NAME ? " selected" : "") + '>' + esc(labShort(n)) + '</option>').join("");
@@ -289,9 +296,10 @@ function roster(){
   const rid = labRootId(); if(!rid) return null;
   const isLead = id => /lead|리드|셀장|팀장/i.test(String((ORG.users[id] || {}).resp || ""));
   const P = id => ({ name:(ORG.users[id] || {}).name || "", lead:isLead(id), email:(ORG.users[id] || {}).email || "" });
-  const lead = (ORG.byId[rid].members || []).map(P).filter(m => m.name).map(m => (m.lead = true, m));
+  const extraIds = (VILLAGE_LEAD_EXTRA[LAB_ROOT_NAME] || []).map(e => Object.keys(ORG.users).find(id => String(ORG.users[id].email || "").toLowerCase() === e)).filter(Boolean);
+  const lead = Array.from(new Set((ORG.byId[rid].members || []).concat(extraIds))).map(P).filter(m => m.name).map(m => (m.lead = true, m));
   const cells = (ORG.kids[rid] || []).map(d => {
-    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^(기획|클라이언트)\s*/, "").replace(/\s*Cell$/, "").trim();
+    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^(기획|클라이언트|시네마)\s*/, "").replace(/\s*Cell$/, "").trim();
     const ms = [...ORG.sub(d.id)].map(P).filter(m => m.name);
     ms.sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
     return { id:d.id, short, color:CELL_COLOR[short] || "", members:ms };
@@ -370,6 +378,7 @@ function model(){
   const lab = (LAB_ROOT_NAME === "BR 기획 1 Lab" && STATE.labPlan && STATE.labPlan.items || []).filter(it => it && it.who && YMD.test(it.sd || "") && YMD.test(it.ed || ""));
   const people = [];
   const add = (m, cell) => {
+    if(isCineLab()) return addCine(m, cell);
     if(cell === "QA") return addQa(m, cell);
     const name = m.name, items = [], seen = new Set();
     // ① Lab 일정 — 오늘이 막대 안
@@ -425,13 +434,31 @@ function model(){
     people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, qa:true,
                   qaStat: "이 마일스톤 개발 · QA 검증 " + qaAll.length + "건 · 이 중 QA 체크리스트 담당이 없는 카드 " + qaNone + "건", qaNote: QAI.ok === false ? "트렐로 카드를 읽지 못했습니다" : !tid ? "트렐로 계정을 찾지 못했습니다 — 보드 「🙋 내 일감」에서 계정 연결" : "" });
   };
+  /* ===== 시네마 마을 규칙 (2026-12-16) =====
+     보드 분류 「시네마」 Task(트렐로 시퀀스 제작 보드에서 자동 등록) 중 **카드 멤버에 그 사람**이 있고,
+     진행 리스트(레이아웃·연출/애니메이션 제작·이펙트)에 있는 것. 날짜가 없으므로 마감 경고 대신
+     **2주 넘게 카드 활동이 없으면 P3 「정체」**. 마일스톤 라벨이 없는 카드(미지정)는 어느 마일스톤을 골라도 함께 보인다. */
+  const addCine = (m, cell) => {
+    const name = m.name, items = [];
+    (STATE.tasks || []).forEach(t => {
+      if(!cineLive(t) || !(t.cineMembers || []).includes(name)) return;
+      const idle = cineIdle(t, today), stale = idle != null && idle >= 14;
+      items.push({ t, src:"cine", sd:"", ed:"", diff:"", idle, tier:stale ? 3 : 5, left:999, hot:false });
+    });
+    items.sort((a, b) => a.tier - b.tier || (b.idle || 0) - (a.idle || 0));
+    const q = items.map(x => ({ tier:x.tier, hot:false, dd:-(x.idle || 0), task:x.t.id, t:short(x.t.name) + " · " + cineStage(x.t) + (x.tier === 3 ? " · " + x.idle + "일 정체" : "") }));
+    const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
+    people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, cine:true });
+  };
   R.lead.forEach(m => add(m, "hq"));
   R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
   // 조립 나무: 보드 「마일스톤 탭」과 같은 범위 — 그 마일스톤의 **개발 분류** 일감 전부(트렐로 유무 무관, msTasksOf 와 동일).
   // 「전체」면 자유가 아닌 마일스톤에 들어간 개발 일감 전부. 완료 = 보드 상태의 done(QA 중은 미완료).
   const fin = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done); };
   const liveMs = new Set((STATE.milestones || []).filter(m => m && !m.free).map(m => m.id));
-  const scope = (STATE.tasks || []).filter(t => t && t.track === "개발" && (MS ? t.milestoneId === MS : liveMs.has(t.milestoneId)));
+  // 시네마 마을: 나무 = 시네마 Task(숨김 제외) 중 고른 마일스톤 + 미지정, 완료 = 트렐로 「시퀀스·다이얼로그 완료」로 옮긴 것
+  const scope = isCineLab() ? (STATE.tasks || []).filter(t => t && t.track === "시네마" && !t.cineOut && !t.trelloClosed && cineInMs(t))
+    : (STATE.tasks || []).filter(t => t && t.track === "개발" && (MS ? t.milestoneId === MS : liveMs.has(t.milestoneId)));
   const done = scope.filter(fin).length, msObj = (STATE.milestones || []).find(m => m && m.id === MS);
   const tree = { total:scope.length, done, stage:stageOf(done, scope.length), scope: msObj ? (msObj.name || "마일스톤") : "전체 마일스톤" };
   return { today, R, people, tree, labCount:people.filter(p => p.fromLab).length };
@@ -457,6 +484,12 @@ async function loadQa(force){
   catch(e){ if(blocked) throw e; QAI = { ok:false, cards:{}, members:[], links:{} }; }
   return true;
 }
+/* 시네마 헬퍼 */
+const cineFree = id => !!((STATE.milestones || []).find(m => m && m.id === id && m.free));
+const cineInMs = t => !MS || t.milestoneId === MS || cineFree(t.milestoneId);
+const cineLive = t => t && t.track === "시네마" && !t.cineOut && !t.trelloClosed && !isDoneT(t) && cineInMs(t);
+const cineIdle = (t, today) => { const d = new Date(t.trelloActivity || ""); return isNaN(d) ? null : dd(today, ymd(d)); };
+const cineStage = t => ({ "연출 / 애니메이션 제작":"연출·애니" }[t.status] || t.status || "");
 function short(n){ n = String(n || ""); const m = n.match(/^(#\S+\s*)?(\[[^\]]*\]\s*)?(.*)$/); const body = (m && m[3]) || n; return body.length > 22 ? body.slice(0, 22) + "…" : body; }
 
 /* ---------------- 배치(인원 기반) ---------------- */
@@ -827,7 +860,7 @@ function ordOpenModal(){
     + ps.filter(p => p.email && pEmail(p) !== myEmail()).map(p => '<button type="button" data-em="' + esc(pEmail(p)) + '" class="' + (ordSel.has(pEmail(p)) ? "on" : "") + '">' + esc(p.name) + '</button>').join("") + '</div></div>').join(""); };
   drawTo();
   $("#ordTo").onclick = e => { const x = e.target.closest("[data-em]"); if(!x) return; const em = x.dataset.em; ordSel.has(em) ? ordSel.delete(em) : ordSel.add(em); drawTo(); };
-  const ts = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t)).sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+  const ts = (STATE.tasks || []).filter(t => t && (isCineLab() ? cineLive(t) : (inMs(t) && !isDoneT(t) && t.track !== "시네마"))).sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
   $("#ordTask").innerHTML = '<option value="">없음</option>' + ts.map(t => '<option value="' + esc(t.id) + '">' + esc(short(t.name)) + '</option>').join("");
   $("#ordText").value = ""; $("#ordDue").value = "";
   $("#ordM").classList.add("on"); setTimeout(() => $("#ordText").focus(), 50);
@@ -945,7 +978,7 @@ function renderLayer(){
   { const r = roofOf("hq"); html += '<div class="sign px" style="left:' + r.x + 'px;top:' + r.y + 'px"><i style="background:#a78bfa"></i>Lab 본부</div>'; }
   { const T = M.tree, gx = L.cx, gy = treeGround();
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
-    html += '<div class="gate px" title="' + esc(T.scope) + ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">조립 나무 · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
+    html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
   html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 오늘 일 없음</span><span>서성임 = 가벼움</span><span>걸어다님 = 보통</span><span style="color:#fdba74">제자리 질주 · 땀 = 바쁨(볼륨 점수 3+)</span><span>바쁨 점수 = 특대 3 · 대 2 · 중 1 · 소 0.5</span></div>';
   M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
@@ -956,6 +989,17 @@ function renderLayer(){
 function renderPanel(){
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   const B = $("#pbody");
+  if(tab === "r" && isCineLab()){
+    B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">시네마 마을 말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = 보드 분류 <b style="color:#fcd34d">「시네마」</b> 일감(트렐로 「Project_R [시퀀스 제작]」 보드) 중 <b style="color:#fcd34d">진행 리스트</b>(레이아웃 · 연출 / 애니메이션 제작 · 이펙트)에 있고 <b style="color:#fcd34d">카드 멤버</b>에 그 사람이 들어간 것. 완료 리스트로 옮기면 사라집니다. 마일스톤 라벨이 없는 카드는 어느 마일스톤을 골라도 함께 보입니다. 3개까지 동시에, 넘치면 3초마다 아래에서 올라옵니다.</div>'
+      + '<div class="rule"><b style="background:' + TIER[3].bg + '">P3</b><div><div>정체</div><div style="color:#a8977a">트렐로 카드에 2주(14일) 넘게 활동이 없음 — 맨 위</div></div></div>'
+      + '<div class="rule"><b style="background:' + TIER[5].bg + '">P5</b><div><div>진행 중</div><div style="color:#a8977a">나머지 진행 카드 (리스트 단계 표시)</div></div></div>'
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
+      + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#16a34a">나무</b><div><div>시네마 나무</div><div style="color:#a8977a">고른 마일스톤(+미지정) 시네마 일감 중 완료 리스트로 옮긴 비율로 자랍니다.</div></div></div>'
+      + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
+      + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
+      + '<div style="color:#a8977a">점수 = 진행 카드의 볼륨 합 (특대 3 · 대 2 · 중 1 · 소 0.5, 기본 소)</div>';
+    return;
+  }
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">오늘 Lab 일정 막대 안의 트렐로 일감</b>. 그 사람이 오늘 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
       + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
@@ -972,14 +1016,14 @@ function renderPanel(){
   const T = n => TIER[n];
   let h = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="px" style="font-size:21px;color:#fbe7b5">' + esc(p.name) + '</span><span style="font-size:11px;padding:2px 7px;border-radius:3px;background:' + cell.color + ';color:#1d1408">' + esc(cell.short) + '</span><span style="font-size:12px;color:#fdba74">' + MODE_TXT[p.mode] + '</span></div>';
   h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>오늘 일감</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
-  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">오늘 하는 Task</span><span style="font-size:11px;color:#8b7d64">' + (p.cine ? "시네마 보드 · 카드 멤버" : p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
   h += ordPanelHtml(p);
   if(p.qa) h += '<div style="font-size:11px;color:#a8977a">' + esc(p.qaStat) + '</div>';
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
-  if(!p.items.length) h += '<div class="empty">' + (p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
+  if(!p.items.length) h += '<div class="empty">' + (p.cine ? "진행 리스트에 멤버로 들어간 시네마 카드가 없습니다." : p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
   p.items.forEach(x => {
     h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">P' + x.tier + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
-      + '<div class="meta">' + (x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
+      + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
   });
   if(p.planned.length){
     h += '<div class="px" style="font-size:14px;color:#93c5fd;margin-top:4px">내가 기획한 일감 · 개발 현황</div>';

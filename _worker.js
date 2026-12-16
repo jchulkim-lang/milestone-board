@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121614;
+const APP_BUILD = 2026121616;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1079,8 +1079,11 @@ async function cineImportAll(env, who, dry){
    [stated] 2026-12-16 "지시는 우선 저만 쓸 수 있게 … 추후에 셀 리드도 영역을 넓히도록" → 하위 Cell 사람은 포함하지 않는다.
    org.json 은 정적 파일이라 ASSETS 로 읽고 10분 캐시(Promise 가 아니라 결과 객체만 — mineBusy 사고 참고). */
 /* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — village.html · index.html 의 VILLAGE_LABS 와 같은 목록 */
-const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];   // 2026-12-16 시네마 추가
 const vLab = x => VILLAGE_LABS.includes(String(x||"")) ? String(x) : VILLAGE_LABS[0];   // 옛 지시(lab 없음) = 기획 1 Lab
+/* 명부에 Lab 직속으로 안 잡힌 Lab Lead — 이메일로 지정 (village.html 의 VILLAGE_LEAD_EXTRA 와 같은 목록)
+   [stated] 2026-12-16 "현재 시네마 lab lead는 이동준입니다." */
+const VILLAGE_LEAD_EXTRA = { "시네마 Production Lab":["samryudan@vicgamestudios.com"] };
 let VLEAD = { at:0, map:{} };
 /* 그 Lab 부서에 **직접** 속한 사람 = 그 Lab 의 Lead (Cell 사람은 아님) */
 async function villageLeads(env, url, lab){
@@ -1091,7 +1094,15 @@ async function villageLeads(env, url, lab){
       const byId = {}; ((o && o.users) || []).forEach(u => { byId[u.id] = u; });
       const map = {};
       VILLAGE_LABS.forEach(nm => { const d = o && (o.depts||[]).find(x => x && x.name === nm);
-        map[nm] = ((d && d.members) || []).map(id => String((byId[id]||{}).email||"").toLowerCase()).filter(Boolean); });
+        let ids = (d && d.members) || [];
+        /* Lab 부서에 직접 속한 사람이 없으면(시네마 Production Lab — 2026-12-16 명부 기준 0명)
+           하위 Cell 의 Lead(직책 resp 에 Lead/리드)가 지시를 쓴다 — 아무도 못 쓰는 게시판이 되지 않게 */
+        const extra = VILLAGE_LEAD_EXTRA[nm] || [];
+        if(d && !ids.length && !extra.length){
+          const kids = (o.depts||[]).filter(x => x && x.parentId === d.id);
+          ids = kids.flatMap(k => k.members || []).filter(id => /lead|리드|셀장|팀장/i.test(String((byId[id]||{}).resp||"")));
+        }
+        map[nm] = Array.from(new Set(ids.map(id => String((byId[id]||{}).email||"").toLowerCase()).filter(Boolean).concat(extra.map(e => e.toLowerCase())))); });
       VLEAD = { at:Date.now(), map };
     }catch(_){}
   }
