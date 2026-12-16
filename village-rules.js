@@ -93,8 +93,14 @@ function roster(){
 }
 
 /* ---------------- 오늘 하는 일 (규칙) ---------------- */
-// 보드와 같은 판정: 트랙별 상태 목록의 done 플래그 + 보드 Lab 화면과 같은 「QA·검증」 숨김(labPickHide)
-const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done) || /qa|검증/i.test(String(t.status || "")); };
+/* 보드와 같은 판정: 트랙별 상태 목록의 done 플래그 + QA 단계(일반 말풍선에서는 빼고 QA Cell 규칙으로 따로 본다)
+   ⚠⚠ **「검증」을 완료로 보면 안 된다** (2026-12-16 제보: "조립1에 배치돼 있고 12/16 마감인데 마을에 안 보인다").
+   예전엔 `/qa|검증/i` 였는데 보드의 **「검증 및 조립」은 조립이 한창인 단계**다 — 그 상태로 넘어간 일감이
+   통째로 마을에서 사라져 **조립 담당이 아무 데도 안 보였다**(M11 2건·M12 14건 규모).
+   ⚠ 똑같은 함정을 2026121606 에 QA 쪽에서 한 번 밟고 `isQaStage` 만 고쳤는데 여기가 남아 있었다.
+     → 이제 **판정을 `isQaStage` 하나로 모은다.** 「QA」가 들어간 이름만 QA 단계다. 규칙을 두 곳에 두지 말 것. */
+const isQaName = s => /qa/i.test(String(s || ""));
+const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done) || isQaStage(t); };
 let MS = null;                                          // 선택한 마일스톤 id ("" = 전체). null = 아직 안 정함 → 진행 중인 것
 const inMs = t => !MS || t.milestoneId === MS;
 const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t) && inMs(t);
@@ -169,21 +175,26 @@ function model(){
     if(isCineLab()) return addCine(m, cell);
     if(cell === "QA") return addQa(m, cell);
     const name = m.name, items = [], seen = new Set();
-    // ① Lab 일정 — 오늘이 막대 안
+    /* ① 보드(마일스톤 웹뷰)가 **먼저**다 — [stated] 2026-12-16 "보드를 우선순위로 잡아주세요"
+       ⚠⚠ 예전엔 Lab 일정이 먼저였고 **Lab 배치가 하나라도 있으면 보드를 아예 안 봤다**(`if(!fromLab)`).
+         그런데 **조립 일감은 Lab 일정(labPlan)에 없다** — Lab 일정은 기획 1 Lab 자체 배치다.
+         그래서 기획자가 Lab 배치를 들고 있으면 그 사람의 **보드 조립 일감이 영영 안 보였다**
+         (2026-12-16 제보 「전문구 조립1 12/16 마감인데 마을에 없다」의 두 번째 원인).
+       이번 주 안에 시작한 그 사람 부서 칸(완료 아닌 것) 전부. 같은 일감이면 **보드 날짜가 이긴다.** */
+    (STATE.tasks || []).forEach(t => {
+      if(!visible(t) || seen.has(t.id)) return;
+      const r = boardRanges(t, name).find(r => r.sd <= wkSun);           // 이번 주 안에 시작(이미 시작·지남 포함)
+      if(!r) return;
+      seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" });
+    });
+    /* ② 🧪 Lab 일정 — **보드에 없는 배치만** 보충한다(기획 1 Lab 전용).
+       Lab 에만 있는 배치를 잃지 않으면서, 겹치는 일감은 보드 값을 쓴다. */
     lab.filter(it => it.who === name && it.sd <= wkSun && wkMon <= it.ed).forEach(it => {
       const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id) || myPartDone(t, name)) return; seen.add(t.id);
       const diff = labDiffOf(t, name, it.ed);
       items.push({ t, src:"lab", sd:it.sd, ed:it.ed, diff });
     });
-    // ② 보드 자동 보충 — Lab 배치가 오늘 하나도 없을 때만
-    const fromLab = items.length > 0;
-    if(!fromLab) (STATE.tasks || []).forEach(t => {
-      if(!visible(t) || seen.has(t.id)) return;
-      const r = boardRanges(t, name).find(r => r.sd <= wkSun);           // 이번 주 안에 시작(이미 시작·지남 포함)
-      if(!r) return;
-      if(r.ed < today){ seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" }); return; }
-      seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" });
-    });
+    const fromLab = items.some(x => x.src === "lab");       /* Lab 배치가 섞여 있는가(화면 꼬리표용) */
     // ④ 일정 미정 — [stated] 2026-12-16 "일정 미정 드러나게 하는 것 좋은 생각" (감옥은 마감이 있어야만 가므로, 일정을 비워 두는 쪽이 유리하지 않게)
     //    담당 부서 칸이 켜져 있고 「일정 미정」(sched===false)인데 완료가 아닌 일감. 고른 마일스톤·트렐로 카드 있는 것만(다른 말풍선과 같은 범위)
     (STATE.tasks || []).forEach(t => {
@@ -269,7 +280,7 @@ function model(){
 /* QA 단계 = 보드 트랙 상태 이름에 QA·검증이 들어가고 완료가 아닌 것 (보드 qaStageOf 규칙 1과 같은 이름 규칙) */
 /* ⚠ 「QA」가 들어간 상태만. 2026-12-16 사고: /qa|검증/ 로 잡았더니 「검증 및 조립」(조립 단계) 46건까지 QA 로 들어가 유영호 39건이 떴다. */
 /* [stated] "개발 보드에서 해당 마일스톤의 QA 검증 단계에 있는 task에 연결된 트렐로의 join된 member만" → 개발 분류만 */
-const isQaStage = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return t.track === "개발" && /qa/i.test(String(t.status || "")) && !(l && l.done); };
+const isQaStage = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return t.track === "개발" && isQaName(t.status) && !(l && l.done); };
 let QAI = { ok:null, cards:{}, members:[], links:{} }, QAKEY = "";
 const qaNorm = x => String(x || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[\s()[\]{}·.\-_]/g, "");
 function qaTrelloId(m){
