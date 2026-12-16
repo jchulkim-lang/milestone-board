@@ -99,18 +99,18 @@ button,input{font:inherit}
 .tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
 .tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
 .tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
-.aura{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);pointer-events:none;z-index:0;width:64px;height:40px}
+.aura{position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);pointer-events:none;z-index:0;width:40px;height:28px}
+.bugbtn > svg,.bugbtn > i{position:relative;z-index:1}
 .aura i{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:50% 50% 12% 12%/70% 70% 20% 20%;transform-origin:50% 100%;
   background:radial-gradient(ellipse at 50% 100%,rgba(255,250,200,.95) 0,rgba(253,224,71,.85) 22%,rgba(251,146,60,.65) 48%,rgba(239,68,68,.25) 68%,rgba(239,68,68,0) 78%);
   mix-blend-mode:screen;animation:aura .42s ease-in-out infinite alternate}
 .aura i:nth-child(2){left:-10px;right:30px;height:80%;animation-duration:.35s;animation-delay:-.2s}
 .aura i:nth-child(3){left:30px;right:-10px;height:86%;animation-duration:.5s;animation-delay:-.1s}
-.aura.a2{width:84px;height:66px}.aura.a3{width:104px;height:100px}
+.aura.a2{width:52px;height:42px}.aura.a3{width:66px;height:62px}
 .aura.a2 i{animation-duration:.3s}.aura.a3 i{animation-duration:.22s;background:radial-gradient(ellipse at 50% 100%,#fff 0,rgba(254,240,138,.95) 20%,rgba(250,204,21,.8) 42%,rgba(249,115,22,.5) 62%,rgba(239,68,68,0) 80%)}
 @keyframes aura{0%{transform:scaleY(.82) scaleX(1.04);opacity:.75}100%{transform:scaleY(1.08) scaleX(.94);opacity:1}}
-.body .spr{z-index:1}
 .bugbtn{position:absolute;left:52px;top:46px;display:flex;align-items:center;gap:1px;cursor:pointer;z-index:3;filter:drop-shadow(1px 1px 0 rgba(29,20,8,.35))}
-.bugbtn i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
+.bugbtn > i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
 .bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
 .bugcol{position:absolute;left:84px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;z-index:4}
 .bugcol .bub{max-width:186px;cursor:pointer}
@@ -715,7 +715,8 @@ const LADY = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"
 function bugHtml(p){
   const a = bugsOf(p); if(!a.length) return "";
   const open = BUGOPEN.has(p.name);
-  return '<b class="bugbtn' + (open ? " on" : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + LADY + '<i>' + a.length + '</i></b>'
+  /* [stated] 2026-12-16 "캐릭터 발판 자체에 연출이 나오는데 이걸 qa 버튼에다가 반영" — 불꽃은 발밑이 아니라 무당벌레 버튼 뒤에서 */
+  return '<b class="bugbtn' + (open ? " on" : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + auraHtml(p) + LADY + '<i>' + a.length + '</i></b>'
     + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.Etc;
         return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
 }
@@ -952,7 +953,7 @@ function renderLayer(){
     html += '<div class="p' + (PET && String(p.email || "").toLowerCase() === String((ME || {}).email || "").toLowerCase() ? " me" : "") + (k === "jail" ? " jailed" : "") + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
       + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
-      + '<div class="body">' + auraHtml(p) + '<div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
+      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
       + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (schDelays(p).length ? '<b class="chg" title="이번 주 마감을 ' + schDelays(p).length + '번 미룸 — 눌러서 패널에서 보기">↻' + schDelays(p).length + '</b>' : "") + '</div>'
       + whyHtml(p)
@@ -971,7 +972,7 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fca5a5">🐞 = QA 보드 내 티켓(누르면 펼침) · 많을수록 발밑이 불타오름</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fca5a5">🐞 = QA 보드 내 티켓(누르면 펼침) · 많을수록 버튼이 불타오름</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   $("#layer").innerHTML = html;
   if(BUGOPEN.size) bugColFix();
   drawTree($("#tree"), M.tree.stage);
