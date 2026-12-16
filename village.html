@@ -189,6 +189,9 @@ const BUILD = Number("__APP_BUILD__") || 0;
    [stated] "클라이언트 lab에서도 사용하고 싶다는데 … 나는 관리자라서 그것도 들어갈 수 있어야하고 클라이언트 Lab lead는 지시할 수 있어야되"
    → 주소 ?lab=<Lab 이름>. 소속 Lab 만 열리고, 마스터·부관리자는 모든 Lab 을 고를 수 있다. */
 const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+/* 모든 마을을 볼 수 있는 상위 직책자 — 역할(권한)과 무관하게 이메일로 연다. index.html 의 VILLAGE_ALL 과 같은 목록.
+   [stated] 2026-12-16 "상위 직책자인 본부장님 이동준도 특별하게 모든 마을을 볼 수 있도록" */
+const VILLAGE_ALL = ["samryudan@vicgamestudios.com"];   // 이동준 (BR Studio 총괄PD)
 let LAB_ROOT_NAME = VILLAGE_LABS[0];
 const labShort = n => String(n || "").replace(/^BR\s*/, "").replace(/\s*Lab$/, "").trim();
 const POLL_ACTIVE = 20000, POLL_IDLE = 60000, IDLE_AFTER = 5 * 60000, TICK = 3000;
@@ -229,7 +232,7 @@ async function boot(){
     const r = await fetch("/org.json?v=" + BUILD, { credentials:"same-origin" });
     if(!r.ok) throw new Error("org.json " + r.status);
     ORG = orgIndex(await r.json());
-    const my = String(ME.email || "").toLowerCase(), admin = ME.role === "master" || ME.role === "admin";
+    const my = String(ME.email || "").toLowerCase(), admin = ME.role === "master" || ME.role === "admin" || VILLAGE_ALL.includes(my);
     const memberOf = nm => { const d = ORG.depts.find(x => x.name === nm); return !!d && [...ORG.sub(d.id)].some(id => String((ORG.users[id] || {}).email || "").toLowerCase() === my); };
     const mine = VILLAGE_LABS.filter(memberOf), allowed = admin ? VILLAGE_LABS.slice() : mine;
     if(!allowed.length){

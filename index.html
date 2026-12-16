@@ -9913,6 +9913,8 @@ function labCanSee(){
 /* 🏘 Lab 마을은 여러 Lab 이 쓴다(2026-12-16 클라이언트 Lab 추가) — 마을이 지원하는 Lab 어디든 소속이면 보인다.
    ⚠ village.html 의 VILLAGE_LABS · 워커의 VILLAGE_LABS 와 같은 목록. 🧪 Lab 일정(labBtn)은 기획 1 Lab 전용 그대로. */
 const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+/* 소속과 무관하게 모든 마을을 보는 상위 직책자 — village.html 의 VILLAGE_ALL 과 같은 목록 (2026-12-16 본부장 이동준) */
+const VILLAGE_ALL = ["samryudan@vicgamestudios.com"];
 let vilSeen = null;
 function labSyncBtn(){
   const b=document.getElementById("labBtn"); if(b) b.style.display = labCanSee() ? "" : "none";
@@ -9924,7 +9926,7 @@ async function labProbe(){
   try{ await orgLoad(); }catch(_){ labSeen=false; labSyncBtn(); return; }
   const rid = labRootId(), me = String((window.APP_USER||{}).email||"").toLowerCase();
   labSeen = !!(rid && me && [...ORG.sub(rid)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me));
-  vilSeen = !!me && VILLAGE_LABS.some(nm => { const d = Object.values(ORG.byId||{}).find(x => x && x.name === nm);
+  vilSeen = !!me && VILLAGE_ALL.includes(me) || !!me && VILLAGE_LABS.some(nm => { const d = Object.values(ORG.byId||{}).find(x => x && x.name === nm);
     return d && [...ORG.sub(d.id)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me); });
   labSyncBtn();
 }
