@@ -117,7 +117,7 @@ button,input{font:inherit}
 .dev{display:flex;gap:2px;padding:1px;background:#2a1a08;border-radius:2px}
 .dev span{width:14px;height:5px}
 .p .quest{left:0;top:2px;bottom:auto;margin:0;z-index:3}
-.board .ol{flex:1 1 auto;overflow:auto;display:flex;flex-direction:column;gap:7px;padding-right:2px}
+.board .ol{flex:1 1 auto;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));align-content:start;gap:7px;padding-right:2px}   /* 게시판이 넓으면 카드가 여러 줄로 */
 .board .addo{font-size:12px;background:#5a381b;color:#fbe7b5;border:2px solid #3d2614;border-radius:3px;padding:1px 8px;cursor:pointer}
 .note .who{font-size:11px;color:#7c2d12;font-weight:700}
 /* 바쁜 이유 — 이름표 아래 진행 일감 점(색 = 급한 정도) + 건수·가장 급한 이유 */
@@ -365,7 +365,12 @@ function layout(R, nJail){
   top.forEach(c => Z[c.short] = size(c.members.length, MAXC));
   Z.hq = size(R.lead.length || 1, MAXC);
   // 감옥은 Lab 본부 구역 아래쪽(게시판 왼쪽)에 붙인다 — 갇힌 인원에 따라 줄 수가 늘어난다. nJail == null 이면 감옥 없음(시네마)
-  const jCols = Math.max(1, Math.min(JC, Math.floor((Rw - BOARD_W - 16 - 30 - 16) / JGX)));   // 감옥 폭 = 본부 구역 - 게시판
+  /* [stated] 2026-12-16 "기획 1 lab 본부는 혼자만 있으니깐 영역을 줄여주시고 지시 게시판이랑 이번주 일정 변경 영역을 넓게"
+     본부 왼쪽(Lead 자리 · 감옥) 폭 = Lead 인원 칸 수와 갇힌 인원 칸 수 중 큰 쪽만큼만. 남는 폭은 전부 게시판(BW)에 준다 */
+  const leadCols = Math.min(MAXC, Math.max(1, R.lead.length || 1)), jWant = nJail == null ? 0 : Math.min(JC, Math.max(1, nJail));
+  const leftW = Math.max(leadCols * GX + 40, jWant ? jWant * JGX + 46 : 0, 190);
+  const BW = Math.max(BOARD_W, Math.round(Rw - leftW - 16));
+  const jCols = Math.max(1, Math.min(JC, Math.floor((Rw - BW - 16 - 30 - 16) / JGX)));   // 감옥 폭 = 본부 구역 - 게시판
   const jRows = nJail == null ? 0 : Math.max(1, Math.ceil(nJail / jCols)), JH = jRows ? JTOP + jRows * JGY : 0, hqBase = Z.hq.h;
   Z.hq.h += JH;
   // 오른쪽 아래: 1명짜리는 좁게 끝에, 나머지는 남는 폭을 나눠 쓴다
@@ -383,7 +388,7 @@ function layout(R, nJail){
   Object.assign(Z.hq, { x:lx, y:y1, w:Rw, h:bot });
   let x = rx; big.forEach(c => { Object.assign(Z[c.short], { x, y:y1, h:bot }); x += Z[c.short].w + 16; });
   small.forEach(c => { Object.assign(Z[c.short], { x, y:y1, h:bot }); x += 196; });
-  const board = { x:lx + Rw - BOARD_W - 16, y:y1 + 16, w:BOARD_W, h:bot - 32 };
+  const board = { x:lx + Rw - BW - 16, y:y1 + 16, w:BW, h:bot - 32 };
   const bd = { x:Math.floor(board.x / S) * S + 6, y:(Math.floor(board.y / S) + Math.floor(YARD / S) - 4) * S + 6, w:(Math.floor((board.x + board.w) / S) - Math.floor(board.x / S)) * S - 12, h:(Math.floor((board.y + board.h) / S) - Math.floor(board.y / S) - Math.floor(YARD / S) + 4) * S - 12 };
   const slots = {}, roam = {};
   const put = (k, n) => {
