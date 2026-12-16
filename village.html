@@ -487,7 +487,7 @@ function model(){
       items.push({ t, src:"cine", sd:"", ed:"", diff:"", idle, tier:stale ? 3 : 5, left:999, hot:false });
     });
     items.sort((a, b) => a.tier - b.tier || (b.idle || 0) - (a.idle || 0));
-    const q = items.map(x => ({ tier:x.tier, hot:false, dd:-(x.idle || 0), task:x.t.id, t:short(x.t.name) + " · " + cineStage(x.t) + (x.tier === 3 ? " · " + x.idle + "일 정체" : "") }));
+    const q = items.map(x => ({ tier:x.tier, tag:x.tier === 3 ? "정체" : "진행", hot:false, dd:-(x.idle || 0), task:x.t.id, t:short(x.t.name) + " · " + cineStage(x.t) + (x.tier === 3 ? " · " + x.idle + "일" : "") }));
     const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
     people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, cine:true });
   };
@@ -1006,7 +1006,7 @@ function handBadge(p){
   return '<div class="hb px" title="' + esc(s.map(x => x.t.name + " — " + x.h.txt).join("\n")) + '">조립 인계<br><span class="nm">' + txt + (s.length > 1 ? ' · ' + s.length + '건' : "") + '</span></div>';
 }
 function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div class="bub hot"><b>' + (z.dd < 0 ? "지남 " + (-z.dd) + "일" : z.dd === 0 ? "오늘 마감" : "D-1") + '</b><span>' + esc(z.t) + '</span></div>';
-  return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tier ? "P" + z.tier : "—") + '</b><span>' + esc(z.t) + '</span></div>'; }
+  return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tag || (z.tier ? "P" + z.tier : "—")) + '</b><span>' + esc(z.t) + '</span></div>'; }
 function stackHtml(p){
   const n = p.q.length, hot = p.q.filter(z => z.hot), rest = p.q.filter(z => !z.hot);
   let win;
@@ -1057,8 +1057,8 @@ function renderPanel(){
   const B = $("#pbody");
   if(tab === "r" && isCineLab()){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">시네마 마을 말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = 보드 분류 <b style="color:#fcd34d">「시네마」</b> 일감(트렐로 「Project_R [시퀀스 제작]」 보드) 중 <b style="color:#fcd34d">진행 리스트</b>(레이아웃 · 연출 / 애니메이션 제작 · 이펙트)에 있고 <b style="color:#fcd34d">카드 멤버</b>에 그 사람이 들어간 것. 완료 리스트로 옮기면 사라집니다. 마일스톤 라벨이 없는 카드는 어느 마일스톤을 골라도 함께 보입니다. 3개까지 동시에, 넘치면 3초마다 아래에서 올라옵니다.</div>'
-      + '<div class="rule"><b style="background:' + TIER[3].bg + '">P3</b><div><div>정체</div><div style="color:#a8977a">트렐로 카드에 2주(14일) 넘게 활동이 없음 — 맨 위</div></div></div>'
-      + '<div class="rule"><b style="background:' + TIER[5].bg + '">P5</b><div><div>진행 중</div><div style="color:#a8977a">나머지 진행 카드 (리스트 단계 표시)</div></div></div>'
+      + '<div class="rule"><b style="background:' + TIER[3].bg + '">정체</b><div><div>정체 — 맨 위</div><div style="color:#a8977a">트렐로 카드에 2주(14일) 넘게 활동이 없음 · 끝에 「N일」 = 마지막 활동 뒤 지난 날</div></div></div>'
+      + '<div class="rule"><b style="background:' + TIER[5].bg + '">진행</b><div><div>진행 중</div><div style="color:#a8977a">나머지 진행 카드 (리스트 단계 표시)</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#16a34a">나무</b><div><div>시네마 나무</div><div style="color:#a8977a">고른 마일스톤(+미지정) 시네마 일감 중 완료 리스트로 옮긴 비율로 자랍니다.</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
@@ -1090,7 +1090,7 @@ function renderPanel(){
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
   if(!p.items.length) h += '<div class="empty">' + (p.cine ? "진행 리스트에 멤버로 들어간 시네마 카드가 없습니다." : p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
   p.items.forEach(x => {
-    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">P' + x.tier + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
+    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : "P" + x.tier) + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
       + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
   });
   if(p.planned.length){
