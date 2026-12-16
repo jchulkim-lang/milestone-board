@@ -1259,7 +1259,12 @@ html.pet .bugcol{max-height:calc((100vh - 60px) / 1.35);overflow-y:auto;overflow
 html.pet.bugon.rs #layer .p.me{left:140px!important}
 html.pet.bugon.rs.bl #layer .p.me{left:calc(100% - 140px)!important}
 html.pet.bugon.bl .bugcol{left:auto;right:84px;align-items:flex-end}
-html.pet.bugon:not(.rs) .bugcol{left:-46px;bottom:128px;max-height:calc((100vh - 220px) / 1.35)}
+/* [stated] 2026-12-16 "qa 목록은 캐릭터 중앙 상단이 아니라 겹치지 않게 우측에 표시해줘. 내가 제안한 이미지처럼"
+   창을 넓힐 수 없는 예전 본체(~05)에서도 캐릭터를 창 왼쪽으로 붙이고 남는 오른쪽에 목록을 쌓는다 */
+html.pet.bugon:not(.rs) #layer .p.me{left:58px!important}
+html.pet.bugon:not(.rs) #layer .p.me .stack{display:none}          /* 좁은 창에서는 QA 목록이 기존 말풍선 자리를 쓴다 */
+html.pet.bugon:not(.rs) .bugcol{left:70px;bottom:22px;max-height:calc((100vh - 76px) / 1.35)}
+html.pet.bugon:not(.rs) .bugcol .bub{max-width:110px}
 html.pet.fold #layer .p.me .bub{max-width:186px}   /* 접으면 자리가 남으니 일감 이름을 더 길게(×1.35 확대 = 창 폭 안) */
 html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
 html.pet #petMsg a{color:#fde047}
