@@ -99,16 +99,12 @@ button,input{font:inherit}
 .tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
 .tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
 .tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
-.aura{position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);pointer-events:none;z-index:0;width:40px;height:28px}
-.bugbtn > svg,.bugbtn > i{position:relative;z-index:1}
-.aura i{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:50% 50% 12% 12%/70% 70% 20% 20%;transform-origin:50% 100%;
-  background:radial-gradient(ellipse at 50% 100%,rgba(255,250,200,.95) 0,rgba(253,224,71,.85) 22%,rgba(251,146,60,.65) 48%,rgba(239,68,68,.25) 68%,rgba(239,68,68,0) 78%);
-  mix-blend-mode:screen;animation:aura .42s ease-in-out infinite alternate}
-.aura i:nth-child(2){left:-10px;right:30px;height:80%;animation-duration:.35s;animation-delay:-.2s}
-.aura i:nth-child(3){left:30px;right:-10px;height:86%;animation-duration:.5s;animation-delay:-.1s}
-.aura.a2{width:52px;height:42px}.aura.a3{width:66px;height:62px}
-.aura.a2 i{animation-duration:.3s}.aura.a3 i{animation-duration:.22s;background:radial-gradient(ellipse at 50% 100%,#fff 0,rgba(254,240,138,.95) 20%,rgba(250,204,21,.8) 42%,rgba(249,115,22,.5) 62%,rgba(239,68,68,0) 80%)}
-@keyframes aura{0%{transform:scaleY(.82) scaleX(1.04);opacity:.75}100%{transform:scaleY(1.08) scaleX(.94);opacity:1}}
+.bugbtn.f1 > svg{animation:bf1 .45s ease-in-out infinite alternate}
+.bugbtn.f2 > svg{animation:bf2 .32s ease-in-out infinite alternate}
+.bugbtn.f3 > svg{animation:bf3 .22s ease-in-out infinite alternate}
+@keyframes bf1{0%{filter:drop-shadow(0 0 1px #fde047) drop-shadow(0 -1px 1px #fb923c)}100%{filter:drop-shadow(0 0 2px #fde047) drop-shadow(0 -2px 2px #fb923c)}}
+@keyframes bf2{0%{filter:drop-shadow(0 0 1.5px #fef08a) drop-shadow(0 -2px 2px #f97316)}100%{filter:drop-shadow(0 0 2.5px #fef08a) drop-shadow(0 -3px 3px #f97316) drop-shadow(0 -4px 2px rgba(239,68,68,.6))}}
+@keyframes bf3{0%{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 -2px 2px #facc15) drop-shadow(0 -3px 3px #f97316)}100%{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 -3px 3px #facc15) drop-shadow(0 -5px 4px #ef4444)}}
 .bugbtn{position:absolute;left:52px;top:46px;display:flex;align-items:center;gap:1px;cursor:pointer;z-index:3;filter:drop-shadow(1px 1px 0 rgba(29,20,8,.35))}
 .bugbtn > i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
 .bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
@@ -716,14 +712,15 @@ function bugHtml(p){
   const a = bugsOf(p); if(!a.length) return "";
   const open = BUGOPEN.has(p.name);
   /* [stated] 2026-12-16 "캐릭터 발판 자체에 연출이 나오는데 이걸 qa 버튼에다가 반영" — 불꽃은 발밑이 아니라 무당벌레 버튼 뒤에서 */
-  return '<b class="bugbtn' + (open ? " on" : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + auraHtml(p) + LADY + '<i>' + a.length + '</i></b>'
+  return '<b class="bugbtn' + (open ? " on" : "") + (auraLv(p) ? " f" + auraLv(p) : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + auraHtml(p) + LADY + '<i>' + a.length + '</i></b>'
     + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.Etc;
         return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
 }
 /* 🔥 QA 티켓이 많으면 발밑에서 불꽃이 피어오른다 — [stated] 2026-12-16 "QA 일감이 많을 경우에 캐릭터가 장판에 점진적으로 불타올랐으면 … 초사이어인처럼"
    단계: 5건↑ 1단 · 10건↑ 2단 · 20건↑ 3단(키가 커지고 빨라진다). 바쁨·감옥과는 무관 */
-function auraHtml(p){ const n = bugsOf(p).length, lv = n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0; if(!lv) return "";
-  return '<div class="aura a' + lv + '" title="QA 티켓 ' + n + '건"><i></i><i></i><i></i></div>'; }
+/* [stated] 2026-12-16 "이펙트가 너무 큽니다. QA 버튼에 맞게 … 무당벌레 모양에 맞춰서 실루엣" — 따로 그린 불꽃 대신 무당벌레 그림 자체의 윤곽을 따라 타오르는 빛 */
+const auraLv = p => { const n = bugsOf(p).length; return n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0; };
+function auraHtml(p){ return ""; }
 function bugClick(e){
   const bb = e.target.closest(".bugbtn");
   if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); bugColFix(); return true; }
