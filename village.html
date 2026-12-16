@@ -1148,12 +1148,19 @@ function animate(t){
     /* 🌳 조립 인계 왕복 — [stated] 2026-12-16 "원래 위치에서 나무로 왔다갔다 했으면 좋겠습니다"
        조립 인계 D-2 이내(배지 뜬 사람)는 제자리 동작 대신 자기 자리 ↔ 나무 밑동 앞을 걸어서 오간다. 감옥이면 안 간다. */
     let atT = false;
-    if(goTree(p)){
-      if(!a.trip){ a.trip = 1; a.tw = Math.random() * 1.5; a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; }
+    /* [stated] 2026-12-16 "나무쪽으로 너무 자주 왔다갔다 합니다 … 움직인다 정도로만" — 자리에서 쉬는 시간을 길게(평소 동작 그대로),
+       가끔 한 번 나무까지 가서 3~5초 망치질하고 돌아온다. 쉬는 시간: 한가 28~43초 · 바쁨(5) 13~28초 */
+    const trip = goTree(p), bz = Math.min(5, p.score || 0), spd = 50 + bz * 22;
+    const treeSpot = () => { a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; };
+    if(trip && !a.trip){ a.trip = 2; a.home = true; a.tw = 4 + Math.random() * 20; }        // 처음엔 자리에서 시작 — 모두 한꺼번에 출발하지 않게
+    if(trip && a.home){ a.tw -= dt; if(a.tw <= 0){ a.home = false; a.trip = 1; a.tw = 3 + Math.random() * 2; treeSpot(); } }
+    if(a.trip && !a.home){
       const gx = a.trip === 1 ? a.tox : a.bx, gy = a.trip === 1 ? a.toy : a.by, dx = gx - a.x, dy = gy - a.y, dist = Math.hypot(dx, dy);
-      /* [stated] "업무가 많은 친구는 좀 더 재빠르게 이동" — 바쁨 점수(진행 일감 수)만큼 빨라진다 · "나무에 도착하면 나무에다가 어떤 액션" = 나무를 보고 망치질 */
-      const bz = Math.min(5, p.score || 0), spd = 50 + bz * 22;
-      if(dist < 2){ if(a.trip === 1){ atT = true; a.face = L.cx > a.x + 24 ? 1 : -1; a.fi = 0; bob = (performance.now() / 140 | 0) % 2 ? -2 : 0; } else a.fi = 0; a.tw -= dt; if(a.tw <= 0){ a.trip = a.trip === 1 ? 2 : 1; a.tw = a.trip === 1 ? (2.6 - bz * .3) + Math.random() * 1.5 : (2.4 - bz * .35) + Math.random() * 1.5; if(a.trip === 1){ a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; } } }
+      if(dist < 2){
+        if(a.trip === 1 && trip){ atT = true; a.face = L.cx > a.x + 24 ? 1 : -1; a.fi = 0; bob = (performance.now() / 140 | 0) % 2 ? -2 : 0; a.tw -= dt; if(a.tw <= 0) a.trip = 2; }
+        else if(a.trip === 1) a.trip = 2;                                                    // 조립 일감이 끝났으면 바로 돌아간다
+        else { a.fi = 0; a.tx = a.x; a.ty = a.y; a.wait = 1; if(trip){ a.home = true; a.tw = (28 - bz * 3) + Math.random() * 15; } else a.trip = 0; }
+      }
       else { const st = Math.min(dist, spd * dt); a.x += dx / dist * st; a.y += dy / dist * st; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / (8 + bz * 2)){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
     }
     else if(md0 === "run"){ a.ft += dt; a.wait -= dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi >= 5 && a.fi < 8 ? a.fi + 1 : 5; } if(a.wait <= 0){ a.face = -a.face; a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } bob = (a.fi === 6 || a.fi === 8) ? -3 : 0; }
@@ -1235,7 +1242,12 @@ if(PET){
     dg.style.left = Math.round(cx - 110) + "px"; dg.style.top = Math.round(cy - 110) + "px";
     let top = r.top - 30; if(st){ const sr = st.getBoundingClientRect(); if(sr.height) top = sr.top - 30; }
     bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px"; }, 250);
-  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg"); if(window.brpet && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
+  /* 잡을 영역을 껍데기에 알려 준다(펫 빌드 2026121603~) — 판정은 껍데기가 커서 위치로 한다. 뒤에 다른 창이 있어도 캐릭터가 눌린다 */
+  setInterval(() => { if(!window.brpet || !window.brpet.setHit) return; const R = [];
+    document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #petBar, #petDrag.on, #over.on > div, #petMsg").forEach(el => {
+      const r = el.getBoundingClientRect(); if(r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none") R.push([Math.round(r.left) - 2, Math.round(r.top) - 2, Math.round(r.width) + 4, Math.round(r.height) + 4]); });
+    window.brpet.setHit(R); }, 200);
+  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg"); if(window.brpet && !window.brpet.setHit && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
   setInterval(() => { if(!M || blocked) return; const me = document.querySelector("#layer .p.me");
     $("#petMsg").innerHTML = me ? "" : '내 캐릭터가 마을 명단에 없습니다 — <a href="#" onclick="petOpen();return false">마을 열기</a>'; }, 3000);
 }
