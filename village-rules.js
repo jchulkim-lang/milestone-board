@@ -210,7 +210,10 @@ function model(){
        = 말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 오늘보다 앞인 것이 하나라도 있으면.
        완료(✓) 처리된 칸은 애초에 대상이 아니다. QA Cell·시네마는 날짜가 없어 해당 없음. */
     const late = items.filter(x => x.left < 0);
-    people.push({ name, email:m.email, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden, jail:late.length > 0, late:late.length, lateMax:late.reduce((a, x) => Math.max(a, -x.left), 0) });
+    /* 🌳 내 조립 일감 — [stated] 2026-12-16 "김유경과 배상준은 m11 기준으로 조립일감이 남아있는데 나무로 왔다갔다 하지 않습니다"
+       = 고른 마일스톤의 미완료 Task 에서 조립 부서 칸 담당이 나인데 아직 ✓ 안 한 것 (일정 유무·트렐로 연결 무관) */
+    const asm = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && Object.keys(t.depts || {}).some(k => { const g = t.depts[k]; return isAsm(k) && g && g.on && (g.assignees || []).includes(name) && !asgDone(g, name); }));
+    people.push({ name, email:m.email, lead:m.lead, cell, asm, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden, jail:late.length > 0, late:late.length, lateMax:late.reduce((a, x) => Math.max(a, -x.left), 0) });
   };
   /* ===== QA Cell 만 다른 규칙 (2026-12-16) =====
      [stated] "QA cell Task 상태가 QA 검증으로 넘어가 있는 티켓에서 트렐로의 체크리스트를 확인하고 배정된 QA 담당자를

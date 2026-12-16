@@ -83,6 +83,11 @@ button,input{font:inherit}
 .body{position:relative;width:48px;height:78px;border-radius:4px}
 .p.hit .body{outline:3px solid #fde047;outline-offset:3px}
 .shadow{position:absolute;left:6px;bottom:-3px;width:36px;height:9px;border-radius:50%;background:rgba(29,20,8,.35)}
+.act{position:absolute;top:22px;font-size:20px;line-height:1;pointer-events:none;display:none;transform-origin:30% 85%}
+.p.atree .act{display:block;animation:hmr .28s ease-in-out infinite alternate}
+@keyframes hmr{0%{rotate:-50deg}100%{rotate:25deg}}
+#tree.hit{animation:tshk .3s steps(2) infinite}
+@keyframes tshk{0%,100%{translate:0 0}50%{translate:2px 0}}
 .spr{position:absolute;left:0;top:0;width:48px;height:78px;image-rendering:pixelated;transform-origin:50% 100%}
 .sw{position:absolute;width:6px;height:8px;background:#7dd3fc;border:2px solid #0c4a6e;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;opacity:0}
 @keyframes swL{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(-14px,16px);opacity:0}}
@@ -821,6 +826,8 @@ function stackHtml(p){
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
   return '<div class="list' + (n > 3 ? " up" : "") + '">' + win.map(bubHtml).join("") + '</div>' + (n > 3 ? '<span class="more">+' + (n - 3) + ' 대기</span>' : "");
 }
+/* 🌳 나무 왕복 대상 — 감옥이 아니고, 내 조립 일감이 남았거나 내가 기획한 일감의 조립 인계가 D-2 이내 */
+const goTree = p => p.zone !== "jail" && ((p.asm || []).length > 0 || p.planned.some(x => x.h.soon));
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
   const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
@@ -852,7 +859,7 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복 = 조립 인계 D-2 이내(개발 마감 임박)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복하며 망치질 = 내 조립 일감 남음 · 조립 인계 D-2 이내 (바쁠수록 빨리)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   M.people.forEach(p => { if(p.zone !== "jail" && p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
   drawTree($("#tree"), M.tree.stage);
@@ -1106,7 +1113,7 @@ let last = 0;
 function animate(t){
   requestAnimationFrame(animate);
   const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if(!M || !L) return;
-  const els = document.querySelectorAll("#layer .p");
+  const els = document.querySelectorAll("#layer .p"); let nHit = 0;
   for(let i = 0; i < els.length; i++){
     const el = els[i], p = M.people.find(x => x.name === el.dataset.n); if(!p) continue;
     const R0 = L.roam[p.zone], md0 = p.mode, P0 = MV[md0], sp = el.querySelector(".spr"); if(!R0 || !sp) continue;
@@ -1114,11 +1121,14 @@ function animate(t){
     let bob = 0;
     /* 🌳 조립 인계 왕복 — [stated] 2026-12-16 "원래 위치에서 나무로 왔다갔다 했으면 좋겠습니다"
        조립 인계 D-2 이내(배지 뜬 사람)는 제자리 동작 대신 자기 자리 ↔ 나무 밑동 앞을 걸어서 오간다. 감옥이면 안 간다. */
-    if(p.zone !== "jail" && p.planned.some(x => x.h.soon)){
+    let atT = false;
+    if(goTree(p)){
       if(!a.trip){ a.trip = 1; a.tw = Math.random() * 1.5; a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; }
       const gx = a.trip === 1 ? a.tox : a.bx, gy = a.trip === 1 ? a.toy : a.by, dx = gx - a.x, dy = gy - a.y, dist = Math.hypot(dx, dy);
-      if(dist < 2){ a.fi = 0; a.tw -= dt; if(a.tw <= 0){ a.trip = a.trip === 1 ? 2 : 1; a.tw = a.trip === 1 ? 1.5 + Math.random() * 2 : 2.5 + Math.random() * 2; if(a.trip === 1){ a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; } } }
-      else { const st = Math.min(dist, 70 * dt); a.x += dx / dist * st; a.y += dy / dist * st; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / 9){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
+      /* [stated] "업무가 많은 친구는 좀 더 재빠르게 이동" — 바쁨 점수(진행 일감 수)만큼 빨라진다 · "나무에 도착하면 나무에다가 어떤 액션" = 나무를 보고 망치질 */
+      const bz = Math.min(5, p.score || 0), spd = 50 + bz * 22;
+      if(dist < 2){ if(a.trip === 1){ atT = true; a.face = L.cx > a.x + 24 ? 1 : -1; a.fi = 0; bob = (performance.now() / 140 | 0) % 2 ? -2 : 0; } else a.fi = 0; a.tw -= dt; if(a.tw <= 0){ a.trip = a.trip === 1 ? 2 : 1; a.tw = a.trip === 1 ? (2.6 - bz * .3) + Math.random() * 1.5 : (2.4 - bz * .35) + Math.random() * 1.5; if(a.trip === 1){ a.tox = L.cx - 36 + (Math.random() * 120 - 60); a.toy = treeGround() - 84 + Math.random() * 24; } } }
+      else { const st = Math.min(dist, spd * dt); a.x += dx / dist * st; a.y += dy / dist * st; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / (8 + bz * 2)){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
     }
     else if(md0 === "run"){ a.ft += dt; a.wait -= dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi >= 5 && a.fi < 8 ? a.fi + 1 : 5; } if(a.wait <= 0){ a.face = -a.face; a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } bob = (a.fi === 6 || a.fi === 8) ? -3 : 0; }
     else if(md0 === "stand"){ a.wait -= dt; if(a.wait <= 0){ a.face = -a.face; a.wait = 3 + Math.random() * 3; } a.fi = 0; }
@@ -1127,11 +1137,14 @@ function animate(t){
       if(dist < 2){ a.fi = 0; a.wait -= dt; if(a.wait <= 0){ const ang = Math.random() * 6.283, rr = P0.r * (.4 + Math.random() * .6); a.tx = Math.max(R0.x0, Math.min(R0.x1, a.bx + Math.cos(ang) * rr)); a.ty = Math.max(R0.y0, Math.min(R0.y1, a.by + Math.sin(ang) * rr * .6)); a.wait = P0.pause[0] + Math.random() * (P0.pause[1] - P0.pause[0]); } }
       else { const s = Math.min(dist, P0.v * dt); a.x += dx / dist * s; a.y += dy / dist * s; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
     }
+    if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".act"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "act"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
+    if(atT){ const ac = el.querySelector(".act"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
     el.style.zIndex = p.name === sel ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }
+  { const tr = document.getElementById("tree"); if(tr) tr.classList.toggle("hit", nHit > 0); }
   document.querySelectorAll("#layer .hand").forEach(hl => { const a = A[hl.dataset.h]; if(!a) return; const x1 = a.x + 36, y1 = a.y + 80, dx = L.cx - x1, dy = treeGround() - 30 - y1; hl.style.left = x1 + "px"; hl.style.top = y1 + "px"; hl.style.width = Math.hypot(dx, dy) + "px"; hl.style.transform = "rotate(" + (Math.atan2(dy, dx) * 57.2958).toFixed(1) + "deg)"; });
 }
 requestAnimationFrame(animate);
