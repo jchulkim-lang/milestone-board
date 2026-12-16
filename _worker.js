@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121627;
+const APP_BUILD = 2026121628;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1229,6 +1229,7 @@ async function handleApi(request, env, url, ctx){
     if(!row) return json({ pending:true });
     await env.DB.prepare("DELETE FROM pet_links WHERE code=? OR at < ?").bind(code, Date.now() - 600000).run();
     if(Date.now() - row.at > 600000) return json({ error:"expired" }, 410);
+    { const dom = (env.COMPANY_DOMAIN || "").trim(); if(dom && String(row.email || "").split("@")[1] !== dom) return json({ error:"company account only" }, 403); }
     const tok = await createSessionToken({ email:row.email, name:row.name || "" }, env, true);
     return json({ ok:true, user:{ email:row.email, name:row.name || "" } }, 200, { "Set-Cookie": sessionCookie(tok, true) });
   }
@@ -1242,6 +1243,7 @@ async function handleApi(request, env, url, ctx){
   /* 🐾 브라우저(일반 로그인)에서 펫 연결 승인 — /pet-link 페이지가 부른다 */
   if(p === "/api/pet/link" && request.method === "POST"){
     if(user.pet) return json({ error:"forbidden" }, 403);
+    { const dom = (env.COMPANY_DOMAIN || "").trim(); if(dom && String(user.email || "").split("@")[1] !== dom) return json({ error:"company account only" }, 403); }
     let code = ""; try{ code = String((await request.clone().json()).code || ""); }catch(_){}   // clone: 표가 없어 withDb 가 다시 부를 때도 본문을 읽을 수 있게
     if(!/^[0-9a-f]{32}$/.test(code)) return json({ error:"bad code" }, 400);
     await env.DB.prepare("INSERT OR REPLACE INTO pet_links (code,email,name,at) VALUES (?,?,?,?)").bind(code, user.email, user.name || "", Date.now()).run();
@@ -2261,17 +2263,40 @@ export default {
     }
     /* 🐾 펫 연결 승인 페이지 — 펫 앱이 기본 브라우저로 연다(이미 보드에 로그인된 브라우저). 파일 없이 여기서 바로 그린다. */
     if(url.pathname === "/pet-link"){
+      /* [stated] 2026-12-16 "계정 연동 화면은 빅게임 스튜디오의 이메일만 접속되어야 합니다. 현재 마일스톤웹뷰와 같은 로그인 방식"
+         → 보드 입장 화면과 같은 Google 로그인(회사 도메인 hd + 서버 /api/auth/google 의 도메인 검사)을 이 페이지에서 바로 띄운다.
+         로그인돼 있어도 「연결」은 한 번 눌러야 한다 — 남이 보낸 링크로 내 계정이 남의 펫에 묶이지 않게. */
       const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BR 펫 연결</title>
-<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1b1712;color:#f3ead7;font-family:'Malgun Gothic',sans-serif">
-<div style="max-width:440px;background:#2a2118;border:3px solid #5a381b;border-radius:8px;padding:26px 28px;line-height:1.7;text-align:center">
-<div style="font-size:42px">🐾</div><h2 style="margin:6px 0 10px">BR 데스크톱 펫 연결</h2><div id="m">확인 중…</div></div>
+<link rel="icon" href="/favicon.png">
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:#e7eaf0;font-family:'Pretendard','Malgun Gothic',sans-serif;background:#08090e url('/bg.jpg') center/cover no-repeat">
+<div style="position:fixed;inset:0;background:linear-gradient(100deg,rgba(8,9,14,.94),rgba(8,9,14,.6))"></div>
+<div style="position:relative;width:min(400px,calc(100% - 40px));background:rgba(14,16,24,.88);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:28px 28px 24px;line-height:1.7;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+<div style="width:72px;height:72px;margin:0 auto 8px;background:url('/icon.png') center/contain no-repeat"></div>
+<div style="font-size:11px;font-weight:800;letter-spacing:3px;color:#cdd3ff">BR DESKTOP PET</div>
+<h2 style="margin:4px 0 14px;font-size:22px">🐾 펫 계정 연결</h2><div id="m">확인 중…</div></div>
 <script>
-const c=new URLSearchParams(location.search).get("c")||"",m=document.getElementById("m");
-if(!/^[0-9a-f]{32}$/.test(c)) m.textContent="연결 코드가 올바르지 않습니다. 펫 창에서 다시 「연결」을 눌러 주세요.";
-else fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
- const u=j.user||{};m.innerHTML="<b>"+(u.name||u.email)+"</b> 계정으로 펫을 연결할까요?<br><span style='font-size:12px;color:#c9b48a'>펫은 마을을 <b>읽기만</b> 합니다 · 90일 유지</span><br><br><button id=b style='font-size:15px;padding:8px 22px;background:#fde047;border:0;border-radius:4px;cursor:pointer;font-weight:700'>연결</button>";
- document.getElementById("b").onclick=()=>fetch("/api/pet/link",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({code:c})}).then(r=>{m.innerHTML=r.ok?"✅ 연결했습니다.<br>펫 창이 몇 초 안에 내 캐릭터를 불러옵니다. 이 탭은 닫아도 됩니다.":"연결하지 못했습니다 ("+r.status+")";});
-}).catch(()=>{m.innerHTML="보드에 로그인돼 있지 않습니다.<br><a style='color:#fde047' href='/' target='_blank'>보드에서 로그인</a>한 뒤 이 탭을 <b>새로고침</b>해 주세요.";});
+const c=new URLSearchParams(location.search).get("c")||"",m=document.getElementById("m"),E=s=>String(s).replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
+let DOM="";
+function confirmUi(u){
+ m.innerHTML="<b style='font-size:16px'>"+E(u.name||u.email)+"</b><br><span style='color:#a5b4fc'>"+E(u.email)+"</span><br><span style='font-size:12px;color:#aab'>이 계정으로 펫을 연결합니다 · 펫은 마을을 <b>읽기만</b> 합니다 · 90일 유지<br>⚠ 펫 창에서 직접 「계정 연결」을 누른 경우에만 연결하세요</span><br><br><button id=b style='font-size:15px;padding:9px 26px;background:#fde047;color:#111;border:0;border-radius:6px;cursor:pointer;font-weight:800'>연결</button>"
+  +"<div style='margin-top:10px'><a href='#' id=sw style='font-size:12px;color:#8b93b0'>다른 계정으로 로그인</a></div>";
+ document.getElementById("b").onclick=()=>fetch("/api/pet/link",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({code:c})}).then(async r=>{const j=await r.json().catch(()=>({}));m.innerHTML=r.ok?"✅ 연결했습니다.<br>펫 창이 몇 초 안에 내 캐릭터를 불러옵니다.<br><span style='font-size:12px;color:#aab'>이 창은 닫아도 됩니다.</span>":"연결하지 못했습니다 — "+E(j.error||r.status);});
+ document.getElementById("sw").onclick=e=>{e.preventDefault();fetch("/api/logout",{method:"POST",credentials:"same-origin"}).finally(loginUi);};
+}
+function loginUi(msg){
+ m.innerHTML=(msg?"<div style='color:#fca5a5;font-size:13px'>"+E(msg)+"</div>":"")+"<div style='font-size:13px;color:#cdd3e0;margin-bottom:14px'>마일스톤 보드와 같은 회사 Google 계정으로 로그인하세요"+(DOM?"<br><b>@"+E(DOM)+"</b> 계정만 연결할 수 있습니다":"")+"</div><div id=g style='display:flex;justify-content:center;min-height:44px'></div>";
+ fetch("/api/config").then(r=>r.json()).then(cfg=>{DOM=cfg.companyDomain||DOM;const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=()=>{
+  google.accounts.id.initialize({client_id:cfg.googleClientId,hd:cfg.companyDomain||undefined,auto_select:false,callback:async resp=>{
+   m.innerHTML="로그인 중…";
+   const r=await fetch("/api/auth/google",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({credential:resp.credential})});
+   const j=await r.json().catch(()=>({}));
+   if(r.ok) confirmUi(j.user||{}); else loginUi(/domain/.test(j.detail||"")?"회사 계정"+(DOM?"(@"+DOM+")":"")+"만 로그인할 수 있습니다.":"로그인하지 못했습니다 — "+(j.detail||r.status));
+  }});
+  google.accounts.id.renderButton(document.getElementById("g"),{theme:"filled_black",size:"large",shape:"pill",text:"signin_with",locale:"ko"});
+ };document.head.appendChild(s);}).catch(()=>{m.textContent="설정을 불러오지 못했습니다. 새로고침해 주세요.";});
+}
+if(!/^[0-9a-f]{32}$/.test(c)) m.textContent="연결 코드가 올바르지 않습니다. 펫 창에서 다시 「계정 연결」을 눌러 주세요.";
+else fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>confirmUi(j.user||{})).catch(()=>loginUi());
 </script>`;
       return new Response(html, { headers:{ "content-type":"text/html; charset=utf-8", "cache-control":"no-store" } });
     }
