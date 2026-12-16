@@ -1197,6 +1197,10 @@ html.pet #petDrag{display:block;position:fixed;width:220px;height:220px;border-r
 html.pet #petDrag:hover{background:rgba(253,224,71,.08);box-shadow:0 0 0 2px rgba(253,224,71,.35) inset}
 html.pet #layer{z-index:2}
 html.pet #layer .p.me .tag,html.pet #layer .p.me .stack,html.pet #layer .p.me .hb,html.pet #petBar,html.pet #petBar *{-webkit-app-region:no-drag}
+/* ⚠ 2026-12-16 실측: 끌기 원이 「계정 연결」 안내창 위에 겹쳐 버튼이 안 눌렸다 — 끌기 영역은 클릭보다 우선이다(z-index 무관).
+   → 캐릭터가 그려졌고 안내창이 닫혀 있을 때만 원을 켠다(.on) · 안내창·메시지는 항상 끌기 제외 */
+html.pet #petDrag:not(.on){display:none!important}
+html.pet #over,html.pet #over *,html.pet #petMsg,html.pet #petMsg *{-webkit-app-region:no-drag}
 html.pet #petBar:hover{opacity:1}
 html.pet #petBar button{height:24px;padding:0 9px;font-size:12px;font-weight:700;line-height:1;border-radius:12px;border:2px solid #fde047;background:#2a2118;color:#fde047;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);font-family:'Pretendard Variable','Malgun Gothic',sans-serif}
 html.pet #petBar button:hover{background:#fde047;color:#2a2118}
@@ -1225,7 +1229,8 @@ if(PET){
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
   let ign = null;
   /* [stated] 2026-12-16 "우측 상단의 마을/숨기기 버튼은 붙여주세요" — 버튼은 말풍선 바로 위, 끌기 원은 캐릭터 몸통 중심 */
-  setInterval(() => { const me = document.querySelector("#layer .p.me"); if(!me) return; const bd = me.querySelector(".body"), st = me.querySelector(".stack"); if(!bd) return;
+  setInterval(() => { const me = document.querySelector("#layer .p.me"), bd = me && me.querySelector(".body"), st = me && me.querySelector(".stack");
+    $("#petDrag").classList.toggle("on", !!bd && !$("#over").classList.contains("on")); $("#petBar").style.visibility = bd ? "" : "hidden"; if(!bd) return;
     const r = bd.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dg = $("#petDrag"), bar = $("#petBar");
     dg.style.left = Math.round(cx - 110) + "px"; dg.style.top = Math.round(cy - 110) + "px";
     let top = r.top - 30; if(st){ const sr = st.getBoundingClientRect(); if(sr.height) top = sr.top - 30; }
