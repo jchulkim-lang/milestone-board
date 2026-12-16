@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>기획 1 Lab 마을</title>
+<title>Lab 마을</title>
 <link rel="icon" type="image/png" href="/favicon.png?v=__APP_BUILD__">
 <!-- 글꼴은 전부 외부 CDN(jsdelivr) — 우리 워커 요청 0건. 보드와 같은 방식이다.
      사내망에서 CDN 이 막히면 맑은 고딕으로 떨어질 뿐 화면은 깨지지 않는다.
@@ -139,7 +139,8 @@ button,input{font:inherit}
 </head>
 <body>
 <div id="top">
-  <h1 class="px">기획 1 Lab 마을</h1>
+  <h1 class="px" id="labTitle">Lab 마을</h1>
+  <select id="labSel" class="px" style="display:none;font-size:13px;background:#3d2e20;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 6px;cursor:pointer" title="다른 Lab 마을 보기(관리자)"></select>
   <select id="msSel" class="px" title="이 마일스톤의 일감만 말풍선·바쁨 계산에 씁니다"></select>
   <span class="nm" id="today" style="font-size:17px;color:#c9b48a"></span>
   <label for="q" style="margin-left:10px;font-size:12px;color:#c9b48a">찾기</label>
@@ -178,13 +179,18 @@ button,input{font:inherit}
 <script>
 "use strict";
 /* ======================================================================
- * 기획 1 Lab 마을 (build __APP_BUILD__)
+ * Lab 마을 — 기획 1 Lab · 클라이언트 Lab (build __APP_BUILD__)
  * - 보드 로그인·데이터(/api/state)를 그대로 읽는다. 1~2단계는 **읽기 전용** — 보드에 아무것도 쓰지 않는다.
  * - 요청 수: 처음 3건(/api/me · /org.json · /api/state) + 폴링(읽기 전용 간격: 활성 20초 · 5분 무조작 60초 · 숨긴 탭 0회).
  *   지도·캐릭터 그림은 브라우저가 직접 그린다(이미지 요청 0건).
  * ====================================================================== */
 const BUILD = Number("__APP_BUILD__") || 0;
-const LAB_ROOT_NAME = "BR 기획 1 Lab";
+/* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — 워커·index.html 의 VILLAGE_LABS 와 같은 목록.
+   [stated] "클라이언트 lab에서도 사용하고 싶다는데 … 나는 관리자라서 그것도 들어갈 수 있어야하고 클라이언트 Lab lead는 지시할 수 있어야되"
+   → 주소 ?lab=<Lab 이름>. 소속 Lab 만 열리고, 마스터·부관리자는 모든 Lab 을 고를 수 있다. */
+const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+let LAB_ROOT_NAME = VILLAGE_LABS[0];
+const labShort = n => String(n || "").replace(/^BR\s*/, "").replace(/\s*Lab$/, "").trim();
 const POLL_ACTIVE = 20000, POLL_IDLE = 60000, IDLE_AFTER = 5 * 60000, TICK = 3000;
 const VOLW = { xl:3, l:2, m:1, s:0.5 };                 // [stated] 바쁨 = 볼륨 가중 점수
 const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" : "run";
@@ -223,11 +229,20 @@ async function boot(){
     const r = await fetch("/org.json?v=" + BUILD, { credentials:"same-origin" });
     if(!r.ok) throw new Error("org.json " + r.status);
     ORG = orgIndex(await r.json());
-    const rid = labRootId(), my = String(ME.email || "").toLowerCase();
-    const inLab = rid && [...ORG.sub(rid)].some(id => String((ORG.users[id] || {}).email || "").toLowerCase() === my);
-    if(!(inLab || ME.role === "master" || ME.role === "admin")){
-      over("이 마을은 <b>기획 1 Lab</b> 소속만 볼 수 있습니다.<br>명부(org.json)에 내 이메일이 없으면 Lab Lead 에게 「📇 명부 갱신」을 요청해 주세요.<br><a href=\"/\">보드로 돌아가기</a>");
+    const my = String(ME.email || "").toLowerCase(), admin = ME.role === "master" || ME.role === "admin";
+    const memberOf = nm => { const d = ORG.depts.find(x => x.name === nm); return !!d && [...ORG.sub(d.id)].some(id => String((ORG.users[id] || {}).email || "").toLowerCase() === my); };
+    const mine = VILLAGE_LABS.filter(memberOf), allowed = admin ? VILLAGE_LABS.slice() : mine;
+    if(!allowed.length){
+      over("이 마을은 <b>" + VILLAGE_LABS.map(labShort).join(" · ") + "</b> 소속만 볼 수 있습니다.<br>명부(org.json)에 내 이메일이 없으면 Lab Lead 에게 「📇 명부 갱신」을 요청해 주세요.<br><a href=\"/\">보드로 돌아가기</a>");
       return;
+    }
+    const want = new URLSearchParams(location.search).get("lab");
+    LAB_ROOT_NAME = allowed.includes(want) ? want : (mine[0] || allowed[0]);
+    { const tt = LAB_ROOT_NAME.replace(/^BR\s*/, "") + " 마을"; document.title = tt; $("#labTitle").textContent = tt; }
+    if(allowed.length > 1){
+      const sl = $("#labSel"); sl.style.display = "";
+      sl.innerHTML = allowed.map(n => '<option value="' + esc(n) + '"' + (n === LAB_ROOT_NAME ? " selected" : "") + '>' + esc(labShort(n)) + '</option>').join("");
+      sl.onchange = () => { const u = new URL(location.href); u.searchParams.set("lab", sl.value); location.href = u.toString(); };
     }
     $("#me").textContent = (ME.name || ME.email || "") + " · " + ({ master:"마스터", admin:"부관리자", manager:"매니저", editor:"편집", viewer:"읽기" }[ME.role] || "");
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
@@ -273,11 +288,13 @@ function roster(){
   const P = id => ({ name:(ORG.users[id] || {}).name || "", lead:isLead(id), email:(ORG.users[id] || {}).email || "" });
   const lead = (ORG.byId[rid].members || []).map(P).filter(m => m.name).map(m => (m.lead = true, m));
   const cells = (ORG.kids[rid] || []).map(d => {
-    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^기획\s*/, "").replace(/\s*Cell$/, "").trim();
+    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^(기획|클라이언트)\s*/, "").replace(/\s*Cell$/, "").trim();
     const ms = [...ORG.sub(d.id)].map(P).filter(m => m.name);
     ms.sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
-    return { id:d.id, short, color:CELL_COLOR[short] || "#a78bfa", members:ms };
+    return { id:d.id, short, color:CELL_COLOR[short] || "", members:ms };
   }).filter(c => c.members.length);
+  const PAL = ["#f87171", "#60a5fa", "#34d399", "#fbbf24", "#f472b6", "#22d3ee"];   // 이름표에 없는 Cell 은 순서대로
+  cells.forEach((c, i) => { if(!c.color) c.color = PAL.filter(x => !cells.some(o => o.color === x))[0] || PAL[i % PAL.length]; });
   return { lead, cells };
 }
 
@@ -346,7 +363,8 @@ function model(){
   const today = ymd(new Date());
   const R = roster(); if(!R) return null;
   const tasks = new Map((STATE.tasks || []).map(t => [t.id, t]));
-  const lab = ((STATE.labPlan && STATE.labPlan.items) || []).filter(it => it && it.who && YMD.test(it.sd || "") && YMD.test(it.ed || ""));
+  // 🧪 Lab 일정(labPlan)은 기획 1 Lab 전용 — 다른 Lab 은 보드 일정(부서 담당·일정)만으로 본다
+  const lab = (LAB_ROOT_NAME === "BR 기획 1 Lab" && STATE.labPlan && STATE.labPlan.items || []).filter(it => it && it.who && YMD.test(it.sd || "") && YMD.test(it.ed || ""));
   const people = [];
   const add = (m, cell) => {
     if(cell === "QA") return addQa(m, cell);
@@ -737,6 +755,7 @@ function rebuild(first){
   $("#map").style.width = L.W + "px"; $("#map").style.height = L.H + "px";
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
+  $("#cover").style.display = LAB_ROOT_NAME === "BR 기획 1 Lab" ? "" : "none";   // 🧪 Lab 일정은 기획 1 Lab 전용
   if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
   $("#avBtn").style.display = mePerson() ? "" : "none";
   renderLayer(); renderPanel(); fit();
@@ -749,7 +768,7 @@ addEventListener("resize", () => L && fit());
  * 쓰기·닫기·지우기는 Lab Lead(서버가 명부로 판정)만. 받은 사람은 본인 「확인」만. */
 let ORD = { items:[], lead:false, at:0 }, ordSel = new Set();
 async function loadOrders(){
-  try{ const j = await api("/api/village/orders"); ORD = { items:j.items || [], lead:!!j.lead, at:Date.now() }; }
+  try{ const j = await api("/api/village/orders?lab=" + encodeURIComponent(LAB_ROOT_NAME)); ORD = { items:j.items || [], lead:!!j.lead, at:Date.now() }; }
   catch(e){ if(blocked) throw e; ORD.at = Date.now(); }
 }
 const ordOpen = () => ORD.items.filter(o => !o.closed);
@@ -819,7 +838,7 @@ $("#ordSave").addEventListener("click", async () => {
   const tid = $("#ordTask").value, t = tid ? (STATE.tasks || []).find(x => x && x.id === tid) : null;
   try{
     // 카카오워크 알림 문구용 — 서버는 보드 데이터를 읽지 않으므로 이름·카드 id 를 같이 보낸다(저장은 안 함)
-    const j = await ordSend("POST", { to:[...ordSel], text, taskId:tid, due:$("#ordDue").value, taskName:t ? t.name : "", cardId:t ? (t.trelloCardId || "") : "", toNames:[...ordSel].map(nameOf).join(", ") });
+    const j = await ordSend("POST", { lab:LAB_ROOT_NAME, to:[...ordSel], text, taskId:tid, due:$("#ordDue").value, taskName:t ? t.name : "", cardId:t ? (t.trelloCardId || "") : "", toNames:[...ordSel].map(nameOf).join(", ") });
     $("#ordM").classList.remove("on"); await loadOrders(); renderLayer(); renderPanel();
     toast(j.kakao ? "지시를 붙이고 카카오워크로 알렸습니다" : "지시를 붙였습니다 (카카오워크 봇 키가 없어 알림은 보내지 않음)");
   }

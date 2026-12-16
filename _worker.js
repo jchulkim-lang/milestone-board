@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121610;
+const APP_BUILD = 2026121612;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -475,8 +475,14 @@ async function notifyVillageOrder(env, d, extra, origin){
     segs.push({ text:"\n" });
   }
   if(d.due) segs.push({ text:`⏰ 기한 ${d.due.slice(5).replace("-","/")}\n` });
-  if(origin){ segs.push({ text:"🔗 마을에서 「확인」 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/village` }); }
+  if(origin){ segs.push({ text:"🔗 마을에서 「확인」 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/village?lab=${encodeURIComponent(d.lab||"")}` }); }
   await dmKakaoList(env, d.to || [], segs.map(x=>x.text).join(""), [textBlock(segs)]);
+  /* [stated] 2026-12-16 "지시할 때 관리자한테도 메시지를 보내주세요. 확인 차원에서" → 받는 사람: **지시를 쓴 본인**(사용자 선택).
+     같은 본문에 머리글만 「발송 확인」으로 바꾼다. 본인이 받는 사람에 들어 있으면 이미 받았으니 생략. */
+  if(d.by && !(d.to || []).includes(d.by)){
+    const copy = [{ text:`📋 【지시 발송 확인】 → ${extra.toNames || (d.to||[]).length + "명"}\n`, bold:true }].concat(segs.slice(1));
+    await dmKakaoList(env, [d.by], copy.map(x=>x.text).join(""), [textBlock(copy)]);
+  }
 }
 async function notifyNewAsks(env, oldStr, newStr, who, origin){
   if(!env.KAKAO_BOT_KEY && !env.KAKAO_WEBHOOK_URL) return;
@@ -926,18 +932,24 @@ async function trelloImportAll(env, who, opts){
 /* Lab 마을 지시 게시판 — 「Lab Lead」 = 명부(org.json)의 「BR 기획 1 Lab」 부서에 **직접** 속한 사람.
    [stated] 2026-12-16 "지시는 우선 저만 쓸 수 있게 … 추후에 셀 리드도 영역을 넓히도록" → 하위 Cell 사람은 포함하지 않는다.
    org.json 은 정적 파일이라 ASSETS 로 읽고 10분 캐시(Promise 가 아니라 결과 객체만 — mineBusy 사고 참고). */
-let VLEAD = { at:0, emails:[] };
-async function villageLeads(env, url){
-  if(Date.now() - VLEAD.at < 10*60*1000 && VLEAD.emails.length) return VLEAD.emails;
-  try{
-    const r = await env.ASSETS.fetch(new Request(new URL("/org.json", url).toString()));
-    const o = r.ok ? await r.json() : null;
-    const d = o && (o.depts||[]).find(x => x && x.name === "BR 기획 1 Lab");
-    const byId = {}; ((o && o.users) || []).forEach(u => { byId[u.id] = u; });
-    const emails = ((d && d.members) || []).map(id => String((byId[id]||{}).email||"").toLowerCase()).filter(Boolean);
-    VLEAD = { at:Date.now(), emails };
-  }catch(_){}
-  return VLEAD.emails;
+/* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — village.html · index.html 의 VILLAGE_LABS 와 같은 목록 */
+const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+const vLab = x => VILLAGE_LABS.includes(String(x||"")) ? String(x) : VILLAGE_LABS[0];   // 옛 지시(lab 없음) = 기획 1 Lab
+let VLEAD = { at:0, map:{} };
+/* 그 Lab 부서에 **직접** 속한 사람 = 그 Lab 의 Lead (Cell 사람은 아님) */
+async function villageLeads(env, url, lab){
+  if(!(Date.now() - VLEAD.at < 10*60*1000 && Object.keys(VLEAD.map).length)){
+    try{
+      const r = await env.ASSETS.fetch(new Request(new URL("/org.json", url).toString()));
+      const o = r.ok ? await r.json() : null;
+      const byId = {}; ((o && o.users) || []).forEach(u => { byId[u.id] = u; });
+      const map = {};
+      VILLAGE_LABS.forEach(nm => { const d = o && (o.depts||[]).find(x => x && x.name === nm);
+        map[nm] = ((d && d.members) || []).map(id => String((byId[id]||{}).email||"").toLowerCase()).filter(Boolean); });
+      VLEAD = { at:Date.now(), map };
+    }catch(_){}
+  }
+  return VLEAD.map[vLab(lab)] || [];
 }
 function ordClean(b){
   const text = String((b && b.text) || "").trim().slice(0, 300);
@@ -1036,17 +1048,19 @@ async function handleApi(request, env, url, ctx){
      · 쓰기·고치기·닫기·지우기 = Lab Lead(villageLeads) 만. 받은 사람은 **자기 확인(ack)만** 찍을 수 있다.
      · 요청 수: 마을을 열 때 + 3분마다 GET 1회(보일 때만), 행동마다 1회. 보드 /api/state 와 무관. */
   if(p === "/api/village/orders" && request.method === "GET"){
-    const { results } = await env.DB.prepare("SELECT id,data FROM village_orders ORDER BY created_at DESC LIMIT 200").all();
-    const items = []; for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; items.push(d); }catch(_){} }
-    const lead = (await villageLeads(env, url)).includes(String(user.email).toLowerCase());
+    const lab = vLab(url.searchParams.get("lab"));
+    const { results } = await env.DB.prepare("SELECT id,data FROM village_orders ORDER BY created_at DESC LIMIT 400").all();
+    const items = []; for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; if(vLab(d.lab) === lab) items.push(d); }catch(_){} }
+    const lead = (await villageLeads(env, url, lab)).includes(String(user.email).toLowerCase());
     return json({ ok:true, items, lead });
   }
   if(p === "/api/village/orders" && request.method === "POST"){
-    if(!(await villageLeads(env, url)).includes(String(user.email).toLowerCase())) return json({ error:"forbidden", reason:"lead-only" }, 403);
     let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const lab = vLab(b && b.lab);
+    if(!(await villageLeads(env, url, lab)).includes(String(user.email).toLowerCase())) return json({ error:"forbidden", reason:"lead-only" }, 403);
     const o = ordClean(b); if(!o.text || !o.to.length) return json({ error:"bad order", reason:"text-and-to" }, 400);
     const id = "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const d = { ...o, by:String(user.email).toLowerCase(), byName:user.name||"", at:new Date().toISOString(), acks:{}, closed:false };
+    const d = { ...o, lab, by:String(user.email).toLowerCase(), byName:user.name||"", at:new Date().toISOString(), acks:{}, closed:false };
     await env.DB.prepare("INSERT INTO village_orders (id,data,created_at,updated_at) VALUES (?,?,datetime('now'),datetime('now'))").bind(id, JSON.stringify(d)).run();
     d.id = id;
     /* 알림용 꼬리 정보 — 저장하지 않는다(보드 state 를 읽지 않으려고 화면이 이름·카드 id 를 같이 보낸다) */
@@ -1061,8 +1075,8 @@ async function handleApi(request, env, url, ctx){
     const id = String((b && b.id) || ""); if(!/^o[a-z0-9]{4,30}$/.test(id)) return json({ error:"bad id" }, 400);
     const row = await env.DB.prepare("SELECT data FROM village_orders WHERE id=?").bind(id).first();
     if(!row) return json({ error:"not found" }, 404);
-    const me = String(user.email).toLowerCase(), lead = (await villageLeads(env, url)).includes(me);
     let d; try{ d = JSON.parse(row.data); }catch(_){ d = {}; }
+    const me = String(user.email).toLowerCase(), lead = (await villageLeads(env, url, d.lab)).includes(me);   // 그 지시가 속한 Lab 의 Lead
     if(request.method === "DELETE"){
       if(!lead) return json({ error:"forbidden" }, 403);
       await env.DB.prepare("DELETE FROM village_orders WHERE id=?").bind(id).run();

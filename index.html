@@ -9910,13 +9910,22 @@ function labCanSee(){
   if(window.APP_ROLE==="master" || window.APP_ROLE==="admin") return true;
   return labSeen === true;
 }
-function labSyncBtn(){ ["labBtn","vilBtn"].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display = labCanSee() ? "" : "none"; }); }
+/* 🏘 Lab 마을은 여러 Lab 이 쓴다(2026-12-16 클라이언트 Lab 추가) — 마을이 지원하는 Lab 어디든 소속이면 보인다.
+   ⚠ village.html 의 VILLAGE_LABS · 워커의 VILLAGE_LABS 와 같은 목록. 🧪 Lab 일정(labBtn)은 기획 1 Lab 전용 그대로. */
+const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab"];
+let vilSeen = null;
+function labSyncBtn(){
+  const b=document.getElementById("labBtn"); if(b) b.style.display = labCanSee() ? "" : "none";
+  const v=document.getElementById("vilBtn"); if(v) v.style.display = (labCanSee() || vilSeen === true) ? "" : "none";
+}
 /* 메뉴를 열 때 1회만 — 내가 Lab 소속인지 명부로 확인한다(요청 1건, ORG 는 캐시된다) */
 async function labProbe(){
   if(labSeen !== null || !window.APP_ROLE) { labSyncBtn(); return; }
   try{ await orgLoad(); }catch(_){ labSeen=false; labSyncBtn(); return; }
   const rid = labRootId(), me = String((window.APP_USER||{}).email||"").toLowerCase();
   labSeen = !!(rid && me && [...ORG.sub(rid)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me));
+  vilSeen = !!me && VILLAGE_LABS.some(nm => { const d = Object.values(ORG.byId||{}).find(x => x && x.name === nm);
+    return d && [...ORG.sub(d.id)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me); });
   labSyncBtn();
 }
 /* 보이는 구간 = 마일스톤 메뉴에서 설정한 그 마일스톤의 시작~종료 */
@@ -11439,7 +11448,7 @@ function ncxDownload(){
     cvBtn:           ["🎮","캐릭터 뷰어",   "실제 모델·모션으로 스킬 확인 (SVN 폴더)"],
     msBtn:           ["⚙", "마일스톤 설정", "마일스톤 추가 · 마감일 · 순서"],
     labBtn:          ["🧪","기획 1 Lab",    "Lab 인원별로 Task 를 배치한다"],
-    vilBtn:          ["🏘","Lab 마을",      "누가 어떤 Task 를 하고 있는지 (새 탭)"],
+    vilBtn:          ["🏘","Lab 마을",      "Lab 별로 누가 어떤 Task 를 하고 있는지 (새 탭)"],
     bdBtn:           ["⚔","전투 난이도",    "콘텐츠별 적정 스펙 — 밸런스 문서 5종"],
     notifyBtn:       ["🔔","알림 멤버",     "카카오워크 DM 을 받을 사람"],
     auditBtn:        ["🔍","점검",          "트렐로 체크리스트 이상 항목 찾기"],
