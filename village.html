@@ -101,6 +101,15 @@ button,input{font:inherit}
 .board .ol{flex:1 1 auto;overflow:auto;display:flex;flex-direction:column;gap:7px;padding-right:2px}
 .board .addo{font-size:12px;background:#5a381b;color:#fbe7b5;border:2px solid #3d2614;border-radius:3px;padding:1px 8px;cursor:pointer}
 .note .who{font-size:11px;color:#7c2d12;font-weight:700}
+/* 바쁜 이유 — 이름표 아래 진행 일감 점(색 = 급한 정도) + 건수·가장 급한 이유 */
+.why{display:flex;align-items:center;gap:2px;margin-top:2px;padding:1px 5px;border-radius:3px;background:rgba(29,20,8,.82);border:1px solid #3d2614;white-space:nowrap;line-height:1}
+.why i{width:7px;height:7px;border:1px solid rgba(0,0,0,.55);display:inline-block}
+.why b{font-family:'Squada',sans-serif;font-weight:400;font-size:12px;color:#fffaf0;margin-left:3px}
+.why span{font-size:10px;color:#fde68a;margin-left:3px}
+.why em{font-style:normal;font-size:10px;color:#d9c9a8}
+.tag .chg{font-family:'Squada',sans-serif;font-weight:400;font-size:12px;margin-left:4px;padding:0 3px;border-radius:2px;background:#7c3aed;color:#fff;cursor:help}
+.note.sch{background:#f3e8ff;border-color:#4c1d95}
+.note .meta2 .late{color:#b91c1c;font-weight:700}
 .note .meta2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px;font-size:11px;color:#6b4423}
 .note.done{opacity:.55}
 .note .ob{font-size:11px;border:1px solid #8a5a2b;background:#fff8e6;color:#5a381b;border-radius:3px;padding:0 5px;cursor:pointer}
@@ -198,6 +207,7 @@ button,input{font:inherit}
   <div class="act"><span style="margin-right:auto;font-size:11px;color:#a8977a">내 캐릭터만 바꿀 수 있습니다. 다른 사람에게는 다음에 마을을 열 때 보입니다.</span>
     <button id="avReset">기본 모습</button><button id="avCancel">닫기</button><button id="avSave" class="pri">저장</button></div>
 </div></div>
+<script src="/village-rules.js?v=__APP_BUILD__"></script>
 <script>
 "use strict";
 /* ======================================================================
@@ -207,42 +217,9 @@ button,input{font:inherit}
  *   지도·캐릭터 그림은 브라우저가 직접 그린다(이미지 요청 0건).
  * ====================================================================== */
 const BUILD = Number("__APP_BUILD__") || 0;
-/* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — 워커·index.html 의 VILLAGE_LABS 와 같은 목록.
-   [stated] "클라이언트 lab에서도 사용하고 싶다는데 … 나는 관리자라서 그것도 들어갈 수 있어야하고 클라이언트 Lab lead는 지시할 수 있어야되"
-   → 주소 ?lab=<Lab 이름>. 소속 Lab 만 열리고, 마스터·부관리자는 모든 Lab 을 고를 수 있다. */
-const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];
-/* 시네마 마을(2026-12-16) — [stated] "이 기반으로 시네마 마을도 만들어주세요" (분류 「시네마」 = 트렐로 시퀀스 제작 보드)
-   말풍선은 부서 일정이 아니라 **시네마 Task 의 카드 멤버**로 뜬다(아래 addCine). */
-const CINE_LAB = "시네마 Production Lab";
-/* 명부에 Lab 직속으로 안 잡힌 Lab Lead (워커 VILLAGE_LEAD_EXTRA 와 같은 목록) — Lab 본부 집에 산다
-   [stated] 2026-12-16 "현재 시네마 lab lead는 이동준입니다." */
-const VILLAGE_LEAD_EXTRA = { "시네마 Production Lab":["samryudan@vicgamestudios.com"] };
-const isCineLab = () => LAB_ROOT_NAME === CINE_LAB;
-/* 모든 마을을 볼 수 있는 상위 직책자 — 역할(권한)과 무관하게 이메일로 연다. index.html 의 VILLAGE_ALL 과 같은 목록.
-   [stated] 2026-12-16 "상위 직책자인 본부장님 이동준도 특별하게 모든 마을을 볼 수 있도록" */
-const VILLAGE_ALL = ["samryudan@vicgamestudios.com"];   // 이동준 (BR Studio 총괄PD)
-let LAB_ROOT_NAME = VILLAGE_LABS[0];
-const labShort = n => n === CINE_LAB ? "시네마" : String(n || "").replace(/^BR\s*/, "").replace(/\s*Lab$/, "").trim();
-const POLL_ACTIVE = 20000, POLL_IDLE = 60000, IDLE_AFTER = 5 * 60000, TICK = 3000;
-const VOLW = { xl:3, l:2, m:1, s:0.5 };                 // [stated] 바쁨 = 볼륨 가중 점수
-const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" : "run";
-const MODE_TXT = { run:"제자리에서 헉헉대며 질주 중", walk:"걸어다니는 중", stroll:"천천히 서성이는 중", stand:"서 있음" };
-const TIER = {
-  1:{ name:"경고", desc:"마감 오늘·지남 = 빨간 깜빡임 · D-1 = 주황 — 둘 다 맨 위 고정 · 그 밖에 보드 마감과 다름", bg:"#dc2626", c:["#fee2e2","#7f1d1d","#b91c1c","solid"] },
-  2:{ name:"조립 인계", desc:"내가 기획한 일감의 개발 마감 D-2 이내", bg:"#c2410c", c:["#ffedd5","#7c2d12","#c2410c","dashed"] },
-  3:{ name:"마감 임박", desc:"마감 D-3 이내", bg:"#b45309", c:["#fef3c7","#78350f","#b45309","solid"] },
-  4:{ name:"막힘 · 리뷰 요청", desc:"본인이 올린 신호 (4단계에서 열림)", bg:"#0f766e", c:["#ccfbf1","#134e4a","#0f766e","solid"] },
-  5:{ name:"진행 · 예정", desc:"나머지 이번 주 일감 (마감 가까운 순) · 아직 시작 전이면 「예정」", bg:"#4b5563", c:["#fffaf0","#2a1a08","#3d2614","solid"] },
-  6:{ name:"도움 가능 · 완료", desc:"여유 신호와 완료 축하 (4단계에서 열림)", bg:"#0369a1", c:["#e0f2fe","#075985","#0369a1","solid"] },
-  0:{ name:"", desc:"", bg:"#6b5e4c", c:["rgba(255,250,240,.78)","#5d5a52","#6b5e4c","dashed"] }
-};
+/* ⚙ 설정·규칙(Lab 목록·말풍선·감옥·바쁨·QA·시네마)은 village-rules.js 로 옮겼다 (2026-12-16 유지보수) */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const pd = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
-const dd = (a, b) => Math.round((pd(a) - pd(b)) / 86400000);    // a - b (일)
-const md = s => s ? s.slice(5).replace("-", "/") : "—";
-const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ---------------- 네트워크 ---------------- */
 let CITY = false;                                       // true = 도시(1뎁스) 화면
@@ -259,6 +236,7 @@ async function api(path){
 async function boot(){
   try{
     const me = await api("/api/me"); ME = me.user || {};
+    await loadVillageCfg();
     const r = await fetch("/org.json?v=" + BUILD, { credentials:"same-origin" });
     if(!r.ok) throw new Error("org.json " + r.status);
     ORG = orgIndex(await r.json());
@@ -298,7 +276,7 @@ async function boot(){
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
     try{ const a = await api("/api/avatars"); AVS = a.avatars || {}; }catch(e){ if(blocked) throw e; }
     await loadQa(true);
-    await loadOrders();
+    await loadOrders(); await loadSched();
     $("#over").classList.remove("on");
     rebuild(true);
     schedulePoll();
@@ -318,228 +296,8 @@ function schedulePoll(){
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(CITY){ if(Date.now() - ORDSUM.at > 60000) loadOrderSum().then(() => STATE && cityRender()); } else if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
 /* 지시는 보드 데이터가 아니라 별도 저장소 — 3분마다 한 번(보일 때만). 보드 폴링에는 얹지 않는다 */
-setInterval(() => { if(document.hidden || blocked) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) loadOrders().then(() => { renderLayer(); renderPanel(); }); }, 180000);
+setInterval(() => { if(document.hidden || blocked) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) Promise.all([loadOrders(), Date.now() - SCH.at > 15 * 60000 ? loadSched() : null]).then(() => { renderLayer(); renderPanel(); }); }, 180000);   // 일정 변경은 15분에 1번
 ["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { const was = Date.now() - lastInput > IDLE_AFTER; lastInput = Date.now(); if(was) schedulePoll(); }, { passive:true }));
-
-/* ---------------- 명부 ---------------- */
-function orgIndex(o){
-  const byId = {}, users = {}, kids = {};
-  (o.depts || []).forEach(d => { byId[d.id] = d; (kids[d.parentId] = kids[d.parentId] || []).push(d); });
-  Object.values(kids).forEach(a => a.sort((x, y) => (x.order || 0) - (y.order || 0)));
-  (o.users || []).forEach(u => users[u.id] = u);
-  const sub = id => { const out = new Set(); const walk = d => { (byId[d] && byId[d].members || []).forEach(m => out.add(m)); (kids[d] || []).forEach(k => walk(k.id)); }; walk(id); return out; };
-  return { byId, users, kids, sub, depts:o.depts || [] };
-}
-function labRootId(){ const d = ORG.depts.find(x => x.name === LAB_ROOT_NAME); return d ? d.id : ""; }
-const CELL_COLOR = { "전투":"#f87171", "시스템":"#60a5fa", "콘텐츠":"#34d399", "QA":"#fbbf24" };
-function roster(){
-  const rid = labRootId(); if(!rid) return null;
-  const isLead = id => /lead|리드|셀장|팀장/i.test(String((ORG.users[id] || {}).resp || ""));
-  const P = id => ({ name:(ORG.users[id] || {}).name || "", lead:isLead(id), email:(ORG.users[id] || {}).email || "" });
-  const extraIds = (VILLAGE_LEAD_EXTRA[LAB_ROOT_NAME] || []).map(e => Object.keys(ORG.users).find(id => String(ORG.users[id].email || "").toLowerCase() === e)).filter(Boolean);
-  const lead = Array.from(new Set((ORG.byId[rid].members || []).concat(extraIds))).map(P).filter(m => m.name).map(m => (m.lead = true, m));
-  const cells = (ORG.kids[rid] || []).map(d => {
-    const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^(기획|클라이언트|시네마)\s*/, "").replace(/\s*Cell$/, "").trim();
-    const ms = [...ORG.sub(d.id)].map(P).filter(m => m.name);
-    ms.sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
-    return { id:d.id, short, color:CELL_COLOR[short] || "", members:ms };
-  }).filter(c => c.members.length);
-  const PAL = ["#f87171", "#60a5fa", "#34d399", "#fbbf24", "#f472b6", "#22d3ee"];   // 이름표에 없는 Cell 은 순서대로
-  cells.forEach((c, i) => { if(!c.color) c.color = PAL.filter(x => !cells.some(o => o.color === x))[0] || PAL[i % PAL.length]; });
-  return { lead, cells };
-}
-
-/* ---------------- 오늘 하는 일 (규칙) ---------------- */
-// 보드와 같은 판정: 트랙별 상태 목록의 done 플래그 + 보드 Lab 화면과 같은 「QA·검증」 숨김(labPickHide)
-const isDoneT = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done) || /qa|검증/i.test(String(t.status || "")); };
-let MS = null;                                          // 선택한 마일스톤 id ("" = 전체). null = 아직 안 정함 → 진행 중인 것
-const inMs = t => !MS || t.milestoneId === MS;
-const visible = t => t && t.trelloCardId && !t.trelloClosed && !isDoneT(t) && inMs(t);
-/* 보드와 같은 규칙 — ⚠ seg.sched===false(「일정 미정」)인 칸에는 예전 날짜가 남아 있을 수 있다.
-   그걸 일정으로 읽으면 몇 달 전 날짜가 마감으로 잡혀 「마감 지남」이 쏟아진다(2026-12-15 실제 증상). */
-const hasSched = seg => !!(seg && seg.on && seg.sched !== false);
-function rangeOf(seg, name){
-  if(!hasSched(seg)) return null;
-  const own = seg.asgSched && seg.asgSched[name];
-  if(own && YMD.test(own.sd || "") && YMD.test(own.ed || "")) return { sd:own.sd, ed:own.ed };
-  if(YMD.test(seg.sd || "") && YMD.test(seg.ed || "")) return { sd:seg.sd, ed:seg.ed };
-  return null;
-}
-/* 주말 날짜는 보드처럼 가장 가까운 영업일로 맞춰 비교한다(토→금, 일→월) — 같은 날을 「다르다」고 하지 않게 */
-const snapWd = s => { const d = pd(s), w = d.getDay(); if(w === 6) d.setDate(d.getDate() - 1); if(w === 0) d.setDate(d.getDate() + 1); return ymd(d); };
-/* 보드 labDiff 와 같은 판정: 그 사람이 담당인 부서(기획 우선) 하나만 보고, 마감일만 비교한다 */
-function labDiffOf(t, who, ed){
-  const D = t.depts || {}, keys = Object.keys(D).filter(k => D[k] && D[k].on && (D[k].assignees || []).includes(who));
-  if(!keys.length) return "보드에 담당자로 없음";
-  const seg = D[keys.includes("기획") ? "기획" : keys[0]], r = rangeOf(seg, who);
-  if(!r) return "";                                         // 보드 일정 미정 = 비교할 마감이 없다(경고 아님)
-  return snapWd(r.ed) !== snapWd(ed) ? "보드 마감 " + md(r.ed) + " · Lab " + md(ed) : "";
-}
-function boardRanges(t, name){            // 그 사람이 담당자로 들어간 부서 칸(완료 아닌 것)의 기간
-  const D = t.depts || {}, out = [];
-  Object.keys(D).forEach(k => { const g = D[k]; if(!g || !g.on || asgDone(g, name) || !(g.assignees || []).includes(name)) return; const r = rangeOf(g, name); if(r) out.push(Object.assign({ dep:k }, r)); });
-  return out.sort((a, b) => (a.dep === "기획" ? -1 : 0) - (b.dep === "기획" ? -1 : 0));
-}
-/* 그 사람 몫이 끝났는가 — 그 사람이 담당자인 부서 칸이 전부 ✓(seg.done)이면 끝난 것.
-   [stated] 2026-12-15 "기획 및 조립 일정이 완료 처리되었는데 말풍선이 노출" → Lab 일정 막대가 남아 있어도 숨긴다.
-   담당 칸이 하나도 없으면(보드에 이름 없음) 판단할 근거가 없으니 숨기지 않는다. */
-/* 보드 asgDone 과 같은 규칙 — 부서 완료(seg.done) 이거나, **개별 일정을 가진 사람의 개별 완료**(asgSched[이름].done).
-   ⚠ 2026-12-15 사고: seg.done 만 봐서, 담당자별로 ✓ 한 일감이 계속 「오늘 마감」으로 떴다. */
-function asgDone(seg, name){
-  if(!seg) return false;
-  if(seg.done) return true;
-  const m = seg.asgSched && seg.asgSched[name];
-  return !!(m && YMD.test(m.sd || "") && YMD.test(m.ed || "") && m.done);
-}
-function myPartDone(t, who){
-  const D = t.depts || {}, mine = Object.keys(D).filter(k => D[k] && D[k].on && (D[k].assignees || []).includes(who));
-  return mine.length > 0 && mine.every(k => asgDone(D[k], who));
-}
-const isAsm = k => /^조립/.test(k), isPlan = k => k === "기획";
-function handoff(t, today){                  // 내가 기획한 일감의 개발 현황 + 조립 인계
-  const D = t.depts || {};
-  const dev = Object.keys(D).filter(k => !isPlan(k) && !isAsm(k) && D[k] && D[k].on);
-  if(!dev.length) return null;
-  const st = dev.map(k => { const g = D[k], on = hasSched(g); const s = g.done ? "done" : (on && YMD.test(g.sd || "") && g.sd <= today ? "doing" : "todo"); return { k, s, ed:on ? (g.ed || "") : "" }; });
-  const ends = st.map(x => x.ed).filter(e => YMD.test(e)).sort(); const devEnd = ends[ends.length - 1] || "";
-  const asm = Object.keys(D).filter(k => isAsm(k) && D[k] && D[k].on).map(k => ({ k, who:(D[k].assignees || []).join("·") || "담당 미정", sd:hasSched(D[k]) ? (D[k].sd || "") : "" }));
-  const allDone = st.every(x => x.s === "done");
-  const left = devEnd ? dd(devEnd, today) : null;
-  const soon = !!devEnd && !allDone && left <= 2;
-  const a0 = asm[0];
-  const txt = devEnd ? ("개발 마감 " + md(devEnd) + " (" + (left < 0 ? "지남 " + (-left) + "일" : "D-" + left) + ")" + (a0 ? " → " + a0.k + " " + a0.who + (a0.sd ? " " + md(a0.sd) + " 시작" : "") : " · 조립 부서 없음")) : "개발 일정 미정";
-  return { st, devEnd, left, soon, txt, done:st.filter(x => x.s === "done").length, total:st.length };
-}
-function model(){
-  const today = ymd(new Date());
-  const R = roster(); if(!R) return null;
-  const tasks = new Map((STATE.tasks || []).map(t => [t.id, t]));
-  // 🧪 Lab 일정(labPlan)은 기획 1 Lab 전용 — 다른 Lab 은 보드 일정(부서 담당·일정)만으로 본다
-  const lab = (LAB_ROOT_NAME === "BR 기획 1 Lab" && STATE.labPlan && STATE.labPlan.items || []).filter(it => it && it.who && YMD.test(it.sd || "") && YMD.test(it.ed || ""));
-  const people = [];
-  /* 이번 주(월~일) — [stated] 2026-12-16 "이번주 기준의 일감들은 모두 보여주었으면 합니다. 물론 완료된 것은 제외"
-     예전엔 「오늘이 막대 안」만 보였다. 이제 이번 주에 걸친 일감 전부 + (보드) 마감이 지난 미완료. 시작 전 = 「예정」.
-     바쁨 점수는 **이미 시작한 것만** 센다 — 다음 주 초 일감 때문에 월요일부터 뛰어다니면 안 된다. */
-  const wkMon = (() => { const d = pd(today), w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return ymd(d); })();
-  const wkSun = (() => { const d = pd(wkMon); d.setDate(d.getDate() + 6); return ymd(d); })();
-  const add = (m, cell) => {
-    if(isCineLab()) return addCine(m, cell);
-    if(cell === "QA") return addQa(m, cell);
-    const name = m.name, items = [], seen = new Set();
-    // ① Lab 일정 — 오늘이 막대 안
-    lab.filter(it => it.who === name && it.sd <= wkSun && wkMon <= it.ed).forEach(it => {
-      const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id) || myPartDone(t, name)) return; seen.add(t.id);
-      const diff = labDiffOf(t, name, it.ed);
-      items.push({ t, src:"lab", sd:it.sd, ed:it.ed, diff });
-    });
-    // ② 보드 자동 보충 — Lab 배치가 오늘 하나도 없을 때만
-    const fromLab = items.length > 0;
-    if(!fromLab) (STATE.tasks || []).forEach(t => {
-      if(!visible(t) || seen.has(t.id)) return;
-      const r = boardRanges(t, name).find(r => r.sd <= wkSun);           // 이번 주 안에 시작(이미 시작·지남 포함)
-      if(!r) return;
-      if(r.ed < today){ seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" }); return; }
-      seen.add(t.id); items.push({ t, src:"board", sd:r.sd, ed:r.ed, diff:"" });
-    });
-    // ③ 내가 기획한 일감 — 개발 현황(조립 인계)
-    const planned = (STATE.tasks || []).filter(t => visible(t) && t.depts && t.depts["기획"] && (t.depts["기획"].assignees || []).includes(name))
-      .map(t => ({ t, h:handoff(t, today) })).filter(x => x.h);
-    const q = [];
-    items.forEach(x => {
-      // [stated] 말풍선은 그 사람의 일감만 — 조립 인계는 이름표 아래 별도 배지(handBadge)로 붙인다
-      // [stated] 기획·조립 일정이 D-1 부터는 무조건 말풍선 맨 위 + 빨간 경고 (오늘 마감·지남 포함)
-      const left = dd(x.ed, today), hot = left <= 1, tier = (hot || x.diff) ? 1 : left <= 3 ? 3 : 5, soon = x.sd > today;
-      x.tier = tier; x.left = left; x.hot = hot; x.soon = soon;
-      q.push({ tier, hot, dd:left, soon, tag:(tier === 5 && soon) ? "예정" : "", task:x.t.id, t: hot ? short(x.t.name) : tier === 1 ? short(x.t.name) + " · 보드와 다름" : soon && tier === 5 ? short(x.t.name) + " · " + md(x.sd) + " 시작" : short(x.t.name) + " · D-" + left });
-    });
-    q.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || a.tier - b.tier || (a.soon ? 1 : 0) - (b.soon ? 1 : 0) || a.dd - b.dd);
-    const score = items.filter(x => !x.soon).reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
-    const hidden = (STATE.tasks || []).filter(t => t && inMs(t) && !isDoneT(t) && !(t.trelloCardId && !t.trelloClosed) && (lab.some(it => it.who === name && it.taskId === t.id && it.sd <= wkSun && wkMon <= it.ed) || boardRanges(t, name).some(r => r.sd <= wkSun && wkMon <= r.ed))).length;
-    /* ⛓ 감옥 — [stated] 2026-12-16 "일정이 넘어간 사람은 각 마을마다 감옥을 추가 배치해서 넣어주세요"
-       = 말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 오늘보다 앞인 것이 하나라도 있으면.
-       완료(✓) 처리된 칸은 애초에 대상이 아니다. QA Cell·시네마는 날짜가 없어 해당 없음. */
-    const late = items.filter(x => x.left < 0);
-    people.push({ name, email:m.email, lead:m.lead, cell, items:items.sort((a, b) => a.tier - b.tier || a.left - b.left), q, planned, score, mode:MODE_OF(score), fromLab, hidden, jail:late.length > 0, late:late.length, lateMax:late.reduce((a, x) => Math.max(a, -x.left), 0) });
-  };
-  /* ===== QA Cell 만 다른 규칙 (2026-12-16) =====
-     [stated] "QA cell Task 상태가 QA 검증으로 넘어가 있는 티켓에서 트렐로의 체크리스트를 확인하고 배정된 QA 담당자를
-              찾아서 말풍선을 노출 … QA cell 만 다른 규칙 … QA 검증에 있냐 없냐만 따지면 됩니다."
-     → Lab 일정·부서 일정·마감일을 **보지 않는다.** 상태가 QA 단계 + 그 카드의 체크리스트에 이 사람이 배정 = 말풍선.
-       사람 ↔ 트렐로 멤버: 「내 일감」 계정 연결(users.trello_id) 우선, 없으면 이름으로 맞춘다. */
-  const addQa = (m, cell) => {
-    const name = m.name, tid = qaTrelloId(m), items = [];
-    if(tid) (STATE.tasks || []).forEach(t => {
-      // [stated] "해당 마일스톤의" — 상단에서 고른 마일스톤만(「전체」면 전부)
-      if(!t || !t.trelloCardId || t.trelloClosed || !inMs(t) || !isQaStage(t)) return;
-      if(!((QAI.cards || {})[t.trelloCardId] || []).includes(tid)) return;
-      items.push({ t, src:"qa", sd:"", ed:"", diff:"", tier:5, left:999, hot:false });
-    });
-    items.sort((a, b) => String(a.t.name).localeCompare(String(b.t.name), "ko"));
-    const q = items.map(x => ({ tier:5, hot:false, dd:0, task:x.t.id, t:short(x.t.name) + " · QA 검증" }));
-    const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
-    const qaAll = (STATE.tasks || []).filter(t => t && t.trelloCardId && !t.trelloClosed && inMs(t) && isQaStage(t));
-    const qaIds = new Set(R.cells.filter(c => c.short === "QA").flatMap(c => c.members).map(qaTrelloId).filter(Boolean));
-    const qaNone = qaAll.filter(t => !((QAI.cards || {})[t.trelloCardId] || []).some(id => qaIds.has(id))).length;
-    people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, qa:true,
-                  qaStat: "이 마일스톤 개발 · QA 검증 " + qaAll.length + "건 · 이 중 QA 체크리스트 담당이 없는 카드 " + qaNone + "건", qaNote: QAI.ok === false ? "트렐로 카드를 읽지 못했습니다" : !tid ? "트렐로 계정을 찾지 못했습니다 — 보드 「🙋 내 일감」에서 계정 연결" : "" });
-  };
-  /* ===== 시네마 마을 규칙 (2026-12-16) =====
-     보드 분류 「시네마」 Task(트렐로 시퀀스 제작 보드에서 자동 등록) 중 **카드 멤버에 그 사람**이 있고,
-     진행 리스트(레이아웃·연출/애니메이션 제작·이펙트)에 있는 것. 날짜가 없으므로 마감 경고 대신
-     **2주 넘게 카드 활동이 없으면 P3 「정체」**. 마일스톤 라벨이 없는 카드(미지정)는 어느 마일스톤을 골라도 함께 보인다. */
-  const addCine = (m, cell) => {
-    const name = m.name, items = [];
-    (STATE.tasks || []).forEach(t => {
-      if(!cineLive(t) || !(t.cineMembers || []).includes(name)) return;
-      const idle = cineIdle(t, today), stale = idle != null && idle >= 14;
-      items.push({ t, src:"cine", sd:"", ed:"", diff:"", idle, tier:stale ? 3 : 5, left:999, hot:false });
-    });
-    items.sort((a, b) => a.tier - b.tier || (b.idle || 0) - (a.idle || 0));
-    const q = items.map(x => ({ tier:x.tier, tag:x.tier === 3 ? "정체" : "진행", hot:false, dd:-(x.idle || 0), task:x.t.id, t:short(x.t.name) + " · " + cineStage(x.t) + (x.tier === 3 ? " · " + x.idle + "일" : "") }));
-    const score = items.reduce((s, x) => s + (VOLW[x.t.volume] || VOLW.s), 0);
-    people.push({ name, email:m.email, lead:m.lead, cell, items, q, planned:[], score, mode:MODE_OF(score), fromLab:false, hidden:0, cine:true });
-  };
-  R.lead.forEach(m => add(m, "hq"));
-  R.cells.forEach(c => c.members.forEach(m => add(m, c.short)));
-  // 조립 나무: 보드 「마일스톤 탭」과 같은 범위 — 그 마일스톤의 **개발 분류** 일감 전부(트렐로 유무 무관, msTasksOf 와 동일).
-  // 「전체」면 자유가 아닌 마일스톤에 들어간 개발 일감 전부. 완료 = 보드 상태의 done(QA 중은 미완료).
-  const fin = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return !!(l && l.done); };
-  const liveMs = new Set((STATE.milestones || []).filter(m => m && !m.free).map(m => m.id));
-  // 시네마 마을: 나무 = 시네마 Task(숨김 제외) 중 고른 마일스톤 + 미지정, 완료 = 트렐로 「시퀀스·다이얼로그 완료」로 옮긴 것
-  const scope = isCineLab() ? (STATE.tasks || []).filter(t => t && t.track === "시네마" && !t.cineOut && !t.trelloClosed && cineInMs(t))
-    : (STATE.tasks || []).filter(t => t && t.track === "개발" && (MS ? t.milestoneId === MS : liveMs.has(t.milestoneId)));
-  const done = scope.filter(fin).length, msObj = (STATE.milestones || []).find(m => m && m.id === MS);
-  const tree = { total:scope.length, done, stage:stageOf(done, scope.length), scope: msObj ? (msObj.name || "마일스톤") : "전체 마일스톤" };
-  return { today, R, people, tree, labCount:people.filter(p => p.fromLab).length };
-}
-/* QA 단계 = 보드 트랙 상태 이름에 QA·검증이 들어가고 완료가 아닌 것 (보드 qaStageOf 규칙 1과 같은 이름 규칙) */
-/* ⚠ 「QA」가 들어간 상태만. 2026-12-16 사고: /qa|검증/ 로 잡았더니 「검증 및 조립」(조립 단계) 46건까지 QA 로 들어가 유영호 39건이 떴다. */
-/* [stated] "개발 보드에서 해당 마일스톤의 QA 검증 단계에 있는 task에 연결된 트렐로의 join된 member만" → 개발 분류만 */
-const isQaStage = t => { const l = ((STATE.trackStatuses || {})[t.track] || []).find(x => x.key === t.status); return t.track === "개발" && /qa/i.test(String(t.status || "")) && !(l && l.done); };
-let QAI = { ok:null, cards:{}, members:[], links:{} }, QAKEY = "";
-const qaNorm = x => String(x || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[\s()[\]{}·.\-_]/g, "");
-function qaTrelloId(m){
-  const linked = (QAI.links || {})[String(m.email || "").toLowerCase()]; if(linked) return linked;
-  const me = qaNorm(m.name); if(!me) return "";
-  const hit = (QAI.members || []).find(x => qaNorm(x.name) === me) || (QAI.members || []).find(x => { const n = qaNorm(x.name); return n && (n.includes(me) || me.includes(n)); });
-  return hit ? hit.id : "";
-}
-/* QA 단계 일감 목록이 바뀔 때만 다시 받는다(카드 담당은 서버가 3분 캐시) — 폴링 없음 */
-async function loadQa(force){
-  const key = (STATE.tasks || []).filter(t => t && t.trelloCardId && isQaStage(t)).map(t => t.trelloCardId).sort().join(",");
-  if(!force && key === QAKEY) return false;
-  QAKEY = key;
-  try{ const j = await api("/api/village/qa"); QAI = j && j.ok ? j : { ok:false, cards:{}, members:[], links:{} }; }
-  catch(e){ if(blocked) throw e; QAI = { ok:false, cards:{}, members:[], links:{} }; }
-  return true;
-}
-/* 시네마 헬퍼 */
-const cineFree = id => !!((STATE.milestones || []).find(m => m && m.id === id && m.free));
-const cineInMs = t => !MS || t.milestoneId === MS || cineFree(t.milestoneId);
-const cineLive = t => t && t.track === "시네마" && !t.cineOut && !t.trelloClosed && !isDoneT(t) && cineInMs(t);
-const cineIdle = (t, today) => { const d = new Date(t.trelloActivity || ""); return isNaN(d) ? null : dd(today, ymd(d)); };
-const cineStage = t => ({ "연출 / 애니메이션 제작":"연출·애니" }[t.status] || t.status || "");
-function short(n){ n = String(n || ""); const m = n.match(/^(#\S+\s*)?(\[[^\]]*\]\s*)?(.*)$/); const body = (m && m[3]) || n; return body.length > 22 ? body.slice(0, 22) + "…" : body; }
 
 /* ---------------- 배치(인원 기반) ---------------- */
 const MW = 1560, S = 3, GX = 140, GY = 186, YARD = 100, HEAD = 74, MAXC = 4, PLAZA = 220, BOARD_W = 250;
@@ -684,7 +442,6 @@ function drawMap(L, canvas){
  * 0 새싹(<20%) · 1 묘목(<45%) · 2 어린 나무(<70%) · 3 큰 나무(<100%) · 4 다 자람(100% — 꽃·열매) */
 const TREE_W = 64, TREE_H = 60, TREE_G = 54;           // 기준 픽셀(×3). 땅 높이 = TREE_G
 const TREE_NAME = ["새싹", "묘목", "어린 나무", "큰 나무", "다 자란 나무"];
-const stageOf = (d, n) => !n ? 0 : d >= n ? 4 : d / n >= .7 ? 3 : d / n >= .45 ? 2 : d / n >= .2 ? 1 : 0;
 function drawTree(cv, st){
   cv.width = TREE_W * S; cv.height = TREE_H * S;
   const g = cv.getContext("2d"), R = rng(11), P = (x, y, c) => { g.fillStyle = c; g.fillRect((x | 0) * S, (y | 0) * S, S, S); };
@@ -861,7 +618,7 @@ function rebuild(first){
   $("#map").style.width = L.W + "px"; $("#map").style.height = L.H + "px";
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
-  $("#cover").style.display = LAB_ROOT_NAME === "BR 기획 1 Lab" ? "" : "none";   // 🧪 Lab 일정은 기획 1 Lab 전용
+  $("#cover").style.display = LAB_ROOT_NAME === PLAN_LAB ? "" : "none";   // 🧪 Lab 일정은 기획 1 Lab 전용
   if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
   $("#avBtn").style.display = mePerson() ? "" : "none";
   renderLayer(); renderPanel(); fit();
@@ -878,13 +635,40 @@ async function loadOrders(){
   catch(e){ if(blocked) throw e; ORD.at = Date.now(); }
 }
 const ordOpen = () => ORD.items.filter(o => !o.closed);
+/* ===== 📅 일정(마감) 변경 — [stated] 2026-12-16 "일정이 필요하다면 미리 리더에게 요청해서 미루는 것이 정답 … 그것이 또 공유되어야"
+   · 서버가 보드 저장 때 마감이 바뀐 것을 기록한다(/api/village/sched). 노출 3곳(사용자: "셋다 해보고 불필요한 것은 제거"):
+     ① Lab 본부 게시판 아래 「이번 주 일정 변경」 ② 이름표 「↻N」(이번 주 미룬 횟수) ③ 보드 Task 행 ↻ (index.html)
+   · 리더 조정 = 바꾼 사람 권한이 매니저 이상. 불러오기 = 열 때 + 15분에 1번(보일 때만, 지시 3분 주기에 끼워서) — 보드 폴링에 얹지 않는다(얹으면 저장마다 D1 을 수백 행 읽는다) */
+let SCH = { items:[], at:0 };
+async function loadSched(){ try{ const j = await api("/api/village/sched?days=14"); SCH = { items:j.items || [], at:Date.now() }; }catch(e){ if(blocked) throw e; SCH.at = Date.now(); } }
+const schLeader = c => /^(manager|admin|master)$/.test(String(c.byRole || ""));
+const schKind = c => c.to === "미정" ? "미정으로" : c.to > c.from ? "연기" : "당김";
+const schBy = c => schLeader(c) ? "리더 조정" : (c.who || []).includes(c.byName) ? "본인 변경" : (c.byName || "누군가") + " 변경";
+const schAt = iso => { const d = new Date(iso); return isNaN(d) ? "" : (d.getMonth() + 1) + "/" + d.getDate(); };
+function schWeek(){
+  if(!M) return [];
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const w = d.toISOString();
+  const names = new Set(M.people.map(p => p.name));
+  return SCH.items.filter(c => c.at >= w && (c.who || []).some(n => names.has(n)));
+}
+const schOf = p => schWeek().filter(c => (c.who || []).includes(p.name));
+const schDelays = p => schOf(p).filter(c => schKind(c) !== "당김");
+function schedBoardHtml(){
+  const L0 = schWeek();
+  return '<div class="t px" style="margin-top:2px"><span>📅 이번 주 일정 변경</span><span style="font-size:11px">' + L0.length + '건</span></div>'
+    + '<div class="ol">' + (L0.length ? L0.slice(0, 40).map(c => '<div class="note sch"><div class="who">' + esc((c.who || []).join(", ")) + ' · ' + esc(c.dept) + '</div><div>' + esc(short(c.task)) + '</div>'
+      + '<div class="meta2"><span class="' + (schKind(c) === "당김" ? "ok" : "late") + '">' + md(c.from) + ' → ' + (c.to === "미정" ? "미정" : md(c.to)) + ' ' + schKind(c) + '</span><span class="' + (schLeader(c) ? "ok" : "") + '">' + esc(schBy(c)) + '</span><span>' + schAt(c.at) + '</span></div></div>').join("")
+      : '<div class="note">이번 주에 바뀐 마감이 없습니다.</div>') + '</div>';
+}
 const pEmail = p => String(p.email || "").toLowerCase();
 const ordPending = p => ordOpen().filter(o => (o.to || []).includes(pEmail(p)) && !(o.acks || {})[pEmail(p)]);
 const nameOf = em => ((M && M.people.find(p => pEmail(p) === em)) || {}).name || em.split("@")[0];
 function ordLeadLine(){
-  const o = ordOpen(); if(!o.length) return "Lab Lead";
+  /* [stated] 2026-12-16 "배정 없음을 통해 놀고 있으면 이것은 리더가 보고 조정해줘야" — 리더 말풍선에 그 수를 띄운다 */
+  const idle = M ? M.people.filter(p => p.cell !== "hq" && !p.items.length).length : 0, tail = idle ? " · 배정 없음 " + idle + "명" : "";
+  const o = ordOpen(); if(!o.length) return "Lab Lead" + tail;
   const wait = o.filter(x => (x.to || []).some(em => !(x.acks || {})[em])).length;
-  return "지시 " + o.length + " · 답대기 " + wait;
+  return "지시 " + o.length + " · 답대기 " + wait + tail;
 }
 async function ordSend(method, body){
   const r = await fetch("/api/village/orders", { method, credentials:"same-origin", headers:{ "content-type":"application/json", "X-App-Version":String(BUILD) }, body:JSON.stringify(body) });
@@ -904,7 +688,8 @@ function boardHtml(){
           + '<span class="' + (ok === to.length ? "ok" : "") + '">확인 ' + ok + '/' + to.length + '</span>'
           + (ORD.lead ? '<button class="ob" data-ord="close" data-id="' + esc(o.id) + '">' + (o.closed ? "다시 열기" : "완료") + '</button><button class="ob" data-ord="del" data-id="' + esc(o.id) + '">지우기</button>' : "")
           + '</div></div>';
-      }).join("") : '<div class="note">' + (ORD.lead ? "「＋ 지시」로 지시를 붙이면 받은 사람 머리 위에 <b>!</b> 가 뜹니다." : "아직 붙은 지시가 없습니다.") + '</div>') + '</div>';
+      }).join("") : '<div class="note">' + (ORD.lead ? "「＋ 지시」로 지시를 붙이면 받은 사람 머리 위에 <b>!</b> 가 뜹니다." : "아직 붙은 지시가 없습니다.") + '</div>') + '</div>'
+    + schedBoardHtml();
 }
 function ordPanelHtml(p){
   const mine = ordOpen().filter(o => (o.to || []).includes(pEmail(p))); if(!mine.length) return "";
@@ -1015,9 +800,21 @@ function handBadge(p){
 }
 function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div class="bub hot' + (z.dd === 1 ? " d1" : "") + '"><b>' + (z.dd < 0 ? "지남 " + (-z.dd) + "일" : z.dd === 0 ? "오늘 마감" : "D-1") + '</b><span>' + esc(z.t) + '</span></div>';
   return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tag || (z.tier ? "P" + z.tier : "—")) + '</b><span>' + esc(z.t) + '</span></div>'; }
+/* 바쁜 이유 — [stated] 2026-12-16 "1~3개에 따라 행동이 변할 때 내가 왜 바쁜지도 알려줄 수 있는 무언가가 캐릭터에 표시"
+   바쁨을 정하는 「이미 시작한 진행 일감」마다 점 하나(색 = 급한 정도) + 건수 + 가장 급한 이유. 마우스를 올리면 일감 목록 */
+const whyCol = x => x.src === "qa" ? "#d97706" : x.src === "cine" ? (x.tier === 3 ? "#f59e0b" : "#a78bfa") : x.left < 1 ? "#dc2626" : x.left === 1 ? "#ea580c" : x.left <= 3 ? "#eab308" : "#22c55e";
+function whyHtml(p){
+  const it = p.items.filter(x => !x.soon && !x.nos); if(!it.length) return "";
+  const lab = x => x.src === "qa" ? "QA 검증" : x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left;
+  const top = it.slice().sort((a, b) => (a.left ?? 999) - (b.left ?? 999))[0];
+  const tip = "바쁜 이유 — 진행 중 " + it.length + "건\n" + it.map(x => "· " + short(x.t.name) + " — " + lab(x)).join("\n");
+  return '<div class="why" title="' + esc(tip) + '">' + it.slice(0, 6).map(x => '<i style="background:' + whyCol(x) + '"></i>').join("") + (it.length > 6 ? '<em>+' + (it.length - 6) + '</em>' : "") + '<b>' + it.length + '</b><span>' + esc(lab(top)) + '</span></div>';
+}
 function stackHtml(p){
   const n = p.q.length, hot = p.q.filter(z => z.hot), rest = p.q.filter(z => !z.hot);
   let win;
+  /* [stated] 2026-12-16 말풍선 한 번에 보기 = A안 — 캐릭터(이름표)를 눌러 고른 사람은 3개 제한 없이 전부 펼친다 */
+  if(p.name === sel && n) return '<div class="list">' + hot.concat(rest).map(bubHtml).join("") + '</div>';
   if(p.jail && L && L.jail){ const w = p.q.filter(z => z.hot && z.dd < 0).sort((a, b) => a.dd - b.dd)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }
   if(!n) win = [{ tier:0, t: p.cell === "hq" ? ordLeadLine() : "배정 없음" }];
   else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
@@ -1039,7 +836,8 @@ function renderLayer(){
       + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
       + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
-      + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (p.score >= 3 ? "<u>" + p.score + "</u>" : "") + '</div>'
+      + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (schDelays(p).length ? '<b class="chg" title="이번 주 마감을 ' + schDelays(p).length + '번 미룸 — 눌러서 패널에서 보기">↻' + schDelays(p).length + '</b>' : "") + '</div>'
+      + whyHtml(p)
       + handBadge(p)
       + (dev ? '<div class="dev">' + dev.h.st.map(x => '<span style="background:' + ({ done:"#22c55e", doing:"#3b82f6", todo:"#6b7280" }[x.s]) + '"></span>').join("") + '</div>' : "")
       + '</div>';
@@ -1054,7 +852,7 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 오늘 일 없음</span><span>서성임 = 가벼움</span><span>걸어다님 = 보통</span><span style="color:#fdba74">제자리 질주 · 땀 = 바쁨(볼륨 점수 3+)</span><span>바쁨 점수 = 특대 3 · 대 2 · 중 1 · 소 0.5</span></div>';
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
   drawTree($("#tree"), M.tree.stage);
@@ -1071,19 +869,19 @@ function renderPanel(){
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#16a34a">나무</b><div><div>시네마 나무</div><div style="color:#a8977a">고른 마일스톤(+미지정) 시네마 일감 중 완료 리스트로 옮긴 비율로 자랍니다.</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
       + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
-      + '<div style="color:#a8977a">점수 = 진행 카드의 볼륨 합 (특대 3 · 대 2 · 중 1 · 소 0.5, 기본 소)</div>';
+      + '<div style="color:#a8977a">바쁨 = 진행 카드 <b>개수</b> (0 서 있음 · 1 서성임 · 2 걸음 · 3+ 질주)</div>';
     return;
   }
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">이번 주(월~일)에 걸친 Lab 일정 막대의 트렐로 일감</b> — 완료(✓)는 빼고, 아직 시작 전이면 「예정」. 그 사람이 이번 주 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
-      + [1, 3, 4, 5, 6].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + [1, 3, 5, 7].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#4b4f5a">⛓ 감옥</b><div><div>일정 넘김</div><div style="color:#a8977a">말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 지났는데 완료가 아닌 것이 하나라도 있으면 Lab 본부 아래 감옥으로. 완료(✓)하거나 일정을 고치면 나옵니다. QA Cell·시네마는 날짜가 없어 해당 없음.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드의 <b>QA 체크리스트</b>에 그 사람이 담당으로 들어간 것만(완료 여부 무관). 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><span class="hb px" style="position:static;justify-self:start">조립 인계<br><span class="nm">D-1</span></span><div><div>말풍선 아님 — 이름표 아래 배지</div><div style="color:#a8977a">내가 기획한 일감의 개발 마감이 D-2 이내 · 가장 급한 D- 와 건수. 점선은 가운데 조립 나무로</div></div></div>'
       + '<div class="px" style="font-size:15px;color:#fbe7b5;margin-top:6px">움직임</div>'
-      + [["0", "서 있음"], ["~1", "천천히 서성임"], ["~2.5", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
-      + '<div style="color:#a8977a">점수 = 이미 시작한 일감의 볼륨 합 (특대 3 · 대 2 · 중 1 · 소 0.5) — 「예정」은 세지 않음</div>';
+      + [["0", "서 있음"], ["1", "천천히 서성임"], ["2", "걸어다님"], ["3+", "제자리 질주 · 땀 · 지친 얼굴"]].map(([k, v]) => '<div class="rule" style="grid-template-columns:52px minmax(0,1fr)"><b style="background:#5a381b">' + k + '</b><div>' + v + '</div></div>').join("")
+      + '<div style="color:#a8977a">바쁨 = 이미 시작한 진행 일감의 <b>개수</b> — 「예정」·「일정 미정」은 세지 않음</div>';
     return;
   }
   const p = M.people.find(x => x.name === sel); if(!p){ B.innerHTML = '<div class="empty">캐릭터를 눌러 보세요.</div>'; return; }
@@ -1093,13 +891,14 @@ function renderPanel(){
   h += '<div class="stat"><div><small>말풍선</small><b style="color:#fcd34d">' + Math.min(3, p.q.length) + (p.q.length > 3 ? " / " + p.q.length : "") + '</b></div><div><small>' + (p.cine || p.qa ? "일감" : "이번 주 일감") + '</small><b>' + p.items.length + '</b></div><div><small>바쁨 점수</small><b>' + p.score + '</b></div></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="px" style="font-size:14px;color:#d9c9a8">' + (p.cine || p.qa ? "하는 Task" : "이번 주 Task") + '</span><span style="font-size:11px;color:#8b7d64">' + (p.cine ? "시네마 보드 · 카드 멤버" : p.qa ? "QA 검증 단계 · 트렐로 QA 체크리스트 담당" : p.fromLab ? "Lab 일정 기준" : "보드 자동 보충") + (p.hidden ? " · 트렐로 없는 " + p.hidden + "건 숨김" : "") + '</span></div>';
   if(p.jail) h += '<div class="empty" style="border-color:#4b4f5a;background:#2a2c33;color:#e5e7eb">⛓ 감옥 — 마감이 지난 일감 <b>' + p.late + '건</b> (가장 오래 <b>' + p.lateMax + '일</b>). 완료(✓)하거나 일정을 고치면 다음 갱신 때 풀려납니다.</div>';
+  { const ch = schOf(p); if(ch.length) h += '<div class="px" style="font-size:14px;color:#d8b4fe">📅 이번 주 일정 변경 ' + ch.length + '건</div>' + ch.map(c => '<div class="card"><div class="h"><span class="n" title="' + esc(c.task) + '">' + esc(c.task) + '</span></div><div class="meta"><span>' + esc(c.dept) + '</span><span style="color:' + (schKind(c) === "당김" ? "#86efac" : "#fca5a5") + '">' + md(c.from) + ' → ' + (c.to === "미정" ? "미정" : md(c.to)) + ' ' + schKind(c) + '</span><span style="color:' + (schLeader(c) ? "#86efac" : "#d9c9a8") + '">' + esc(schBy(c)) + '</span><span>' + schAt(c.at) + '</span></div></div>').join(""); }
   h += ordPanelHtml(p);
   if(p.qa) h += '<div style="font-size:11px;color:#a8977a">' + esc(p.qaStat) + '</div>';
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
   if(!p.items.length) h += '<div class="empty">' + (p.cine ? "진행 리스트에 멤버로 들어간 시네마 카드가 없습니다." : p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
   p.items.forEach(x => {
-    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : (x.soon && x.tier === 5) ? "예정" : "P" + x.tier) + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
-      + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + md(x.sd) + ' ~ ' + md(x.ed) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
+    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : (x.soon && x.tier === 5) ? "예정" : x.nos ? "미정" : "P" + x.tier) + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
+      + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + (x.nos ? '<span style="color:#d8b4fe">' + esc(x.dep) + ' 일정 미정 — 리더와 일정을 정하세요</span>' : md(x.sd) + ' ~ ' + md(x.ed)) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.nos ? "" : x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
   });
   if(p.planned.length){
     h += '<div class="px" style="font-size:14px;color:#93c5fd;margin-top:4px">내가 기획한 일감 · 개발 현황</div>';
@@ -1111,7 +910,7 @@ function renderPanel(){
   B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = el.dataset.n; tab = "p"; document.querySelectorAll(".p.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel"); renderPanel(); });
+$("#layer").addEventListener("click", e => { if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
@@ -1321,7 +1120,7 @@ function animate(t){
       else { const s = Math.min(dist, P0.v * dt); a.x += dx / dist * s; a.y += dy / dist * s; if(Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1; a.ft += dt; if(a.ft > 1 / P0.fps){ a.ft = 0; a.fi = a.fi % 4 + 1; } }
     }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
-    el.style.zIndex = 100 + Math.round(a.y);
+    el.style.zIndex = p.name === sel ? 5000 : 100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
   }

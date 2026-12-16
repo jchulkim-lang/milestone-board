@@ -1,0 +1,13 @@
+{
+  "_설명": "Lab 마을 설정 — 워커·village.html·index.html 이 모두 이 파일을 읽는다. 고친 뒤 배포.bat 만 누르면 된다.",
+  "labs": ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"],
+  "_labs": "마을로 쓰는 Lab 부서 이름(명부 org.json 과 글자까지 같게). 순서 = 도시 구역 순서",
+  "cineLab": "시네마 Production Lab",
+  "_cineLab": "시네마 규칙(트렐로 시퀀스 보드 카드 멤버)으로 도는 Lab",
+  "planLab": "BR 기획 1 Lab",
+  "_planLab": "🧪 Lab 일정(labPlan)을 쓰는 Lab",
+  "leadExtra": { "시네마 Production Lab": ["samryudan@vicgamestudios.com"] },
+  "_leadExtra": "명부에 Lab 직속으로 안 잡힌 Lab Lead(지시 쓰기 권한 + Lab 본부 집). 이메일",
+  "viewAll": ["samryudan@vicgamestudios.com"],
+  "_viewAll": "소속과 무관하게 모든 마을을 보는 사람(권한 등급 무관). 이메일"
+}

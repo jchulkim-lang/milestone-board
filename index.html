@@ -3380,6 +3380,7 @@ body.noassign #planModal [data-spitem],
   .trello-badge.ic{ position:relative; }
   .trello-badge.ic::after{ content:""; position:absolute; right:-2px; bottom:-2px; width:6px; height:6px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 1.5px var(--bg, #0f1115); }
   a.trello-badge.ic:hover, body.light a.trello-badge.ic:hover{ background:transparent; box-shadow:0 0 0 2px rgba(24,104,219,.45); }
+  .sch-chip{ font-size:10px; font-weight:800; color:#fff; background:#7c3aed; border-radius:4px; padding:0 4px; margin-left:4px; flex:0 0 auto; cursor:help; line-height:15px; }
   a.trello-badge:hover{ background:#2a7bef; box-shadow:0 0 0 2px rgba(24,104,219,.35); }
   .mirror-badge{ font-size:9.5px; font-weight:800; color:#fff; background:linear-gradient(135deg,#ec4899,#a855f7); border-radius:999px; padding:1px 7px; margin-left:6px; white-space:nowrap; flex:0 0 auto; }
   .art-tag{ font-size:9px; font-weight:800; color:#fff; background:linear-gradient(135deg,#ec4899,#a855f7); border-radius:999px; padding:1px 6px; margin-left:5px; white-space:nowrap; flex:0 0 auto; }
@@ -5257,7 +5258,26 @@ let _fitT=0;
 function fitTaskNamesSoon(){ clearTimeout(_fitT); _fitT=setTimeout(fitTaskNames, 60); }
 window.addEventListener("resize", fitTaskNamesSoon);
 
-function render(){ normalizeFocusDept(); renderTitle(); renderDeptFocus(); renderContext(); renderPipeline(); renderLegend(); renderFilter(); renderHead(); renderLeft(); renderBody(); fitTaskNames(); refreshRoadmapIfOpen(); saveView(); if(slotActive()) renderSlot(); paintAskBtn(); refreshAskIfOpen(); refreshLabIfOpen(); }
+/* ===== ↻ 최근 마감 변경 표시 (2026-12-16) =====
+   [stated] "일정이 필요하다면 미리 리더에게 요청해서 미루는 것이 정답 … 그것이 또 공유되어야" — 노출 3곳 중 보드 Task 행.
+   서버가 보드 저장 때 남긴 이력(/api/village/sched?days=7). 불러오기 = 처음 그릴 때 + 30분 지난 뒤 다음 그리기(보일 때만). 폴링(/api/state)에 얹으면 저장마다 D1 을 수백 행 읽게 돼 오히려 비싸다 */
+let SCHB = { at:0, byTask:{} };
+function schbMaybe(){
+  if(!window.APP_ROLE || document.hidden || Date.now() - SCHB.at < 30*60000) return;   // 무료 한도: 열 때 1번 + 30분에 1번(보일 때) — 1인 하루 약 16건
+  SCHB.at = Date.now();
+  fetch("/api/village/sched?days=7", { credentials:"same-origin", headers:{ "X-App-Version": String(window.APP_VERSION||"") } })
+    .then(r => r.ok ? r.json() : null).then(j => { if(!j || !j.items) return; const m = {};
+      j.items.forEach(c => { (m[c.taskId] = m[c.taskId] || []).push(c); }); SCHB.byTask = m; render(); }).catch(()=>{});
+}
+function schbChip(t){
+  const L0 = SCHB.byTask[t.id]; if(!L0 || !L0.length) return "";
+  const lead = c => /^(manager|admin|master)$/.test(String(c.byRole||""));
+  const kind = c => c.to === "미정" ? "미정으로" : c.to > c.from ? "연기" : "당김";
+  const d = s => s === "미정" ? "미정" : String(s||"").slice(5).replace("-","/");
+  const tip = "최근 7일 마감 변경 " + L0.length + "건\n" + L0.slice(0, 8).map(c => "· " + c.dept + " " + (c.who||[]).join(",") + " " + d(c.from) + "→" + d(c.to) + " " + kind(c) + " · " + (lead(c) ? "리더 조정" : (c.byName||"") + " 변경")).join("\n");
+  return `<span class="sch-chip" title="${escapeHtml(tip)}">↻${L0.length > 1 ? L0.length : ""}</span>`;
+}
+function render(){ normalizeFocusDept(); schbMaybe(); renderTitle(); renderDeptFocus(); renderContext(); renderPipeline(); renderLegend(); renderFilter(); renderHead(); renderLeft(); renderBody(); fitTaskNames(); refreshRoadmapIfOpen(); saveView(); if(slotActive()) renderSlot(); paintAskBtn(); refreshAskIfOpen(); refreshLabIfOpen(); }
 /* 발주 로드맵이 열려 있는 동안 마일스톤이 바뀌면(설정 편집·동기화 수신) 마감 밴드를 다시 그린다.
    편집 팝오버가 떠 있거나 드래그 중이면 건드리지 않는다 — innerHTML 을 갈아끼우면 입력이 날아간다. */
 function refreshRoadmapIfOpen(){
@@ -5630,7 +5650,7 @@ function taskHeadHtml(t){
   return `<div class="task-head" data-toggleopen="${t.id}">
       <span class="drag-handle ${canReorder()?'':'off'}" data-drag="${t.id}" title="${canReorder()?'드래그하여 이동':'정렬이 「'+sortLabel()+'」라서 순서를 바꿀 수 없습니다 — 「↕ 정렬」(수동)으로 바꿔 주세요'}">⠿</span>
       <span class="caret">▶</span>
-      <span class="task-info"><select class="prio-sel p${t.priority||0}" data-prio="${t.id}" title="우선순위 선택 (없음 · S · 1~4)">${['','S','1','2','3','4'].map(v=>`<option value="${v}" ${String(t.priority||'')===v?'selected':''}>${v||'–'}</option>`).join('')}</select><span class="vol-wrap" title="볼륨 스케일 — ${volName(volKey(t))} (${volStarText(volKey(t))}) · 기본은 소">${volStarHtml(volKey(t))}<select class="vol-sel" data-vol="${t.id}">${VOLS.map(v=>`<option value="${v.k}" ${volKey(t)===v.k?'selected':''}>${volStarText(v.k)} ${v.n}</option>`).join('')}</select></span><span class="ms-tag" ${isCine(t)&&ms.free?'title="트렐로 카드에 마일스톤 라벨(M11·M12…)이 없습니다 — 라벨을 붙이면 자동으로 옮겨집니다"':''}><i class="bd" style="background:${ms.color}"></i>${isCine(t)&&ms.free?'미지정':escapeHtml(ms.name)}</span>${labelChipsHtml(t)}<span class="task-name" title="${escapeHtml(t.name)}">${taskNameHtml(t.name)}</span>${t.mirrorOf?'<span class="mirror-badge" title="아트에서 미러된 Task (아트 수정 시 갱신)">🔗 아트</span>':''}${lateChip}${archChip}${auBadgeHtml(t)}${t.trelloCardId?`<a class="trello-badge ic" href="${escapeHtml(trelloUrlOf(t))}" target="_blank" rel="noopener" aria-label="트렐로 카드 열기 (동기화됨)" title="트렐로와 동기화된 Task — 눌러서 카드 열기${t.trelloList?' · 리스트 '+escapeHtml(t.trelloList):''}\n이름은 트렐로가 기준입니다. 보드에서 지워도 트렐로 카드는 남습니다.">${TRELLO_ICON}</a>`:''}${links}${(t.track||"개발")==="개발"?"":asg}</span>
+      <span class="task-info"><select class="prio-sel p${t.priority||0}" data-prio="${t.id}" title="우선순위 선택 (없음 · S · 1~4)">${['','S','1','2','3','4'].map(v=>`<option value="${v}" ${String(t.priority||'')===v?'selected':''}>${v||'–'}</option>`).join('')}</select><span class="vol-wrap" title="볼륨 스케일 — ${volName(volKey(t))} (${volStarText(volKey(t))}) · 기본은 소">${volStarHtml(volKey(t))}<select class="vol-sel" data-vol="${t.id}">${VOLS.map(v=>`<option value="${v.k}" ${volKey(t)===v.k?'selected':''}>${volStarText(v.k)} ${v.n}</option>`).join('')}</select></span><span class="ms-tag" ${isCine(t)&&ms.free?'title="트렐로 카드에 마일스톤 라벨(M11·M12…)이 없습니다 — 라벨을 붙이면 자동으로 옮겨집니다"':''}><i class="bd" style="background:${ms.color}"></i>${isCine(t)&&ms.free?'미지정':escapeHtml(ms.name)}</span>${labelChipsHtml(t)}<span class="task-name" title="${escapeHtml(t.name)}">${taskNameHtml(t.name)}</span>${t.mirrorOf?'<span class="mirror-badge" title="아트에서 미러된 Task (아트 수정 시 갱신)">🔗 아트</span>':''}${lateChip}${archChip}${schbChip(t)}${auBadgeHtml(t)}${t.trelloCardId?`<a class="trello-badge ic" href="${escapeHtml(trelloUrlOf(t))}" target="_blank" rel="noopener" aria-label="트렐로 카드 열기 (동기화됨)" title="트렐로와 동기화된 Task — 눌러서 카드 열기${t.trelloList?' · 리스트 '+escapeHtml(t.trelloList):''}\n이름은 트렐로가 기준입니다. 보드에서 지워도 트렐로 카드는 남습니다.">${TRELLO_ICON}</a>`:''}${links}${(t.track||"개발")==="개발"?"":asg}</span>
       ${(_slot||!_dev)?"":`<span class="kf-col ${kf.cls}" data-kf="${t.id}" title="킥오프: ${escapeHtml(t.kickoff)} — ${escapeHtml(kf.desc||"")} (클릭하여 변경)">${escapeHtml(t.kickoff)}</span>`}
       ${_cine?cineStripHtml(t):_slot?"":(_dev?deptChipsInline(t):`<span class="dept-grid">${deptGridHtml(t)}</span>`)}
       <span class="th-right">${(_dev||_cine)?"":`<span class="kf-chip" data-kf="${t.id}" style="border-color:${kf.color};box-shadow:0 0 0 2px ${kf.color}30" title="킥오프: ${t.kickoff} — 클릭하여 선택">${kf.icon}</span>`}
@@ -10122,9 +10142,15 @@ function labCanSee(){
 }
 /* 🏘 Lab 마을은 여러 Lab 이 쓴다(2026-12-16 클라이언트 Lab 추가) — 마을이 지원하는 Lab 어디든 소속이면 보인다.
    ⚠ village.html 의 VILLAGE_LABS · 워커의 VILLAGE_LABS 와 같은 목록. 🧪 Lab 일정(labBtn)은 기획 1 Lab 전용 그대로. */
-const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];
+/* ⚙ 실제 값은 deploy/village.json (워커·village.html 과 같은 파일) — 메뉴를 열 때 1회 읽는다. 아래는 비상용 */
+let VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];
 /* 소속과 무관하게 모든 마을을 보는 상위 직책자 — village.html 의 VILLAGE_ALL 과 같은 목록 (2026-12-16 본부장 이동준) */
-const VILLAGE_ALL = ["samryudan@vicgamestudios.com"];
+let VILLAGE_ALL = ["samryudan@vicgamestudios.com"];
+async function vilCfgLoad(){
+  try{ const r = await fetch("/village.json?v=" + (window.APP_VERSION||""), { credentials:"same-origin" }); if(!r.ok) return; const c = await r.json();
+    if(c && Array.isArray(c.labs) && c.labs.length) VILLAGE_LABS = c.labs.map(String);
+    if(c && Array.isArray(c.viewAll)) VILLAGE_ALL = c.viewAll.map(e => String(e).toLowerCase()); }catch(_){}
+}
 let vilSeen = null;
 function labSyncBtn(){
   const b=document.getElementById("labBtn"); if(b) b.style.display = labCanSee() ? "" : "none";
@@ -10136,6 +10162,7 @@ async function labProbe(){
   try{ await orgLoad(); }catch(_){ labSeen=false; labSyncBtn(); return; }
   const rid = labRootId(), me = String((window.APP_USER||{}).email||"").toLowerCase();
   labSeen = !!(rid && me && [...ORG.sub(rid)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me));
+  await vilCfgLoad();
   vilSeen = !!me && VILLAGE_ALL.includes(me) || !!me && VILLAGE_LABS.some(nm => { const d = Object.values(ORG.byId||{}).find(x => x && x.name === nm);
     return d && [...ORG.sub(d.id)].some(id => String((ORG.users[id]||{}).email||"").toLowerCase() === me); });
   labSyncBtn();

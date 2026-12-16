@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121621;
+const APP_BUILD = 2026121623;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -61,6 +61,8 @@ async function ensureDb(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS avatars (email TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT)").run();
   /* Lab 마을 지시 게시판(2026-12-16) — 지시 1건 = 행 1개. 보드 state·히스토리와 분리 */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS village_orders (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT, updated_at TEXT)").run();
+  /* 일정(마감) 변경 이력(2026-12-16) — 변경 1건 = 행 1개. 최근 3000건 유지 */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sched_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, data TEXT NOT NULL)").run();
   DB_READY = true;
 }
 /* 표/열이 없어서 실패한 경우에만 ensureDb 후 1회 재시도 */
@@ -1078,12 +1080,29 @@ async function cineImportAll(env, who, dry){
 /* Lab 마을 지시 게시판 — 「Lab Lead」 = 명부(org.json)의 「BR 기획 1 Lab」 부서에 **직접** 속한 사람.
    [stated] 2026-12-16 "지시는 우선 저만 쓸 수 있게 … 추후에 셀 리드도 영역을 넓히도록" → 하위 Cell 사람은 포함하지 않는다.
    org.json 은 정적 파일이라 ASSETS 로 읽고 10분 캐시(Promise 가 아니라 결과 객체만 — mineBusy 사고 참고). */
-/* 마을을 쓰는 Lab (2026-12-16 클라이언트 Lab 추가) — village.html · index.html 의 VILLAGE_LABS 와 같은 목록 */
-const VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];   // 2026-12-16 시네마 추가
+/* ===== 마을 설정은 **deploy/village.json 한 곳** (2026-12-16) =====
+   [stated] "설정 한 곳으로 모으기 좋습니다" — 예전엔 Lab 목록·Lead 지정·전체 열람 인원이 워커·village.html·index.html
+   세 파일에 따로 박혀 있었다. 이제 세 곳 모두 /village.json 을 읽는다. 아래 값은 **파일을 못 읽었을 때만** 쓰는 비상용.
+   { labs:[Lab 부서 이름…], cineLab, leadExtra:{Lab:[email]}, viewAll:[email] } — 10분 캐시 */
+let VILLAGE_LABS = ["BR 기획 1 Lab", "BR 클라이언트 Lab", "시네마 Production Lab"];
+let VCFG_AT = 0;
+async function villageCfg(env, url){
+  if(Date.now() - VCFG_AT < 10*60*1000) return;
+  VCFG_AT = Date.now();
+  try{
+    const r = await env.ASSETS.fetch(new Request(new URL("/village.json", url).toString()));
+    const c = r.ok ? await r.json() : null;
+    if(c && Array.isArray(c.labs) && c.labs.length){
+      VILLAGE_LABS = c.labs.map(String);
+      VILLAGE_LEAD_EXTRA = (c.leadExtra && typeof c.leadExtra === "object") ? c.leadExtra : {};
+      VLEAD = { at:0, map:{} };                               // Lead 판정도 새 설정으로 다시
+    }
+  }catch(_){}
+}
 const vLab = x => VILLAGE_LABS.includes(String(x||"")) ? String(x) : VILLAGE_LABS[0];   // 옛 지시(lab 없음) = 기획 1 Lab
 /* 명부에 Lab 직속으로 안 잡힌 Lab Lead — 이메일로 지정 (village.html 의 VILLAGE_LEAD_EXTRA 와 같은 목록)
    [stated] 2026-12-16 "현재 시네마 lab lead는 이동준입니다." */
-const VILLAGE_LEAD_EXTRA = { "시네마 Production Lab":["samryudan@vicgamestudios.com"] };
+let VILLAGE_LEAD_EXTRA = { "시네마 Production Lab":["samryudan@vicgamestudios.com"] };
 let VLEAD = { at:0, map:{} };
 /* 그 Lab 부서에 **직접** 속한 사람 = 그 Lab 의 Lead (Cell 사람은 아님) */
 async function villageLeads(env, url, lab){
@@ -1114,6 +1133,40 @@ function ordClean(b){
   const taskId = String((b && b.taskId) || "").slice(0, 80);
   const due = /^\d{4}-\d{2}-\d{2}$/.test(String((b && b.due) || "")) ? b.due : "";
   return { text, to, taskId, due };
+}
+/* ===== 일정 변경 기록 (2026-12-16) =====
+   [stated] "일정이 필요하다면 미리 리더에게 요청해서 미루는 것이 정답 … 그것이 또 공유되어야" → 부서 칸 종료일(마감)이
+   바뀔 때마다 한 줄씩 남긴다. 보드 저장(PUT /api/state) 뒤 백그라운드(waitUntil)라 저장 속도에 영향 없음.
+   · 부서 칸 공통 일정(seg.ed)과 사람별 일정(asgSched[이름].ed) 둘 다. 「일정 미정」으로 돌린 것도 to:"미정".
+   · 누가 바꿨는지(by·byRole)를 같이 남긴다 — 매니저 이상(리더)이 바꾼 건 「리더 조정」으로 보일 수 있게.
+   · 표는 최근 3000건만 유지. */
+async function recordSchedChanges(env, prevText, nextText, user, role){
+  let A, B; try{ A = JSON.parse(prevText || "{}"); B = JSON.parse(nextText || "{}"); }catch(_){ return; }
+  const old = new Map((A.tasks||[]).filter(t=>t&&t.id).map(t=>[t.id,t]));
+  const YM = /^\d{4}-\d{2}-\d{2}$/, out = [];
+  const edOf = g => (g && g.on && g.sched !== false && YM.test(g.ed||"")) ? g.ed : (g && g.on && g.sched === false ? "미정" : "");
+  for(const t of (B.tasks||[])){
+    const o = t && old.get(t.id); if(!o) continue;
+    const D = t.depts||{}, OD = o.depts||{};
+    for(const k of Object.keys(D)){
+      const g = D[k], og = OD[k]; if(!g || !og || !g.on || !og.on || g.done) continue;
+      const a = edOf(og), b = edOf(g);
+      if(a && b && a !== b && a !== "미정") out.push({ taskId:t.id, task:t.name||"", track:t.track||"개발", ms:t.milestoneId||"", dept:k, who:(g.assignees||[]).slice(0,8), from:a, to:b });
+      const AS = g.asgSched||{}, OA = og.asgSched||{};
+      for(const n of Object.keys(AS)){
+        const x = AS[n], y = OA[n]; if(!x || !y || x.done) continue;
+        if(YM.test(x.ed||"") && YM.test(y.ed||"") && x.ed !== y.ed) out.push({ taskId:t.id, task:t.name||"", track:t.track||"개발", ms:t.milestoneId||"", dept:k, who:[n], from:y.ed, to:x.ed, own:true });
+      }
+    }
+  }
+  if(!out.length) return;
+  const at = new Date().toISOString(), by = String(user.email||"").toLowerCase(), byName = user.name||"", byRole = role||"";
+  try{
+    await withDb(env, async () => {
+      for(const d of out.slice(0, 60)) await env.DB.prepare("INSERT INTO sched_changes (at,data) VALUES (?,?)").bind(at, JSON.stringify({ ...d, by, byName, byRole })).run();
+      if(Math.random() < .05) await env.DB.prepare("DELETE FROM sched_changes WHERE id NOT IN (SELECT id FROM sched_changes ORDER BY id DESC LIMIT 3000)").run();
+    });
+  }catch(_){}
 }
 /* 캐릭터 꾸미기 값 — village.html 의 AV_OPT 와 **같은 목록**이어야 한다(값이 늘면 둘 다 고칠 것) */
 const AV_OPT = { hair:["short","spiky","bob","long","pony","sidepart","twin","bun","curly"], face:["round","dot","smile","sharp","sleepy"],
@@ -1204,6 +1257,15 @@ async function handleApi(request, env, url, ctx){
      [stated] "받은 사람이 확인을 누르게해주세요. 지시는 우선 저만 쓸수 있게"
      · 쓰기·고치기·닫기·지우기 = Lab Lead(villageLeads) 만. 받은 사람은 **자기 확인(ack)만** 찍을 수 있다.
      · 요청 수: 마을을 열 때 + 3분마다 GET 1회(보일 때만), 행동마다 1회. 보드 /api/state 와 무관. */
+  if(p.startsWith("/api/village/")) await villageCfg(env, url);
+  /* 일정 변경 이력 — 마을·보드가 읽는다. 기본 최근 21일, 최대 800건 */
+  if(p === "/api/village/sched" && request.method === "GET"){
+    const days = Math.max(1, Math.min(90, Number(url.searchParams.get("days")) || 21));
+    const since = new Date(Date.now() - days*86400000).toISOString();
+    const { results } = await env.DB.prepare("SELECT id,at,data FROM sched_changes WHERE at >= ? ORDER BY id DESC LIMIT 800").bind(since).all();
+    const items = []; for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; d.at = r.at; items.push(d); }catch(_){} }
+    return json({ ok:true, items });
+  }
   if(p === "/api/village/orders" && request.method === "GET"){
     /* 도시(1뎁스) 요약 — Lab 별 열린 지시 수 · 아직 확인 안 한 사람 수. 한 번 호출로 전 Lab (2026-12-16) */
     if(url.searchParams.get("summary") === "1"){
@@ -1767,6 +1829,7 @@ async function handleApi(request, env, url, ctx){
       ctx.waitUntil(notifyDoneTasks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyNewAsks(env, cur && cur.data, payload, user.name || user.email, url.origin));
       ctx.waitUntil(notifyAskStatus(env, cur && cur.data, payload, user.email, user.name || user.email, url.origin));
+      ctx.waitUntil(recordSchedChanges(env, cur && cur.data, payload, user, role));   // 일정(마감) 변경 이력
     }
     /* 2026-09-12: 보드에서 Task 를 지워도 **트렐로 카드는 건드리지 않는다**(사용자 요청).
        예전엔 여기서 trelloDeleteRemoved() 로 카드를 DELETE 했다. 되살리지 말 것. */
@@ -2175,6 +2238,13 @@ export default {
         const h = new Headers(res.headers); h.set("cache-control", "no-cache, must-revalidate");
         return new Response(html, { status: res.status, headers: h });
       }
+      return res;
+    }
+    /* 마을 규칙 파일·설정 파일 — 주소에 ?v=<빌드> 가 붙어 오면 1년 캐시(immutable) (2026-12-16)
+       무료 한도: 같은 빌드 동안 브라우저가 다시 묻지 않으므로 **사람당 빌드마다 1번**만 워커를 거친다. */
+    if((url.pathname === "/village-rules.js" || url.pathname === "/village.json") && url.searchParams.has("v")){
+      const res = await env.ASSETS.fetch(request);
+      if(res.ok){ const h = new Headers(res.headers); h.set("cache-control", "public, max-age=31536000, immutable"); return new Response(res.body, { status:res.status, headers:h }); }
       return res;
     }
     return env.ASSETS.fetch(request); // 정적 파일(index.html, cloud.js 등)
