@@ -1178,8 +1178,9 @@ boot();
 </script>
 <div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기">마을</button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)">숨기기</button></div>
 <div id="petMsg"></div>
+<div id="petDrag" title="끌어서 옮기기"></div>
 <style>
-#petBar,#petMsg{display:none}
+#petBar,#petMsg,#petDrag{display:none}
 html.pet,html.pet body,html.pet #main,html.pet #mapWrap{background:transparent!important}
 html.pet #top,html.pet #panel,html.pet #bg,html.pet #newb,html.pet #toast{display:none!important}
 html.pet #mapWrap{overflow:hidden!important}
@@ -1190,7 +1191,12 @@ html.pet #layer .p.me .body{-webkit-app-region:drag;cursor:move}
 html.pet #layer .p.me .tag{cursor:pointer}
 html.pet #over{background:transparent}
 html.pet #over div{max-width:250px;font-size:12px;padding:12px 14px}
-html.pet #petBar{display:flex;position:fixed;right:6px;top:6px;gap:4px;opacity:.9;transition:opacity .2s;z-index:9990}
+html.pet #petBar{display:flex;position:fixed;left:50%;top:6px;transform:translateX(-50%);gap:4px;opacity:.9;transition:opacity .2s;z-index:9990}
+/* [stated] 2026-12-16 "중앙의 원형 위치의 드래그 영역을 크게" — 캐릭터 둘레 큰 원 전체가 끌기 손잡이. 이름표·말풍선·버튼은 눌러야 하므로 끌기에서 뺀다 */
+html.pet #petDrag{display:block;position:fixed;width:220px;height:220px;border-radius:50%;-webkit-app-region:drag;cursor:move;z-index:1;background:rgba(255,255,255,.01)}
+html.pet #petDrag:hover{background:rgba(253,224,71,.08);box-shadow:0 0 0 2px rgba(253,224,71,.35) inset}
+html.pet #layer{z-index:2}
+html.pet #layer .p.me .tag,html.pet #layer .p.me .stack,html.pet #layer .p.me .hb,html.pet #petBar,html.pet #petBar *{-webkit-app-region:no-drag}
 html.pet #petBar:hover{opacity:1}
 html.pet #petBar button{height:24px;padding:0 9px;font-size:12px;font-weight:700;line-height:1;border-radius:12px;border:2px solid #fde047;background:#2a2118;color:#fde047;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);font-family:'Pretendard Variable','Malgun Gothic',sans-serif}
 html.pet #petBar button:hover{background:#fde047;color:#2a2118}
@@ -1218,7 +1224,13 @@ if(PET){
   document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
   let ign = null;
-  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #over.on > div, #petMsg"); if(window.brpet && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
+  /* [stated] 2026-12-16 "우측 상단의 마을/숨기기 버튼은 붙여주세요" — 버튼은 말풍선 바로 위, 끌기 원은 캐릭터 몸통 중심 */
+  setInterval(() => { const me = document.querySelector("#layer .p.me"); if(!me) return; const bd = me.querySelector(".body"), st = me.querySelector(".stack"); if(!bd) return;
+    const r = bd.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dg = $("#petDrag"), bar = $("#petBar");
+    dg.style.left = Math.round(cx - 110) + "px"; dg.style.top = Math.round(cy - 110) + "px";
+    let top = r.top - 30; if(st){ const sr = st.getBoundingClientRect(); if(sr.height) top = sr.top - 30; }
+    bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px"; }, 250);
+  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg"); if(window.brpet && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
   setInterval(() => { if(!M || blocked) return; const me = document.querySelector("#layer .p.me");
     $("#petMsg").innerHTML = me ? "" : '내 캐릭터가 마을 명단에 없습니다 — <a href="#" onclick="petOpen();return false">마을 열기</a>'; }, 3000);
 }
