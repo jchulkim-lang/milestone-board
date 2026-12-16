@@ -1028,7 +1028,9 @@
            · 완료    = 민트 테두리 + 민트 글자 (완료 색은 **하나뿐**이라 해석이 필요 없다)
            · 마감일  = 칸 오른쪽 끝 정렬 + 무채색 블록, 지남 빨강 / D-3 이내 노랑
      부서색은 `--dc` 커스텀 속성으로 넘어온다(인라인 background 로 칠하지 않는다). */
-  .mx{ width:var(--mxw); flex:0 0 var(--mxw); height:22px; border-radius:6px; display:flex; align-items:center;
+  /* ⚠ 칸 높이 22 → 32px (2026-12-16, build 2026121601). 담당자가 여럿일 때 아랫줄에 **이름 글자 원**을 둔다.
+     행 높이(--row-h)는 그대로라 **보드 세로 길이는 안 늘어난다**(실측: 행 46px 불변). 칸 안의 빈 자리를 쓰는 것뿐. */
+  .mx{ width:var(--mxw); flex:0 0 var(--mxw); height:32px; border-radius:6px; display:flex; align-items:center;
        justify-content:flex-start; gap:3px; font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden;
        cursor:pointer; user-select:none; padding:0 4px; box-sizing:border-box; border:1px solid transparent; }
   .mx .nm{ overflow:hidden; text-overflow:ellipsis; }
@@ -1092,15 +1094,33 @@
      [stated] "첫번째 원은 두꺼워지면 안됩니다 현 라인 크기를 유지한채 보강되어야 합니다."
      그래서 **칸 높이(22px)·폭(--mxw)을 그대로 두고** 바닥 3px 자리만 빌린다.
      색은 무채색 하나 — 칸 왼쪽의 부서색 바와 싸우지 않게(2026-10-07 「여러 색 위에는 무채색」). */
-  .mx.spread{ padding-bottom:5px; }
-  .mx .strip{ position:absolute; left:8px; right:4px; bottom:1.5px; height:4px; z-index:2; pointer-events:none;
-     display:flex; align-items:center; gap:3px; }
-  .mx.dn .strip{ left:4px; }
-  .mx .strip i{ width:4px; height:4px; border-radius:50%; flex:0 0 auto; background:#9aa6bd; }
-  .mx .strip i.ok{ background:#34d399; }          /* 그 사람 몫 완료 */
-  .mx.dn .strip i{ background:#34d399; }          /* 부서 완료 = 전원 완료 */
-  body.light .mx .strip i{ background:#94a3b8; }
-  body.light .mx .strip i.ok, body.light .mx.dn .strip i{ background:#10b981; }
+  /* --- 담당자가 2명 이상인 칸 = **2줄** (2026-12-16, build 2026121601) · 사용자 선택 C안 ---
+     윗줄은 지금까지와 똑같다(✓ · 대표 이름 · +N · 마감일). 아랫줄에 **전원의 이름 글자 원**.
+     ⚠ 예전 바닥 4px 점(.strip)을 대체한다 — 점은 누구인지도 모르고 눌리지도 않았다.
+     ⚠ 폭(--mxw)은 1px 도 안 건드린다(절대 규칙). 아랫줄은 자기 줄을 통째로 쓰므로 6명까지 여유. */
+  .mx.two{ flex-direction:column; align-items:stretch; justify-content:center; gap:1px; padding:0 4px; }
+  .mx.two.has{ padding-left:8px; }
+  .mx.two.dn{ padding-left:4px; }
+  .mx.two .r1{ display:flex; align-items:center; gap:3px; height:15px; min-width:0; }
+  .mx.two .r1 .nm{ overflow:hidden; text-overflow:ellipsis; }
+  .mx.two .r2{ display:flex; align-items:center; height:14px; min-width:0; }
+  .mx .achips{ display:flex; align-items:center; gap:3px; min-width:0; overflow:hidden; }
+  /* 한 글자면 원, 끝자락이 길어지면 알약으로 늘어난다(김현근·박현근 처럼 끝 글자가 겹칠 때) */
+  .mx .achips .ac{ position:relative; z-index:2; flex:0 0 auto; min-width:13px; height:13px; line-height:12px;
+     padding:0 2px; box-sizing:border-box;
+     text-align:center; font-size:8.5px; font-weight:800; letter-spacing:-.5px; border-radius:999px;
+     border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.06); color:#cfd8ea; cursor:pointer; }
+  .mx .achips .ac.ok{ background:#34d399; border-color:#34d399; color:#06301f; }   /* 그 사람 몫 완료 */
+  /* 개별 일정이 없는 사람 = 부서 완료가 기준이라 **따로 체크할 수 없다**([stated] 2026-12-11 규칙) */
+  .mx .achips .ac.fol{ border-style:dashed; opacity:.7; cursor:default; }
+  .mx .achips .ac.ld{ box-shadow:0 0 0 1px rgba(255,255,255,.22); }                /* 대표 — 윗줄 이름과 짝 */
+  .mx .achips .ac:not(.fol):not(.more):hover{ border-color:var(--accent); }
+  .mx .achips .ac.more{ width:auto; padding:0 3px; border-radius:7px; border:0; background:none;
+     color:var(--dim); cursor:default; }
+  .mx.dn .achips .ac{ background:#34d399; border-color:#34d399; color:#06301f; }   /* 부서 완료 = 전원 완료 */
+  body.light .mx .achips .ac{ border-color:rgba(0,0,0,.28); background:rgba(0,0,0,.05); color:#1f2937; }
+  body.light .mx .achips .ac.ok, body.light .mx.dn .achips .ac{ background:#10b981; border-color:#10b981; color:#fff; }
+  body.light .mx .achips .ac.ld{ box-shadow:0 0 0 1px rgba(0,0,0,.2); }
   .mx.dn.focus{ box-shadow:inset 0 0 0 2px rgba(52,211,153,.45); }
   .mx.dn .dt{ color:rgba(255,255,255,.9); }
   /* ✓ 는 이름 왼쪽의 '인라인 슬롯'. 모서리에 absolute 로 띄웠더니 옆 칸·패널 끝에서 잘렸다(2026-10-07 재작업).
@@ -1252,6 +1272,15 @@
   /* --- 일정 팝업의 「개별 일정」 (2026-12-11) ---
      [stated] "기본적으로 부서 일정으로 하되 2명 이상일 경우에는 별도로 추가 지정하겠습니다."
      그래서 **담당자가 2명 이상일 때만** 이 블록이 나온다. 1명짜리 일감은 지금과 완전히 똑같다. */
+  #schedLeadSec{ margin-top:10px; }
+  #schedLeadSec .ph{ font-size:11px; font-weight:800; color:var(--dim); margin:0 0 6px; }
+  #schedLeadSec .ph b{ color:var(--muted); }
+  #schedLeadRow{ display:flex; flex-wrap:wrap; gap:6px; }
+  #schedLeadRow .lb{ font-size:11.5px; font-weight:700; padding:5px 11px; border-radius:999px;
+     border:1px solid var(--line); background:var(--panel2); color:var(--muted); cursor:pointer; }
+  #schedLeadRow .lb:hover{ border-color:var(--accent); color:var(--text); }
+  #schedLeadRow .lb.on{ border-color:var(--accent); background:rgba(99,102,241,.18); color:var(--text); }
+  #schedLeadRow .lb[disabled]{ cursor:default; opacity:.6; }
   #schedAsgSec{ margin-top:10px; }
   #schedAsgSec .ph{ font-size:11px; font-weight:800; color:var(--dim); margin:0 0 6px; }
   .as-row{ display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px;
@@ -3638,6 +3667,10 @@ body.noassign #planModal [data-spitem],
         <button type="button" class="dirbtn" id="schedDirBtn" title="카카오워크 조직도에서 고릅니다 — 이 부서 명단에 없는 사람도 넣을 수 있습니다">🏢 회사 명부</button>
       </div>
       <div class="pickgrid" id="schedAssignees"></div>
+      <div id="schedLeadSec" style="display:none">
+        <div class="ph">대표 표시 — Task 행의 담당자 칸 <b>윗줄에 보일 이름</b></div>
+        <div id="schedLeadRow"></div>
+      </div>
       <div id="schedAsgSec" style="display:none">
         <div class="ph">개별 일정 — 「⏱ 따로」를 누른 사람만 자기 날짜를 씁니다</div>
         <div id="schedAsgRows"></div>
@@ -4762,7 +4795,23 @@ function segSpan(seg){ let s=seg.start, e=seg.end;
   ((seg.assignees)||[]).forEach(n=>{ const m=asgOwn(seg,n); if(!m) return; if(m.s<s)s=m.s; if(m.e>e)e=m.e; });
   return { s, e }; }
 /* 담당자에서 빠진 사람의 개별 일정은 남겨 두지 않는다(유령 데이터 방지) */
-function asgPrune(seg){ if(!seg || !seg.asgSched || typeof seg.asgSched!=="object"){ if(seg) delete seg.asgSched; return; }
+/* ── 대표 표시 이름 `seg.lead` (2026-12-16, build 2026121601) ─────────────────
+   [stated] "대표로 보여줄 이름을 선택할 수 있었으면 좋겠고"
+   매트릭스 칸 **윗줄에 보일 이름**을 고른다. 지정이 없거나 담당자에서 빠졌으면 종전대로 첫 번째.
+   ⚠ `assignees` 배열 순서는 안 건드린다 — 그 배열을 이름 목록으로 읽는 곳이 20곳이다(asgSched 와 같은 이유). */
+function asgLead(seg){
+  const as=(seg&&seg.assignees)||[];
+  if(!as.length) return "";
+  return (seg.lead && as.indexOf(seg.lead)>=0) ? seg.lead : as[0];
+}
+function asgOrder(seg){                      /* 대표를 맨 앞으로 — 칸의 글자 원 순서 */
+  const as=((seg&&seg.assignees)||[]).slice(), ld=asgLead(seg);
+  const i=as.indexOf(ld); if(i>0){ as.splice(i,1); as.unshift(ld); }
+  return as;
+}
+function asgPrune(seg){
+  if(seg && seg.lead && (seg.assignees||[]).indexOf(seg.lead)<0) delete seg.lead;   /* 담당자에서 빠지면 대표도 해제 */
+  if(!seg || !seg.asgSched || typeof seg.asgSched!=="object"){ if(seg) delete seg.asgSched; return; }
   const keep=new Set(seg.assignees||[]);
   Object.keys(seg.asgSched).forEach(n=>{ const m=seg.asgSched[n];
     const okDate = m && ASG_YMD.test(m.sd||"") && ASG_YMD.test(m.ed||"");
@@ -4789,10 +4838,62 @@ function asgDone(seg, name){
             완료되면 색상만 바꿔주면 됩니다."
    → 기간 비율로 그리던 토막을 **균등한 점 N개**로 바꿨다. 진행바로 오해할 여지도 같이 사라진다.
    ⚠ 칸 높이(22px)·폭(--mxw)은 그대로. 바닥 4px 자리만 빌린다. */
-function asgStripHtml(seg){
-  return `<span class="strip">`
-    + (seg.assignees||[]).map(n=>`<i class="${asgDone(seg,n)?'ok':''}"></i>`).join("")
-    + `</span>`; }
+/* 칸 아랫줄의 **이름 글자 원** (2026-12-16, build 2026121601) — 시안 C안
+   [stated] "실제로 김동연은 완료했는데 체크표시할 방법이 없거든 … 여러명의 이름을 노출할 수 있는 획기적인 방법"
+   예전엔 뜻 없는 4px 점이었다. 이제 **이름 끝 글자**를 담은 13px 원이고 **누르면 그 사람 완료가 토글**된다.
+   ⚠ 클릭은 기존 `[data-asgn]` 위임 핸들러가 그대로 받는다(펼친 하위 줄의 ✓ 와 같은 경로) — 새 핸들러 없음.
+   ⚠ 끝 글자가 겹치면(동현/동연 → 현/연 은 다르지만 승현/동현 → 현/현) **두 글자로** 늘린다. */
+/* 아랫줄에 **몇 개까지** 넣을지는 칸 폭(--mxw)이 정한다 — 좁은 창에서 --mxw 가 114→86px 로 줄기 때문.
+   원 13px + 간격 3px, 안쪽 여백 12px. 「+N」 꼬리가 붙으면 그만큼(18px) 덜 넣는다.
+   ⚠ getComputedStyle 은 비싸다 → 창 폭이 그대로면 다시 안 잰다(칸이 한 화면에 180개다). */
+let _mxwCache = { w:-1, v:114 };
+function mxCellW(){
+  if(_mxwCache.w !== window.innerWidth){
+    _mxwCache.w = window.innerWidth;
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mxw"));
+    _mxwCache.v = (v && isFinite(v)) ? v : 114;
+  }
+  return _mxwCache.v;
+}
+const asgChipW = tx => Math.max(13, 6 + 7*String(tx).length);   /* 한 글자 13px, 두 글자부터 늘어난다 */
+function asgChipFit(tails){
+  const avail = mxCellW() - 12;                 /* 칸 안쪽 여백(왼 8 + 오 4) */
+  let w = 0, all = true;
+  for(let i=0;i<tails.length;i++){ w += (i?3:0) + asgChipW(tails[i]); if(w > avail){ all=false; break; } }
+  if(all) return tails.length;
+  let w2 = 0, k = 0;                            /* 「+N」(약 20px) 자리를 빼고 다시 센다 */
+  for(let j=0;j<tails.length;j++){
+    const add = (j?3:0) + asgChipW(tails[j]);
+    if(w2 + add + 3 + 20 > avail) break;
+    w2 += add; k++;
+  }
+  return Math.max(1, k);
+}
+/* 서로 구분되는 **가장 짧은 끝자락**을 쓴다. 김동현·김동연 → 현·연 / 김현근·박현근 → 김현근·박현근.
+   끝까지 같으면(동명이인) 전체 이름 — 어차피 구분이 안 된다. */
+function asgTails(as){
+  const mx = Math.max.apply(null, as.map(n=>String(n).length).concat([1]));
+  for(let k=1; k<=mx; k++){
+    const t = as.map(n=>{ const v=String(n); return v.length<=k ? v : v.slice(-k); });
+    if(!t.some((x,i)=>t.indexOf(x)!==i)) return t;
+  }
+  return as.map(n=>String(n));
+}
+function asgChipsHtml(t, dep, seg){
+  const as = asgOrder(seg), tail = asgTails(as), ld = asgLead(seg);
+  const cap = asgChipFit(tail);
+  const show = as.slice(0, cap), rest = as.length - show.length;
+  return `<span class="achips">`
+    + show.map((n,i)=>{
+        const own = !!asgOwn(seg,n), dn = asgDone(seg,n);
+        return `<b class="ac${dn?' ok':''}${own?'':' fol'}${n===ld?' ld':''}"`
+          + (own ? ` data-asgt="${t.id}" data-asgd="${escapeHtml(dep)}" data-asgn="${escapeHtml(n)}"` : '')
+          + ` title="${escapeHtml(n)}${dn?' · 완료':''}`
+          + (own ? ' — 클릭하면 이 사람 완료 토글' : ' · 부서 일정 따름 — 완료는 「이 부서 작업 완료」로')
+          + `">${escapeHtml(tail[i])}</b>`; }).join("")
+    + (rest>0 ? `<b class="ac more" title="${escapeHtml(as.slice(cap).join(', '))}">+${rest}</b>` : '')
+    + `</span>`;
+}
 /* 툴팁·목록에 쓸 '이름 12/8~12/11' 한 줄들 */
 function asgLines(seg){ return (seg.assignees||[]).map(n=>{ const r=asgRange(seg,n);
   return `${asgDone(seg,n)?'✓ ':'· '}${n} ${fmt(dateOf(r.s))}~${fmt(dateOf(r.e))}${r.own?'':' (부서 일정)'}`; }); }
@@ -5465,17 +5566,20 @@ function deptChipsInline(t){
     const dt = ns ? `<span class="dt nod">–</span>`
                   : `<span class="dt ${urg}">${fmt(dateOf(seg.end))}</span>`;
     if(!as.length) return `<span class="mx und" data-setsched="${t.id}|${dk}" title="${dk} · 담당자 미할당${ns?' · 일정 미정':''} — 클릭하면 담당자·일정 지정">미정${dt}</span>`;
+    /* 윗줄에 보일 이름은 **대표**(지정이 없으면 첫 번째) — 2026-12-16 */
+    const lead = asgLead(seg);
     const more=as.length>1?`<span class="pl">+${as.length-1}</span>`:'';
-    const dn=!!seg.done;
-    /* 사람마다 일정이 갈렸으면 **칸 크기는 그대로** 둔 채 바닥 3px 에 구간 띠만 얹는다(사용자 선택 ③).
-       숫자(마감일)는 지금처럼 **부서 전체 마감**이다 — 뜻이 바뀌지 않아야 기존 사용자가 안 헷갈린다. */
-    const spread = !ns && asgSpread(seg);
-    const strip = spread ? asgStripHtml(seg) : '';
-    const tipA = spread ? '\n' + asgLines(seg).join('\n') : '';
-    return `<span class="mx has ${dn?'dn':''} ${spread?'spread':''} ${focusDept===d.key?'focus':''}" data-setsched="${t.id}|${dk}" style="--dc:${d.color}"`+
-      ` title="${dk} · ${escapeHtml(as.join(', '))}${dn?' · 작업 완료':''}${ns?' · 일정 미정':' · 마감 '+fmt(dateOf(seg.end))}${urg==="over"?' (기한 지남)':urg==="soon"?` (D-${diff})`:''}${escapeHtml(tipA)} — 클릭하면 담당자·일정 변경">`+
-      `<span class="dnb" data-dntoggle="${t.id}|${dk}" title="${dn?'완료 해제':'이 부서 작업 완료로 표시'}">✓</span>`+
-      `<span class="nm">${escapeHtml(as[0])}</span>${more}${dt}${strip}</span>`;
+    const dn=!!seg.done, multi = as.length>1;
+    const tipA = multi ? '\n' + asgLines(seg).join('\n') : '';
+    const cls = `mx has ${dn?'dn':''} ${multi?'two':''} ${focusDept===d.key?'focus':''}`;
+    const head = `<span class="${cls}" data-setsched="${t.id}|${dk}" style="--dc:${d.color}"`+
+      ` title="${dk} · ${escapeHtml(as.join(', '))}${dn?' · 작업 완료':''}${ns?' · 일정 미정':' · 마감 '+fmt(dateOf(seg.end))}${urg==="over"?' (기한 지남)':urg==="soon"?` (D-${diff})`:''}${escapeHtml(tipA)} — 클릭하면 담당자·일정 변경">`;
+    const ck = `<span class="dnb" data-dntoggle="${t.id}|${dk}" title="${dn?'완료 해제':'이 부서 작업 완료로 표시'}">✓</span>`;
+    /* 혼자면 지금까지와 완전히 같은 한 줄. 2명 이상이면 **아랫줄에 전원 글자 원**(사용자 선택 C안) */
+    if(!multi) return head + ck + `<span class="nm">${escapeHtml(lead)}</span>${dt}</span>`;
+    return head
+      + `<span class="r1">${ck}<span class="nm">${escapeHtml(lead)}</span>${more}${dt}</span>`
+      + `<span class="r2">${asgChipsHtml(t, d.key, seg)}</span></span>`;
   }).join("");
   return `<span class="dept-inline">${cells}</span>`;
 }
@@ -7840,7 +7944,30 @@ function openSchedModal(tid,dep,justOn){ editing={tid,dep,justOn:!!justOn}; cons
    [stated] "기본적으로 부서 일정으로 하되 2명 이상일 경우에는 별도로 추가 지정하겠습니다."
    ⚠ 1명짜리 일감은 이 블록이 아예 안 나오므로 **지금까지와 화면이 똑같다.**
    ⚠ 여기서 바꾼 값은 담당자 칩과 마찬가지로 **즉시 저장**된다(저장 버튼은 부서 일정용). */
+/* 대표 표시 고르기 — 담당자가 2명 이상일 때만 (2026-12-16, build 2026121601)
+   [stated] "대표로 보여줄 이름을 선택할 수 있었으면 좋겠고"
+   누르는 즉시 저장한다(담당자 칩·개별 일정과 같은 규칙). */
+function renderSchedLead(){
+  const sec=document.getElementById("schedLeadSec"); if(!sec) return;
+  const t=editing && findTask(editing.tid), seg=t && t.depts[editing.dep];
+  const as=(seg&&seg.assignees)||[];
+  if(!seg || as.length<2){ sec.style.display="none"; return; }
+  sec.style.display="";
+  const ld=asgLead(seg), ro=!asgCanEdit();
+  document.getElementById("schedLeadRow").innerHTML = as.map(n=>
+    `<button type="button" class="lb${n===ld?' on':''}" data-leadpick="${escapeHtml(n)}"${ro?' disabled':''}`
+    + ` title="${escapeHtml(n)} 을(를) 칸 윗줄에 보여 줍니다">${escapeHtml(n)}</button>`).join("");
+}
+document.getElementById("schedLeadRow").addEventListener("click", e=>{
+  const b=e.target.closest("[data-leadpick]"); if(!b) return;
+  if(!asgCanEdit()){ noticeAsgLock(); return; }
+  const t=findTask(editing.tid), seg=t&&t.depts[editing.dep]; if(!seg) return;
+  const n=b.dataset.leadpick;
+  if((seg.assignees||[]).indexOf(n)<0) return;
+  seg.lead = n; segStamp(seg); save(); renderSchedLead(); render();
+});
 function renderAsgSched(){
+  renderSchedLead();                        /* 담당자가 바뀌면 같이 다시 그린다 — 호출 지점이 하나로 모인다 */
   const sec=document.getElementById("schedAsgSec"); if(!sec) return;
   const t=editing && findTask(editing.tid), seg=t && t.depts[editing.dep];
   const as=(seg&&seg.assignees)||[];
