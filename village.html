@@ -1185,9 +1185,10 @@ boot();
 </script>
 <div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기" aria-label="마을 열기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.6 1.2 7.4h2v6.8h3.6V10h2.4v4.2h3.6V7.4h2z" fill="currentColor"/></svg></button><button id="petFold" title="캐릭터 접기 — 일감(말풍선)만 보기" aria-label="캐릭터 접기"><svg class="i-fold" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-open" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="4.6" r="3" fill="currentColor"/><path d="M2.6 15c0-3.4 2.4-5.6 5.4-5.6s5.4 2.2 5.4 5.6z" fill="currentColor"/></svg></button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)" aria-label="숨기기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 9.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
 <div id="petMsg"></div>
+<div id="petUpd" title="트레이 아이콘 오른쪽 클릭 → 종료 → BRPet 폴더 SVN 업데이트 → BRPet.exe 다시 실행">⬆ 펫 프로그램 업데이트 필요<br><span>트레이 → 종료 → SVN 업데이트 → 다시 실행</span></div>
 <div id="petDrag" title="끌어서 옮기기"></div>
 <style>
-#petBar,#petMsg,#petDrag{display:none}
+#petBar,#petMsg,#petDrag,#petUpd{display:none}
 html.pet,html.pet body,html.pet #main,html.pet #mapWrap{background:transparent!important}
 html.pet #top,html.pet #panel,html.pet #bg,html.pet #newb,html.pet #toast{display:none!important}
 html.pet #mapWrap{overflow:hidden!important}
@@ -1221,9 +1222,16 @@ html.pet.fold #layer .p.me .stack{-webkit-app-region:drag;cursor:move}
 html.pet.fold #layer .p.me .bub{max-width:186px}   /* 접으면 자리가 남으니 일감 이름을 더 길게(×1.35 확대 = 창 폭 안) */
 html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
 html.pet #petMsg a{color:#fde047}
+/* ⬆ 펫 본체(BRPet.exe) 구버전 안내 — [stated] 2026-12-16 요청. 화면은 배포.bat 으로 자동 갱신되지만 본체는 SVN 업데이트가 필요하다 */
+html.pet #petUpd.on{display:block;position:fixed;left:6px;right:6px;top:4px;z-index:9995;background:#7c2d12;color:#fed7aa;border:2px solid #fb923c;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;line-height:1.35;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.45);-webkit-app-region:no-drag}
+html.pet #petUpd span{font-weight:400;font-size:10.5px;color:#ffedd5}
 </style>
 <script>
 /* 🐾 펫 모드 보조 — 껍데기(preload)가 주는 window.brpet: setIgnore(bool) · hide() · (없으면 일반 브라우저에서 미리보기) */
+/* 펫 본체 최소 빌드 — 본체(app\\main.js·preload.js)를 고쳐 SVN 배포할 때 같이 올린다.
+   본체 빌드는 preload 의 brpet.build(2026121604~)로 알고, 그 전 본체는 기능으로 짐작한다(setHit = 03). 브라우저 미리보기(brpet 없음)는 검사하지 않는다 */
+const PET_SHELL_MIN = 2026121603;
+function petShellBuild(){ const b = window.brpet; if(!b) return null; return Number(b.build) || (b.setHit ? 2026121603 : 2026121601); }
 let PETFOLD = false; try{ PETFOLD = localStorage.getItem("brpet_fold") === "1"; }catch(_){}
 function petMeName(){ const my = String((ME || {}).email || "").toLowerCase(); return ((M && M.people || []).find(p => String(p.email || "").toLowerCase() === my) || {}).name || ""; }
 function petFold(){
@@ -1252,6 +1260,7 @@ if(PET){
      앞에 있는 no-drag 를 덮는다 — 끌기 원(#petDrag)이 body 맨 끝에 있어 버튼·이름표의 no-drag 를 지웠다. → 끌기 원을 body 맨 앞으로 */
   document.body.prepend($("#petDrag"));
   if(PETFOLD) document.documentElement.classList.add("fold");
+  { const sb = petShellBuild(); if(sb != null && sb < PET_SHELL_MIN) $("#petUpd").classList.add("on"); }
   document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petFold") petFold(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
   let ign = null;
@@ -1264,10 +1273,10 @@ if(PET){
     bar.style.left = Math.round(cx) + "px"; bar.style.top = Math.max(2, Math.round(top)) + "px"; }, 250);
   /* 잡을 영역을 껍데기에 알려 준다(펫 빌드 2026121603~) — 판정은 껍데기가 커서 위치로 한다. 뒤에 다른 창이 있어도 캐릭터가 눌린다 */
   setInterval(() => { if(!window.brpet || !window.brpet.setHit) return; const R = [];
-    document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #petBar, #petDrag.on, #over.on > div, #petMsg").forEach(el => {
+    document.querySelectorAll("#layer .p.me .body, #layer .p.me .tag, #layer .p.me .stack, #layer .p.me .hb, #layer .p.me .why, #petBar, #petDrag.on, #over.on > div, #petMsg, #petUpd.on").forEach(el => {
       const r = el.getBoundingClientRect(); if(r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none") R.push([Math.round(r.left) - 2, Math.round(r.top) - 2, Math.round(r.width) + 4, Math.round(r.height) + 4]); });
     window.brpet.setHit(R); }, 200);
-  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg"); if(window.brpet && !window.brpet.setHit && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
+  document.addEventListener("mousemove", e => { const on = !!e.target.closest(".p.me, #petBar, #petDrag, #over.on > div, #petMsg, #petUpd"); if(window.brpet && !window.brpet.setHit && ign !== !on){ ign = !on; window.brpet.setIgnore(ign); } });
   setInterval(() => { if(!M || blocked) return; const me = document.querySelector("#layer .p.me");
     $("#petMsg").innerHTML = me ? "" : '내 캐릭터가 마을 명단에 없습니다 — <a href="#" onclick="petOpen();return false">마을 열기</a>'; }, 3000);
 }
