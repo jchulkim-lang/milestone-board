@@ -1183,7 +1183,7 @@ function animate(t){
 requestAnimationFrame(animate);
 boot();
 </script>
-<div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기">마을</button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)">숨기기</button></div>
+<div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기" aria-label="마을 열기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.6 1.2 7.4h2v6.8h3.6V10h2.4v4.2h3.6V7.4h2z" fill="currentColor"/></svg></button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)" aria-label="숨기기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 9.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
 <div id="petMsg"></div>
 <div id="petDrag" title="끌어서 옮기기"></div>
 <style>
@@ -1209,8 +1209,9 @@ html.pet #layer .p.me .tag,html.pet #layer .p.me .stack,html.pet #layer .p.me .h
 html.pet #petDrag:not(.on){display:none!important}
 html.pet #over,html.pet #over *,html.pet #petMsg,html.pet #petMsg *{-webkit-app-region:no-drag}
 html.pet #petBar:hover{opacity:1}
-html.pet #petBar button{height:24px;padding:0 9px;font-size:12px;font-weight:700;line-height:1;border-radius:12px;border:2px solid #fde047;background:#2a2118;color:#fde047;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);font-family:'Pretendard Variable','Malgun Gothic',sans-serif}
+html.pet #petBar button{width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;border-radius:50%;border:2px solid #fde047;background:#2a2118;color:#fde047;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);font-family:'Pretendard Variable','Malgun Gothic',sans-serif}
 html.pet #petBar button:hover{background:#fde047;color:#2a2118}
+html.pet #petBar svg{pointer-events:none}
 html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
 html.pet #petMsg a{color:#fde047}
 </style>
