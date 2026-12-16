@@ -1233,6 +1233,9 @@ async function petLink(){
   petLinkUi("시간이 지났습니다.");
 }
 if(PET){
+  /* ⚠ 2026-12-16 실측: 아이콘 버튼·이름표가 안 눌렸다. 끌기 영역(app-region)은 **문서 순서대로** 합쳐져서, 뒤에 오는 drag 가
+     앞에 있는 no-drag 를 덮는다 — 끌기 원(#petDrag)이 body 맨 끝에 있어 버튼·이름표의 no-drag 를 지웠다. → 끌기 원을 body 맨 앞으로 */
+  document.body.prepend($("#petDrag"));
   document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
   let ign = null;
