@@ -650,7 +650,7 @@ function rebuild(first){
   $("#today").textContent = M.today.slice(5).replace("-", "/");
   $("#cover").textContent = "Lab 일정 배치 " + M.labCount + " / " + M.people.length + "명";
   $("#cover").style.display = LAB_ROOT_NAME === PLAN_LAB ? "" : "none";   // 🧪 Lab 일정은 기획 1 Lab 전용
-  if(PET) sel = ""; else if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
+  if(PET) sel = PETFOLD ? petMeName() : ""; else if(!sel || !M.people.some(p => p.name === sel)) sel = (M.people.slice().sort((a, b) => b.score - a.score)[0] || {}).name || "";
   $("#avBtn").style.display = mePerson() ? "" : "none";
   renderLayer(); renderPanel(); fit();
 }
@@ -1183,7 +1183,7 @@ function animate(t){
 requestAnimationFrame(animate);
 boot();
 </script>
-<div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기" aria-label="마을 열기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.6 1.2 7.4h2v6.8h3.6V10h2.4v4.2h3.6V7.4h2z" fill="currentColor"/></svg></button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)" aria-label="숨기기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 9.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+<div id="petBar"><button id="petVil" title="브라우저에서 내 마을 열기" aria-label="마을 열기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.6 1.2 7.4h2v6.8h3.6V10h2.4v4.2h3.6V7.4h2z" fill="currentColor"/></svg></button><button id="petFold" title="캐릭터 접기 — 일감(말풍선)만 보기" aria-label="캐릭터 접기"><svg class="i-fold" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-open" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="4.6" r="3" fill="currentColor"/><path d="M2.6 15c0-3.4 2.4-5.6 5.4-5.6s5.4 2.2 5.4 5.6z" fill="currentColor"/></svg></button><button id="petHide" title="트레이로 숨기기 (트레이 아이콘을 누르면 다시 보임)" aria-label="숨기기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 9.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
 <div id="petMsg"></div>
 <div id="petDrag" title="끌어서 옮기기"></div>
 <style>
@@ -1212,11 +1212,26 @@ html.pet #petBar:hover{opacity:1}
 html.pet #petBar button{width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;border-radius:50%;border:2px solid #fde047;background:#2a2118;color:#fde047;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);font-family:'Pretendard Variable','Malgun Gothic',sans-serif}
 html.pet #petBar button:hover{background:#fde047;color:#2a2118}
 html.pet #petBar svg{pointer-events:none}
+/* 🗂 캐릭터 접기 — [stated] 2026-12-16 "캐릭터를 접는 기능도 버튼으로 … 일감만 보고 싶다는 의견" : 말풍선(일감)만 전부 펼쳐 보이고, 말풍선 묶음을 잡고 끈다 */
+html.pet #petBar .i-open,html.pet.fold #petBar .i-fold{display:none}
+html.pet.fold #petBar .i-open{display:block}
+html.pet.fold #layer .p.me > :not(.stack){display:none!important}
+html.pet.fold #petDrag{display:none!important}
+html.pet.fold #layer .p.me .stack{-webkit-app-region:drag;cursor:move}
+html.pet.fold #layer .p.me .bub{max-width:186px}   /* 접으면 자리가 남으니 일감 이름을 더 길게(×1.35 확대 = 창 폭 안) */
 html.pet #petMsg:not(:empty){display:block;position:fixed;left:8px;right:8px;bottom:8px;background:#2a2118;color:#fbe7b5;border:2px solid #5a381b;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5}
 html.pet #petMsg a{color:#fde047}
 </style>
 <script>
 /* 🐾 펫 모드 보조 — 껍데기(preload)가 주는 window.brpet: setIgnore(bool) · hide() · (없으면 일반 브라우저에서 미리보기) */
+let PETFOLD = false; try{ PETFOLD = localStorage.getItem("brpet_fold") === "1"; }catch(_){}
+function petMeName(){ const my = String((ME || {}).email || "").toLowerCase(); return ((M && M.people || []).find(p => String(p.email || "").toLowerCase() === my) || {}).name || ""; }
+function petFold(){
+  PETFOLD = !PETFOLD; try{ localStorage.setItem("brpet_fold", PETFOLD ? "1" : "0"); }catch(_){}
+  document.documentElement.classList.toggle("fold", PETFOLD);
+  $("#petFold").title = PETFOLD ? "캐릭터 펼치기" : "캐릭터 접기 — 일감(말풍선)만 보기";
+  sel = PETFOLD ? petMeName() : ""; if(M) renderLayer();
+}
 function petOpen(){ window.open(location.origin + "/village?lab=" + encodeURIComponent(LAB_ROOT_NAME || "")); }
 function petLinkUi(msg){
   over((msg ? msg + "<br>" : "") + '🐾 보드 계정과 아직 연결되지 않았습니다.<br><button id="petLinkBtn" style="margin-top:8px;font-size:13px;padding:5px 14px;background:#fde047;border:0;border-radius:4px;cursor:pointer;font-weight:700">계정 연결</button><br><span style="font-size:11px;color:#c9b48a">브라우저가 열리면 「연결」을 눌러 주세요 (보드에 로그인된 브라우저)</span>');
@@ -1236,12 +1251,13 @@ if(PET){
   /* ⚠ 2026-12-16 실측: 아이콘 버튼·이름표가 안 눌렸다. 끌기 영역(app-region)은 **문서 순서대로** 합쳐져서, 뒤에 오는 drag 가
      앞에 있는 no-drag 를 덮는다 — 끌기 원(#petDrag)이 body 맨 끝에 있어 버튼·이름표의 no-drag 를 지웠다. → 끌기 원을 body 맨 앞으로 */
   document.body.prepend($("#petDrag"));
-  document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
+  if(PETFOLD) document.documentElement.classList.add("fold");
+  document.addEventListener("click", e => { if(e.target.id === "petLinkBtn") petLink(); else if(e.target.id === "petVil") petOpen(); else if(e.target.id === "petFold") petFold(); else if(e.target.id === "petHide" && window.brpet) window.brpet.hide(); });
   /* 투명한 곳은 클릭이 뒤 프로그램으로 통과 — 캐릭터·말풍선·버튼·안내창 위에서만 잡는다 */
   let ign = null;
   /* [stated] 2026-12-16 "우측 상단의 마을/숨기기 버튼은 붙여주세요" — 버튼은 말풍선 바로 위, 끌기 원은 캐릭터 몸통 중심 */
-  setInterval(() => { const me = document.querySelector("#layer .p.me"), bd = me && me.querySelector(".body"), st = me && me.querySelector(".stack");
-    $("#petDrag").classList.toggle("on", !!bd && !$("#over").classList.contains("on")); $("#petBar").style.visibility = bd ? "" : "hidden"; if(!bd) return;
+  setInterval(() => { const me = document.querySelector("#layer .p.me"), st = me && me.querySelector(".stack"), bd = me && (PETFOLD ? st : me.querySelector(".body"));
+    $("#petDrag").classList.toggle("on", !!bd && !PETFOLD && !$("#over").classList.contains("on")); $("#petBar").style.visibility = bd ? "" : "hidden"; if(!bd) return;
     const r = bd.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dg = $("#petDrag"), bar = $("#petBar");
     dg.style.left = Math.round(cx - 110) + "px"; dg.style.top = Math.round(cy - 110) + "px";
     let top = r.top - 30; if(st){ const sr = st.getBoundingClientRect(); if(sr.height) top = sr.top - 30; }
