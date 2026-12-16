@@ -51,6 +51,8 @@ const MODE_OF = sc => sc <= 0 ? "stand" : sc <= 1 ? "stroll" : sc < 3 ? "walk" :
    0 서 있음 · 1 서성임 · 2 걸음 · 3개 이상 제자리 질주. 「예정」·「일정 미정」은 세지 않는다. */
 const busyOf = items => items.filter(x => !x.soon && !x.nos).length;
 const MODE_TXT = { run:"제자리에서 헉헉대며 질주 중", walk:"걸어다니는 중", stroll:"천천히 서성이는 중", stand:"서 있음" };
+/* 말풍선·패널 머리 글자 — [stated] 2026-12-16 "p3, p5와 같은 용어는 한글 기준 2글자로 재명명" */
+const TAG = { 1:"경고", 2:"인계", 3:"임박", 4:"막힘", 5:"진행", 6:"여유", 7:"미정" };
 const TIER = {
   1:{ name:"경고", desc:"마감 오늘·지남 = 빨간 깜빡임 · D-1 = 주황 — 둘 다 맨 위 고정 · 그 밖에 보드 마감과 다름", bg:"#dc2626", c:["#fee2e2","#7f1d1d","#b91c1c","solid"] },
   2:{ name:"조립 인계", desc:"내가 기획한 일감의 개발 마감 D-2 이내", bg:"#c2410c", c:["#ffedd5","#7c2d12","#c2410c","dashed"] },
@@ -224,7 +226,7 @@ function model(){
       items.push({ t, src:"qa", sd:"", ed:"", diff:"", tier:5, left:999, hot:false });
     });
     items.sort((a, b) => String(a.t.name).localeCompare(String(b.t.name), "ko"));
-    const q = items.map(x => ({ tier:5, hot:false, dd:0, task:x.t.id, t:short(x.t.name) + " · QA 검증" }));
+    const q = items.map(x => ({ tier:5, tag:"검증", hot:false, dd:0, task:x.t.id, t:short(x.t.name) + " · QA 검증" }));
     const score = busyOf(items);
     const qaAll = (STATE.tasks || []).filter(t => t && t.trelloCardId && !t.trelloClosed && inMs(t) && isQaStage(t));
     const qaIds = new Set(R.cells.filter(c => c.short === "QA").flatMap(c => c.members).map(qaTrelloId).filter(Boolean));
@@ -235,7 +237,7 @@ function model(){
   /* ===== 시네마 마을 규칙 (2026-12-16) =====
      보드 분류 「시네마」 Task(트렐로 시퀀스 제작 보드에서 자동 등록) 중 **카드 멤버에 그 사람**이 있고,
      진행 리스트(레이아웃·연출/애니메이션 제작·이펙트)에 있는 것. 날짜가 없으므로 마감 경고 대신
-     **2주 넘게 카드 활동이 없으면 P3 「정체」**. 마일스톤 라벨이 없는 카드(미지정)는 어느 마일스톤을 골라도 함께 보인다. */
+     **2주 넘게 카드 활동이 없으면 「정체」**. 마일스톤 라벨이 없는 카드(미지정)는 어느 마일스톤을 골라도 함께 보인다. */
   const addCine = (m, cell) => {
     const name = m.name, items = [];
     (STATE.tasks || []).forEach(t => {

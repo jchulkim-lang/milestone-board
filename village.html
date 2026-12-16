@@ -799,7 +799,7 @@ function handBadge(p){
   return '<div class="hb px" title="' + esc(s.map(x => x.t.name + " — " + x.h.txt).join("\n")) + '">조립 인계<br><span class="nm">' + txt + (s.length > 1 ? ' · ' + s.length + '건' : "") + '</span></div>';
 }
 function bubHtml(z){ const T = TIER[z.tier] || TIER[0]; if(z.hot) return '<div class="bub hot' + (z.dd === 1 ? " d1" : "") + '"><b>' + (z.dd < 0 ? "지남 " + (-z.dd) + "일" : z.dd === 0 ? "오늘 마감" : "D-1") + '</b><span>' + esc(z.t) + '</span></div>';
-  return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tag || (z.tier ? "P" + z.tier : "—")) + '</b><span>' + esc(z.t) + '</span></div>'; }
+  return '<div class="bub" style="background:' + T.c[0] + ';color:' + T.c[1] + ';border-color:' + T.c[2] + ';border-style:' + T.c[3] + '"><b style="background:' + T.bg + '">' + (z.tag || TAG[z.tier] || "—") + '</b><span>' + esc(z.t) + '</span></div>'; }
 /* 바쁜 이유 — [stated] 2026-12-16 "1~3개에 따라 행동이 변할 때 내가 왜 바쁜지도 알려줄 수 있는 무언가가 캐릭터에 표시"
    바쁨을 정하는 「이미 시작한 진행 일감」마다 점 하나(색 = 급한 정도) + 건수 + 가장 급한 이유. 마우스를 올리면 일감 목록 */
 const whyCol = x => x.src === "qa" ? "#d97706" : x.src === "cine" ? (x.tier === 3 ? "#f59e0b" : "#a78bfa") : x.left < 1 ? "#dc2626" : x.left === 1 ? "#ea580c" : x.left <= 3 ? "#eab308" : "#22c55e";
@@ -816,6 +816,7 @@ function stackHtml(p){
   /* [stated] 2026-12-16 말풍선 한 번에 보기 = A안 — 캐릭터(이름표)를 눌러 고른 사람은 3개 제한 없이 전부 펼친다 */
   if(p.name === sel && n) return '<div class="list">' + hot.concat(rest).map(bubHtml).join("") + '</div>';
   if(p.jail && L && L.jail){ const w = p.q.filter(z => z.hot && z.dd < 0).sort((a, b) => a.dd - b.dd)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }
+  if(p.zone === "tree"){ const w = hot.concat(rest)[0]; return '<div class="list">' + (w ? bubHtml(w) : "") + '</div>' + (n > 1 ? '<span class="more">+' + (n - 1) + '</span>' : ""); }   // 나무 옆은 좁아서 가장 급한 1개만(누르면 전부)
   if(!n) win = [{ tier:0, t: p.cell === "hq" ? ordLeadLine() : "배정 없음" }];
   else if(hot.length >= 3){ const o = hot.length > 3 ? tick % hot.length : 0; win = [0, 1, 2].map(j => hot[(o + j) % hot.length]); }
   else { const k = 3 - hot.length, o = rest.length > k ? tick % rest.length : 0; win = hot.concat(Array.from({ length:Math.min(k, rest.length) }, (_, j) => rest[(o + j) % rest.length])); }
@@ -823,9 +824,18 @@ function stackHtml(p){
 }
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
-  const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
+  /* 🌳 나무 옆 — [stated] 2026-12-16 "조립 일정이 필요한 캐릭터들은 나무 옆에 붙어 있게"
+     = 조립 인계 배지가 뜬 사람(내가 기획한 일감의 개발 마감 D-2 이내·미완료). 나무 바로 아래 광장 줄에 2명씩 선다.
+     감옥이 우선. 광장 줄이 모자라면 나머지는 제자리에서 점선으로 나무를 가리킨다(예전 방식). */
+  const needT = p => !(p.jail && L.jail) && p.planned.some(x => x.h.soon);
+  const TG = treeGround(), tx0 = L.cx - PLAZA / 2, ty0 = TG + 96, TGY = 150;   // 감옥처럼 말풍선 1개만 → 줄 간격을 좁힌다
+  const tCap = 2 * Math.max(1, Math.floor((L.river - 120 - ty0) / TGY) + 1), nT = Math.min(tCap, M.people.filter(needT).length);
+  const tSlots = Array.from({ length:nT }, (_, i) => ({ x:Math.round(tx0 + (PLAZA / 2 - 72) / 2 + (i % 2) * PLAZA / 2), y:ty0 + Math.floor(i / 2) * TGY }));
+  L.roam.tree = { x0:tx0 + 4, x1:tx0 + PLAZA - 78, y0:ty0 - 6, y1:ty0 + Math.max(0, Math.ceil(nT / 2) - 1) * TGY + 8 };
+  let tUsed = 0;
+  const cellKey = p => (p.jail && L.jail) ? "jail" : (needT(p) && tUsed < nT) ? (tUsed++, "tree") : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
   M.people.forEach(p => {
-    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
+    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : k === "tree" ? tSlots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
     const color = p.cell === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === p.cell) || {}).color || "#a78bfa";
     p.x = s.x; p.y = s.y; p.zone = k;
     const ok = hit(p); if(q && ok) hits++;
@@ -852,8 +862,8 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
-  M.people.forEach(p => { if(p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무 밑 = 조립 인계 D-2 이내(개발 마감 임박)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
+  M.people.forEach(p => { if(p.zone !== "tree" && p.zone !== "jail" && p.planned.some(x => x.h.soon)) html += '<div class="hand" data-h="' + esc(p.name) + '"></div>'; });
   $("#layer").innerHTML = html;
   drawTree($("#tree"), M.tree.stage);
   $("#qHit").textContent = q ? hits + "명 관련" : ""; $("#q").classList.toggle("on", !!q);
@@ -874,7 +884,7 @@ function renderPanel(){
   }
   if(tab === "r"){
     B.innerHTML = '<div class="px" style="font-size:15px;color:#fbe7b5">말풍선</div><div style="color:#d9c9a8;line-height:1.55">대상 = <b style="color:#fcd34d">이번 주(월~일)에 걸친 Lab 일정 막대의 트렐로 일감</b> — 완료(✓)는 빼고, 아직 시작 전이면 「예정」. 그 사람이 이번 주 Lab 배치가 하나도 없으면 <b style="color:#fcd34d">보드의 담당자·부서 일정</b>으로 자동 보충합니다. 한 사람 위에 <b style="color:#fcd34d">3개까지 동시에</b>, 넘치면 3초마다 아래에서 올라옵니다. 트렐로 카드가 없는 일감은 보이지 않습니다.</div>'
-      + [1, 3, 5, 7].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">P' + n + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
+      + [1, 3, 5, 7].map(n => '<div class="rule"><b style="background:' + TIER[n].bg + '">' + TAG[n] + '</b><div><div>' + TIER[n].name + '</div><div style="color:#a8977a">' + TIER[n].desc + '</div></div></div>').join("")
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#ca8a04;color:#2a1a08">!</b><div><div>지시 게시판</div><div style="color:#a8977a">Lab Lead 가 붙인 지시를 아직 확인하지 않은 사람 머리 위에 뜹니다. 받은 사람이 자기 패널에서 「확인」을 누르면 사라집니다.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#4b4f5a">⛓ 감옥</b><div><div>일정 넘김</div><div style="color:#a8977a">말풍선 대상 일감 중 마감(Lab 일정 또는 보드 부서 일정의 종료일)이 지났는데 완료가 아닌 것이 하나라도 있으면 Lab 본부 아래 감옥으로. 완료(✓)하거나 일정을 고치면 나옵니다. QA Cell·시네마는 날짜가 없어 해당 없음.</div></div></div>'
       + '<div class="rule" style="grid-template-columns:78px minmax(0,1fr)"><b style="background:#d97706">QA Cell</b><div><div>QA Cell 만 다른 규칙</div><div style="color:#a8977a">보드 상태가 <b>QA 검증</b> 단계인 일감 중, <b>개발</b> 분류 · 고른 마일스톤 · 상태 <b>QA 검증</b>인 일감 중, 연결된 트렐로 카드의 <b>QA 체크리스트</b>에 그 사람이 담당으로 들어간 것만(완료 여부 무관). 날짜·Lab 일정은 보지 않습니다.</div></div></div>'
@@ -897,7 +907,7 @@ function renderPanel(){
   if(p.qaNote) h += '<div class="empty" style="border-color:#7f1d1d;color:#fca5a5">' + esc(p.qaNote) + '</div>';
   if(!p.items.length) h += '<div class="empty">' + (p.cine ? "진행 리스트에 멤버로 들어간 시네마 카드가 없습니다." : p.qa ? "QA 검증 단계에 배정된 일감이 없습니다." : "오늘 진행 중인 트렐로 일감이 없습니다.") + '</div>';
   p.items.forEach(x => {
-    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : (x.soon && x.tier === 5) ? "예정" : x.nos ? "미정" : "P" + x.tier) + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
+    h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : (x.soon && x.tier === 5) ? "예정" : x.nos ? "미정" : x.src === "qa" ? "검증" : TAG[x.tier] || "—") + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
       + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + (x.nos ? '<span style="color:#d8b4fe">' + esc(x.dep) + ' 일정 미정 — 리더와 일정을 정하세요</span>' : md(x.sd) + ' ~ ' + md(x.ed)) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.nos ? "" : x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
   });
   if(p.planned.length){
