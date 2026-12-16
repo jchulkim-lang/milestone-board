@@ -42,6 +42,10 @@ button,input{font:inherit}
 #tree.bloom{filter:drop-shadow(0 0 10px rgba(253,224,71,.55))}
 .gate{position:absolute;background:#f59e0b;color:#2a1a08;border:2px solid #3d2614;box-shadow:2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
 .board{position:absolute;padding:10px 12px;display:flex;flex-direction:column;gap:7px;z-index:4;color:#2a1a08}
+.btabs{display:flex;align-items:center;gap:4px;border-bottom:3px solid #5a381b;padding-bottom:4px}
+.btabs button[data-btab]{font-size:14px;background:#e9d5a8;color:#5a381b;border:2px solid #5a381b;border-bottom:0;border-radius:4px 4px 0 0;padding:3px 10px;cursor:pointer}
+.btabs button[data-btab].on{background:#5a381b;color:#fbe7b5}
+.btabs button i{font-style:normal;font-size:11px;background:#b45309;color:#fff;border-radius:8px;padding:0 5px;margin-left:3px}
 .board .t{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:#3d2614}
 .note{background:#fff3d6;border:2px solid #5a381b;box-shadow:2px 2px 0 rgba(61,38,20,.35);border-radius:2px;padding:6px 8px;font-size:12px;line-height:1.4}
 .hand{position:absolute;height:0;border-top:3px dashed #f59e0b;transform-origin:0 0;pointer-events:none;z-index:3}
@@ -349,6 +353,8 @@ function schedulePoll(){
     schedulePoll();
   }, gap);
 }
+/* [stated] 2026-12-16 "배포할 경우 마을에도 새로고침 … 어느순간 사라진 것 같습니다" — 다른 탭에 있다 돌아오면 20초를 기다리지 않고 바로 새 버전을 확인한다 */
+document.addEventListener("visibilitychange", () => { if(!document.hidden && !blocked && !NEWB) api("/api/state?v=" + VERSION).catch(() => {}); });
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ lastInput = Date.now(); schedulePoll(); if(CITY){ if(Date.now() - ORDSUM.at > 60000) loadOrderSum().then(() => STATE && cityRender()); } else if(Date.now() - ORD.at > 60000) loadOrders().then(() => M && (renderLayer(), renderPanel())); } else clearTimeout(pollT); });
 /* 지시는 보드 데이터가 아니라 별도 저장소 — 3분마다 한 번(보일 때만). 보드 폴링에는 얹지 않는다 */
 setInterval(() => { if(document.hidden || blocked || PET) return; if(CITY){ if(STATE) loadOrderSum().then(cityRender); } else if(M) Promise.all([loadOrders(), Date.now() - SCH.at > 15 * 60000 ? loadSched() : null]).then(() => { renderLayer(); renderPanel(); }); }, 180000);   // 일정 변경은 15분에 1번
@@ -769,9 +775,9 @@ function schWeek(){
 }
 const schOf = p => schWeek().filter(c => (c.who || []).includes(p.name));
 const schDelays = p => schOf(p).filter(c => schKind(c) !== "당김");
-function schedBoardHtml(){
+function schedBoardHtml(tabbed){
   const L0 = schWeek();
-  return '<div class="t px" style="margin-top:2px"><span>📅 이번 주 일정 변경</span><span style="font-size:11px">' + L0.length + '건</span></div>'
+  return (tabbed ? "" : '<div class="t px" style="margin-top:2px"><span>📅 이번 주 일정 변경</span><span style="font-size:11px">' + L0.length + '건</span></div>')
     + '<div class="ol">' + (L0.length ? L0.slice(0, 40).map(c => '<div class="note sch"><div class="who">' + esc((c.who || []).join(", ")) + ' · ' + esc(c.dept) + '</div><div>' + esc(short(c.task)) + '</div>'
       + '<div class="meta2"><span class="' + (schKind(c) === "당김" ? "ok" : "late") + '">' + md(c.from) + ' → ' + (c.to === "미정" ? "미정" : md(c.to)) + ' ' + schKind(c) + '</span><span class="' + (schLeader(c) ? "ok" : "") + '">' + esc(schBy(c)) + '</span><span>' + schAt(c.at) + '</span></div></div>').join("")
       : '<div class="note">이번 주에 바뀐 마감이 없습니다.</div>') + '</div>';
@@ -793,10 +799,16 @@ async function ordSend(method, body){
   return j;
 }
 async function ordAck(id){ try{ await ordSend("PUT", { id, ack:true }); await loadOrders(); renderLayer(); renderPanel(); toast("확인했습니다"); }catch(e){ toast(e.message); } }
+/* 📋 게시판 탭 — [stated] 2026-12-16 "지시 게시판이 영역이 너무 좁습니다. 지시 / 이번주 일정 변경 탭으로 구분" — 한 번에 하나만, 게시판 높이 전부를 쓴다 */
+let BTAB = "ord"; try{ BTAB = localStorage.getItem("vil_btab") || "ord"; }catch(_){}
+function boardTabs(){ const n1 = ordOpen().length, n2 = schWeek().length;
+  return '<div class="btabs px"><button data-btab="ord" class="' + (BTAB === "ord" ? "on" : "") + '">지시 <i>' + n1 + '</i></button><button data-btab="sch" class="' + (BTAB === "sch" ? "on" : "") + '">이번 주 일정 변경 <i>' + n2 + '</i></button>'
+    + (BTAB === "ord" && ORD.lead ? '<button class="addo px" data-ord="new" style="margin-left:auto">＋ 지시</button>' : "") + '</div>'; }
 function boardHtml(){
+  if(BTAB === "sch") return boardTabs() + schedBoardHtml(true);
   const list = ORD.items.slice().sort((a, b) => (a.closed ? 1 : 0) - (b.closed ? 1 : 0) || String(b.at).localeCompare(String(a.at))).slice(0, 30);
   const tname = id => { const t = (STATE.tasks || []).find(x => x && x.id === id); return t ? short(t.name) : ""; };
-  return '<div class="t px"><span>지시 게시판</span>' + (ORD.lead ? '<button class="addo px" data-ord="new">＋ 지시</button>' : '<span style="font-size:11px">' + ordOpen().length + '건</span>') + '</div>'
+  return boardTabs()
     + '<div class="ol">' + (list.length ? list.map(o => {
         const to = o.to || [], ok = to.filter(em => (o.acks || {})[em]).length;
         return '<div class="note' + (o.closed ? " done" : "") + '"><div class="who">→ ' + esc(to.map(nameOf).join(", ")) + '</div><div>' + esc(o.text) + '</div>'
@@ -804,8 +816,7 @@ function boardHtml(){
           + '<span class="' + (ok === to.length ? "ok" : "") + '">확인 ' + ok + '/' + to.length + '</span>'
           + (ORD.lead ? '<button class="ob" data-ord="close" data-id="' + esc(o.id) + '">' + (o.closed ? "다시 열기" : "완료") + '</button><button class="ob" data-ord="del" data-id="' + esc(o.id) + '">지우기</button>' : "")
           + '</div></div>';
-      }).join("") : '<div class="note">' + (ORD.lead ? "「＋ 지시」로 지시를 붙이면 받은 사람 머리 위에 <b>!</b> 가 뜹니다." : "아직 붙은 지시가 없습니다.") + '</div>') + '</div>'
-    + schedBoardHtml();
+      }).join("") : '<div class="note">' + (ORD.lead ? "「＋ 지시」로 지시를 붙이면 받은 사람 머리 위에 <b>!</b> 가 뜹니다." : "아직 붙은 지시가 없습니다.") + '</div>') + '</div>';
 }
 function ordPanelHtml(p){
   const mine = ordOpen().filter(o => (o.to || []).includes(pEmail(p))); if(!mine.length) return "";
@@ -1037,7 +1048,7 @@ function renderPanel(){
   B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { if(bugClick(e)) return; if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
+$("#layer").addEventListener("click", e => { const bt = e.target.closest("[data-btab]"); if(bt){ BTAB = bt.dataset.btab; try{ localStorage.setItem("vil_btab", BTAB); }catch(_){} const bd = document.querySelector("#layer .board"); if(bd) bd.innerHTML = boardHtml(); return; } if(bugClick(e)) return; if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
