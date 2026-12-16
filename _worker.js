@@ -1525,7 +1525,13 @@ async function handleApi(request, env, url, ctx){
       (results || []).forEach(r => { const e = String(r.email).toLowerCase(); linked.push(e);
         const a = (byTid[r.trello_id] || []).slice().sort((x, y) => x.r - y.r || String(y.a).localeCompare(String(x.a)));
         if(a.length) byEmail[e] = a.slice(0, 60); });
-      return json({ ok:true, at:scan.at, byEmail, linked });
+      /* 트렐로 계정을 아직 연결하지 않은 사람은 **트렐로 이름**으로 맞춘다 — [stated] 2026-12-16 "클라이언트 마을도 QA 버튼 추가"
+         (클라 인원 대부분이 「내 일감」 연결을 안 해서 버튼이 안 떴다). 연결한 사람의 카드는 여기 넣지 않는다 */
+      const linkedT = new Set((results || []).map(r => r.trello_id)), norm = x => String(x || "").toLowerCase().replace(/[\s()[\]{}·.\-_]/g, "");
+      const byName = {};
+      (scan.members || []).forEach(m => { if(!m || linkedT.has(m.id) || !byTid[m.id]) return; const k = norm(m.name); if(!k) return;
+        byName[k] = byTid[m.id].slice().sort((x, y) => x.r - y.r || String(y.a).localeCompare(String(x.a))).slice(0, 60); });
+      return json({ ok:true, at:scan.at, byEmail, byName, linked });
     }catch(e){ return json({ ok:false, reason:"scan", detail:String((e && e.message) || e).slice(0,300) }); }
   }
   if(p === "/api/village/qa" && request.method === "GET"){

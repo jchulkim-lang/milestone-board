@@ -35,6 +35,7 @@ button,input{font:inherit}
 .tabs{display:flex;border-bottom:2px solid #3d2e20}
 .tabs button{flex:1;min-height:44px;border:0;background:transparent;color:#8b7d64;cursor:pointer;border-bottom:3px solid transparent;font-size:14px}
 .tabs button.on{color:#fbe7b5;border-bottom-color:#f59e0b}
+.bugpanel{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:3px;flex:0 0 auto}
 #pbody{flex:1 1 auto;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:9px;font-size:13px}
 .sign{position:absolute;transform:translateX(-50%);font-size:15px !important;display:flex;align-items:center;gap:6px;background:#8a5a2b;color:#fff3d6;border:2px solid #3d2614;box-shadow:inset 0 -3px 0 #6b4423,2px 2px 0 rgba(0,0,0,.35);font-size:14px;padding:3px 10px;border-radius:3px;white-space:nowrap;z-index:5}
 .sign i{width:9px;height:9px;border:2px solid #3d2614;display:inline-block}
@@ -98,6 +99,16 @@ button,input{font:inherit}
 .tag i{width:7px;height:7px;border:1px solid #2a1a08;display:inline-block}
 .tag em{font-style:normal;font-family:'Pretendard Variable',sans-serif;font-size:9px;background:#2a1a08;color:#fbe7b5;padding:0 3px;border-radius:2px}
 .tag u{text-decoration:none;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;background:#c2410c;color:#fff;padding:0 3px;border-radius:2px}
+.aura{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);pointer-events:none;z-index:0;width:64px;height:40px}
+.aura i{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:50% 50% 12% 12%/70% 70% 20% 20%;transform-origin:50% 100%;
+  background:radial-gradient(ellipse at 50% 100%,rgba(255,250,200,.95) 0,rgba(253,224,71,.85) 22%,rgba(251,146,60,.65) 48%,rgba(239,68,68,.25) 68%,rgba(239,68,68,0) 78%);
+  mix-blend-mode:screen;animation:aura .42s ease-in-out infinite alternate}
+.aura i:nth-child(2){left:-10px;right:30px;height:80%;animation-duration:.35s;animation-delay:-.2s}
+.aura i:nth-child(3){left:30px;right:-10px;height:86%;animation-duration:.5s;animation-delay:-.1s}
+.aura.a2{width:84px;height:66px}.aura.a3{width:104px;height:100px}
+.aura.a2 i{animation-duration:.3s}.aura.a3 i{animation-duration:.22s;background:radial-gradient(ellipse at 50% 100%,#fff 0,rgba(254,240,138,.95) 20%,rgba(250,204,21,.8) 42%,rgba(249,115,22,.5) 62%,rgba(239,68,68,0) 80%)}
+@keyframes aura{0%{transform:scaleY(.82) scaleX(1.04);opacity:.75}100%{transform:scaleY(1.08) scaleX(.94);opacity:1}}
+.body .spr{z-index:1}
 .bugbtn{position:absolute;left:52px;top:46px;display:flex;align-items:center;gap:1px;cursor:pointer;z-index:3;filter:drop-shadow(1px 1px 0 rgba(29,20,8,.35))}
 .bugbtn i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
 .bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
@@ -271,7 +282,12 @@ function newBuild(){
     if(Date.now() - NEWB > 300000 && !typing && !$("#ordM").classList.contains("on")) location.reload(); }, 15000);
 }
 document.addEventListener("click", e => { if(e.target.id === "newbGo") location.reload(); else if(e.target.id === "newbLater") $("#newb").classList.remove("on"); });
+/* ⏳ 로딩 — [stated] 2026-12-16 "마을을 열때나 다른 마을로 열 때 파란 화면에서 멈춰있는 것 처럼 … 로딩이 굉장히 길어졌는데 검토 … 로딩 기능"
+   원인: 화면을 그리기 전에 트렐로를 읽는 QA 담당 찾기(/api/village/qa)·QA 티켓(/api/village/bugs)까지 차례로 기다렸다
+   (둘 다 서버가 트렐로 보드를 긁는다 — 캐시가 식어 있으면 수 초). → 보드·명부만으로 먼저 그리고, 트렐로 것은 뒤에서 채운다. */
+function loading(t){ if(PET) return; $("#overMsg").innerHTML = '<div class="px" style="font-size:16px;color:#fbe7b5">⏳ 마을을 불러오는 중…</div><div style="font-size:12px;color:#c9b48a;margin-top:6px">' + esc(t || "") + '</div>'; $("#over").classList.add("on"); }
 async function boot(){
+  loading("로그인 확인");
   try{
     const me = await api("/api/me"); ME = me.user || {};
     await loadVillageCfg();
@@ -311,13 +327,18 @@ async function boot(){
       sl.onchange = () => { const u = new URL(location.href); u.searchParams.set("lab", sl.value); location.href = u.toString(); };
     }
     $("#me").textContent = (ME.name || ME.email || "") + " · " + ({ master:"마스터", admin:"부관리자", manager:"매니저", editor:"편집", viewer:"읽기" }[ME.role] || "");
+    loading("보드 일감 · 캐릭터 · 지시 · 일정 변경");
     const s = await api("/api/state"); STATE = s.data || { tasks:[] }; VERSION = s.version;
-    try{ const a = await api("/api/avatars"); AVS = a.avatars || {}; }catch(e){ if(blocked) throw e; }
-    await loadQa(true);
-    await loadOrders(); await loadSched(); await loadBugs();
+    await Promise.all([
+      api("/api/avatars").then(a => { AVS = a.avatars || {}; }).catch(e => { if(blocked) throw e; }),
+      loadOrders(), loadSched()
+    ]);
     $("#over").classList.remove("on");
     rebuild(true);
     schedulePoll();
+    /* 트렐로(느림) — 그린 뒤에 채운다. QA Cell 담당·QA 티켓이 몇 초 뒤 나타난다 */
+    $("#toast").textContent = "트렐로 QA 정보 불러오는 중…"; $("#toast").style.display = "block";
+    Promise.all([loadQa(true).catch(() => {}), loadBugs()]).then(() => { $("#toast").style.display = "none"; if(M) rebuild(false); }).catch(() => { $("#toast").style.display = "none"; });
   }catch(e){ if(!blocked) over("불러오지 못했습니다 — " + esc(e.message || e) + '<br><a href="">다시 시도</a>'); }
 }
 function schedulePoll(){
@@ -683,10 +704,11 @@ let SCH = { items:[], at:0 };
             높은 심각도가 위로 … 말풍선 머리 글자 좋습니다 … 열리고 닫을 수 있어야 … 감옥이랑 상관 없어 … 마을에도, 미니미에도"
    · 데이터: GET /api/village/bugs (서버 3분 캐시 공유) — 열 때 + 15분마다. 트렐로 계정을 연결한 사람만 나온다.
    · 바쁨 점수·감옥·말풍선 3개 규칙과 **무관** — 무당벌레 버튼과 펼친 목록으로만 보인다. */
-let BUGS = { at:0, by:{}, linked:[] };
+let BUGS = { at:0, by:{}, byName:{}, linked:[] };
 const BUGOPEN = new Set();
-async function loadBugs(){ try{ const j = await api("/api/village/bugs"); BUGS = j && j.ok ? { at:Date.now(), by:j.byEmail || {}, linked:j.linked || [] } : Object.assign(BUGS, { at:Date.now() }); }catch(e){ if(blocked) throw e; BUGS.at = Date.now(); } }
-const bugsOf = p => BUGS.by[String((p && p.email) || "").toLowerCase()] || [];
+async function loadBugs(){ try{ const j = await api("/api/village/bugs"); BUGS = j && j.ok ? { at:Date.now(), by:j.byEmail || {}, byName:j.byName || {}, linked:j.linked || [] } : Object.assign(BUGS, { at:Date.now() }); }catch(e){ if(blocked) throw e; BUGS.at = Date.now(); } }
+const bugNorm = x => String(x || "").toLowerCase().replace(/[\s()[\]{}·.\-_]/g, "");
+const bugsOf = p => BUGS.by[String((p && p.email) || "").toLowerCase()] || BUGS.byName[bugNorm(p && p.name)] || [];
 const BUGC = { Cri:["#fee2e2","#7f1d1d","#dc2626"], Maj:["#ffedd5","#7c2d12","#ea580c"], Min:["#fef9c3","#713f12","#ca8a04"], Tri:["#f3f4f6","#374151","#6b7280"],
                Prog:["#dbeafe","#1e3a8a","#2563eb"], Merge:["#ccfbf1","#134e4a","#0d9488"], New:["#f3e8ff","#4c1d95","#7c3aed"], Etc:["#f5f5f4","#44403c","#78716c"], Cheat:["#f5f5f4","#44403c","#78716c"] };
 const LADY = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="4" r="2.6" fill="#1f1f1f"/><ellipse cx="8" cy="9.6" rx="6" ry="5.6" fill="#e11d48" stroke="#1f1f1f" stroke-width="1"/><path d="M8 4.4v10.6" stroke="#1f1f1f" stroke-width="1.2"/><circle cx="5" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="11" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="5.4" cy="11.8" r="1" fill="#1f1f1f"/><circle cx="10.6" cy="11.8" r="1" fill="#1f1f1f"/></svg>';
@@ -697,6 +719,10 @@ function bugHtml(p){
     + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.Etc;
         return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
 }
+/* 🔥 QA 티켓이 많으면 발밑에서 불꽃이 피어오른다 — [stated] 2026-12-16 "QA 일감이 많을 경우에 캐릭터가 장판에 점진적으로 불타올랐으면 … 초사이어인처럼"
+   단계: 5건↑ 1단 · 10건↑ 2단 · 20건↑ 3단(키가 커지고 빨라진다). 바쁨·감옥과는 무관 */
+function auraHtml(p){ const n = bugsOf(p).length, lv = n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0; if(!lv) return "";
+  return '<div class="aura a' + lv + '" title="QA 티켓 ' + n + '건"><i></i><i></i><i></i></div>'; }
 function bugClick(e){
   const bb = e.target.closest(".bugbtn");
   if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); bugColFix(); return true; }
@@ -719,6 +745,10 @@ function bugColFix(){
       else { const l = Math.max(84, sr && sr.width ? (sr.right - pr.left) / z + 6 : 84); col.style.left = Math.round(l) + "px"; }
     }
     if(tg){ const tr = tg.getBoundingClientRect(); col.style.bottom = Math.round(Math.max(0, (pr.bottom - tr.bottom) / z)) + "px"; }
+    /* [stated] "QA 일감이 많은 동료를 눌렀을 때 화면을 벗어나서 볼 수 없습니다" — 마을: 보이는 지도 영역 위끝 아래까지만, 넘치면 목록 안 스크롤 */
+    if(!PET){ const wr = $("#mapWrap").getBoundingClientRect(), cr = col.getBoundingClientRect(), cz = (cr.height / col.offsetHeight) || z;
+      col.style.overflowY = "auto"; col.style.overflowX = "hidden";
+      col.style.maxHeight = Math.max(80, Math.floor((cr.bottom - Math.max(wr.top, 0) - 8) / cz)) + "px"; }
   });
 }
 setInterval(() => { if(BUGOPEN.size) bugColFix(); }, 1000);                                   // 펫 모드에서 덮어쓴다(창 크기)
@@ -906,7 +936,9 @@ function stackHtml(p){
 }
 /* 🌳 나무 왕복 대상 — [stated] 2026-12-16 "조립 부서의 담당 일감만으로만 판단 … 마지막 조립 작업을 통해서 나무를 키운다는 느낌"
    = 감옥이 아니고, 고른 마일스톤에서 내 조립 칸이 아직 ✓ 전인 Task 가 있다. (조립 인계 D-2 는 이름표 아래 배지만 — 왕복 조건 아님) */
-const goTree = p => p.zone !== "jail" && (p.asm || []).length > 0;
+/* [stated] 2026-12-16 "나무로 이동하는 로직 주석 처리해주세요. 보기 안좋은듯" — 끔. 되살리려면 아래 줄의 주석을 풀고 false 줄을 지운다 */
+// const goTree = p => p.zone !== "jail" && (p.asm || []).length > 0;
+const goTree = p => false;
 function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
   const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
@@ -920,7 +952,7 @@ function renderLayer(){
     html += '<div class="p' + (PET && String(p.email || "").toLowerCase() === String((ME || {}).email || "").toLowerCase() ? " me" : "") + (k === "jail" ? " jailed" : "") + (ok ? "" : " dim") + (q && ok ? " hit" : "") + (p.name === sel ? " sel" : "") + '" data-n="' + esc(p.name) + '" data-mode="' + p.mode + '" style="left:' + s.x + 'px;top:' + s.y + 'px;z-index:' + (100 + s.y) + '">'
       + '<div class="stack">' + stackHtml(p) + '</div>'
       + (ordPending(p).length ? '<span class="quest px" title="확인 안 한 지시 ' + ordPending(p).length + '건">!</span>' : "")
-      + '<div class="body"><div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
+      + '<div class="body">' + auraHtml(p) + '<div class="shadow"></div><div class="spr" style="background-image:url(' + SPR(avOf(p), color) + ');background-size:432px 78px"></div>'
       + (p.mode === "run" ? '<span class="sw" style="left:3px;top:6px;animation:swL .7s linear infinite"></span><span class="sw" style="left:38px;top:3px;animation:swR .7s linear .25s infinite"></span><span class="sw" style="left:5px;top:15px;animation:swL .7s linear .5s infinite"></span><span style="position:absolute;left:33px;top:25px;width:9px;height:7px;border-radius:50%;background:#fffaf0;border:1px solid #9ca3af;opacity:0;animation:puff .5s ease-out infinite"></span>' : "")
       + '</div><div class="tag px" style="border-left:6px solid ' + color + '"><i style="background:' + (p.items.some(x => x.tier === 1) ? "#ef4444" : p.items.length ? "#22c55e" : "#9ca3af") + '"></i>' + esc(p.name) + (p.lead ? "<em>Lead</em>" : "") + (schDelays(p).length ? '<b class="chg" title="이번 주 마감을 ' + schDelays(p).length + '번 미룸 — 눌러서 패널에서 보기">↻' + schDelays(p).length + '</b>' : "") + '</div>'
       + whyHtml(p)
@@ -939,7 +971,7 @@ function renderLayer(){
     html += '<canvas id="tree" class="' + (T.stage === 4 ? "bloom" : "") + '" style="position:absolute;left:' + (gx - TREE_W * S / 2) + 'px;top:' + (gy - TREE_G * S) + 'px;width:' + TREE_W * S + 'px;height:' + TREE_H * S + 'px;image-rendering:pixelated;z-index:' + (100 + gy) + ';pointer-events:none"></canvas>';
     html += '<div class="gate px" title="' + esc(T.scope) + (isCineLab() ? ' 시네마 일감(마일스톤 미지정 포함) 중 트렐로 완료 리스트로 옮긴 비율로' : ' 개발 일감(보드 마일스톤 탭과 같은 범위) 중 완료된 비율로') + ' 자랍니다 — 새싹 → 묘목 → 어린 나무 → 큰 나무 → 다 자람" style="left:' + gx + 'px;top:' + (gy + 10) + 'px;transform:translateX(-50%);z-index:' + (101 + gy) + '">' + (isCineLab() ? "시네마 나무" : "조립 나무") + ' · ' + TREE_NAME[T.stage] + ' <span class="nm">' + T.done + '/' + T.total + (T.total ? ' (' + Math.round(T.done / T.total * 100) + '%)' : '') + '</span>' + (gate ? ' · 인계 <span class="nm">' + gate + '건</span>' : '') + '</div>'; }
   html += '<div class="board" style="left:' + L.bd.x + 'px;top:' + L.bd.y + 'px;width:' + L.bd.w + 'px;height:' + L.bd.h + 'px">' + boardHtml() + '</div>';
-  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fdba74">나무까지 왕복하며 망치질 = 내 조립 일감이 남음 (바쁠수록 빨리)</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
+  html += '<div class="legend" style="top:' + (L.river + 30) + 'px"><span>서 있음 = 진행 일감 0</span><span>서성임 = 1개</span><span>걸어다님 = 2개</span><span style="color:#fdba74">제자리 질주 · 땀 = 3개 이상</span><span>예정 · 일정 미정은 세지 않음</span><span>이름표 아래 점 = 바쁜 이유(빨강 지남·오늘 · 주황 D-1 · 노랑 D-3 · 초록 진행)</span><span style="color:#d8b4fe">↻N = 이번 주 마감을 미룬 횟수</span><span style="color:#fca5a5">🐞 = QA 보드 내 티켓(누르면 펼침) · 많을수록 발밑이 불타오름</span><span>캐릭터를 누르면 말풍선 전부 펼치기</span></div>';
   $("#layer").innerHTML = html;
   if(BUGOPEN.size) bugColFix();
   drawTree($("#tree"), M.tree.stage);
@@ -987,6 +1019,11 @@ function renderPanel(){
     h += '<div class="card' + (x.tier === 1 ? " warn" : "") + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + T(x.tier).bg + '">' + (x.src === "cine" ? (x.tier === 3 ? "정체" : "진행") : (x.soon && x.tier === 5) ? "예정" : x.nos ? "미정" : x.src === "qa" ? "검증" : TAG[x.tier] || "—") + '</span><span class="n" title="' + esc(x.t.name) + '">' + esc(x.t.name) + '</span></span><a class="tr" target="_blank" rel="noopener" href="https://trello.com/c/' + esc(x.t.trelloCardId) + '">트렐로</a></div>'
       + '<div class="meta">' + (x.src === "cine" ? '<span class="src">시네마</span><span>' + esc(x.t.trelloList || x.t.status) + '</span><span style="color:' + (x.tier === 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.idle == null ? "활동 —" : x.idle <= 0 ? "오늘 활동" : x.idle + "일 전 활동") + '</span><span>' + esc((x.t.cineMembers || []).join("·")) + '</span></div></div>' : x.src === "qa" ? '<span class="src">QA</span><span>' + esc(x.t.status || "QA 검증") + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span></div></div>' : '<span class="src">' + (x.src === "lab" ? "Lab" : "보드") + '</span><span>' + (x.nos ? '<span style="color:#d8b4fe">' + esc(x.dep) + ' 일정 미정 — 리더와 일정을 정하세요</span>' : md(x.sd) + ' ~ ' + md(x.ed)) + '</span><span style="color:' + (x.tier === 1 ? "#fca5a5" : x.left <= 3 ? "#fcd34d" : "#d9c9a8") + '">' + (x.nos ? "" : x.left < 0 ? "지남 " + (-x.left) + "일" : x.left === 0 ? "오늘 마감" : "D-" + x.left) + '</span><span>' + ({ xl:"특대", l:"대", m:"중" }[x.t.volume] || "소") + '</span>' + (x.diff ? '<span style="color:#fca5a5">' + esc(x.diff) + '</span>' : "") + '</div></div>');
   });
+  /* 🐞 패널에도 QA 티켓 — [stated] 2026-12-16 "캐릭터 선택하면 우측에 일감 명세가 나오는데 거기에 QA 일감도 노출 … 스크롤 필수" */
+  { const bg = bugsOf(p);
+    if(bg.length) h += '<div class="px" style="font-size:14px;color:#fca5a5;margin-top:4px;display:flex;align-items:center;gap:6px">' + LADY + ' QA 보드 티켓 ' + bg.length + '건 <span style="font-size:11px;color:#a8977a">심각도 순 · 누르면 트렐로</span></div>'
+      + '<div class="bugpanel">' + bg.map(b => { const c = BUGC[b.t] || BUGC.Etc; return '<a class="card" target="_blank" rel="noopener" href="' + esc(b.u) + '" style="text-decoration:none;color:inherit;border-left:4px solid ' + c[2] + '"><div class="h"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="tier" style="background:' + c[2] + ';min-width:38px;text-align:center">' + b.t + '</span><span class="n" title="' + esc(b.n) + '">' + esc(b.n) + '</span></span></div><div class="meta"><span class="src">QA</span><span>' + esc(b.l) + '</span>' + (b.ms ? '<span>' + esc(b.ms) + '</span>' : "") + (b.a ? '<span>' + esc(b.a.slice(5).replace("-", "/")) + ' 활동</span>' : "") + '</div></a>'; }).join("") + '</div>';
+    else if(BUGS.at && !p.qa && !p.cine) h += '<div style="font-size:11px;color:#7c6f5c">🐞 QA 보드 티켓 없음 (트렐로 「내 일감」 계정 연결 또는 트렐로 이름이 같아야 보입니다)</div>'; }
   if(p.planned.length){
     h += '<div class="px" style="font-size:14px;color:#93c5fd;margin-top:4px">내가 기획한 일감 · 개발 현황</div>';
     p.planned.slice().sort((a, b) => (b.h.soon ? 1 : 0) - (a.h.soon ? 1 : 0) || String(a.h.devEnd).localeCompare(String(b.h.devEnd))).slice(0, 8).forEach(({ t, h:hd }) => {
