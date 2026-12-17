@@ -2242,6 +2242,23 @@
   .sp-foot{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11px; color:var(--muted); font-weight:700; }
   .sp-foot input, .sp-foot select{ width:auto; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:3px 6px; font-size:11.5px; font-family:inherit; }
   .sp-foot .tgl{ font-size:10.5px; font-weight:800; padding:3px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); cursor:pointer; }
+  /* ── 읽기 전용(viewer) — [stated] 2026-12-17 "보기 전용이지만 저렇게 안 보이게 하지 말아주세요.
+        그냥 평소랑 똑같은데 편집이 안 되는 것으로 해주세요."
+     ⚠ **가리지도, 흐리게도 하지 않는다.** 자리·색·글자를 편집 모드와 똑같이 두고 손만 못 대게 한다.
+        브라우저가 disabled 요소를 기본으로 흐리게 칠하므로 opacity·색을 전부 되돌린다
+        (`-webkit-text-fill-color` 가 없으면 사파리·크롬에서 글자가 회색이 된다). */
+  .sp-foot input:disabled, .sp-foot select:disabled, .sp-foot .tgl:disabled{
+     opacity:1; cursor:default; color:var(--text); -webkit-text-fill-color:var(--text); }
+  .sp-foot .tgl:disabled{ color:var(--muted); -webkit-text-fill-color:var(--muted); }
+  .sp-foot .tgl.on:disabled{ color:#fff; -webkit-text-fill-color:#fff; }   /* 켜진 토글은 편집 모드와 **같은 흰색** */
+  .sp-add:disabled{ opacity:1; cursor:default; color:var(--muted); -webkit-text-fill-color:var(--muted); }
+  .sp-add:disabled:hover{ border-color:var(--line); color:var(--muted); border-style:dashed; }
+  /* ⠿ 는 자리를 지켜 좌측 칸 정렬이 편집 모드와 1px 도 안 달라지게 둔다(끌리지만 않는다) */
+  .sp-handle.ro{ cursor:default; }
+  .sp-lab:hover .sp-handle.ro{ opacity:.4; color:var(--muted); }
+  /* ✎ 는 평소에도 opacity:0 이라 안 보인다 — 읽기 전용에서는 hover 에서도 안 뜬다(죽은 버튼을 보이지 않게) */
+  .sp-lab:hover .sp-redit.ro{ opacity:0; }
+  .sp-gc.ro{ cursor:default; }
   .sp-foot .tgl.on{ color:#fff; background:var(--accent); border-color:var(--accent); }
   .sp-empty{ padding:26px; text-align:center; color:var(--muted); font-size:12px; }
   /* === 내 일감 (2026-11-23, build 2026112304) =====================================
@@ -9852,11 +9869,11 @@ function spRowHtml(row, ed){
   let cells=""; for(let i=0;i<W;i++) cells+=`<div class="sp-wk ${Math.floor(i/3)%2?'alt':''}"></div>`;
   return `<div class="sp-row${isBuild?" sp-pin":""}" style="height:${H}px" data-sprow="${row.id}">`+
     `<div class="sp-lab" ${ed?`draggable="true" data-sprowdrag="${row.id}"`:""}>`+
-    `${ed?`<span class="sp-handle" title="드래그하여 순서 변경">⠿</span>`:""}`+
+    `<span class="sp-handle${ed?"":" ro"}" ${ed?`title="드래그하여 순서 변경"`:""}>⠿</span>`+
     `<i style="background:${row.color}"></i><span class="nm">${escapeHtml(row.name)}</span>`+
     `${isBuild?`<span class="pin" title="세로로 스크롤해도 맨 위에 붙어 있습니다">📌</span>`:""}`+
     `<span class="sp-cyc">${escapeHtml(row.cycle||"")}</span>`+
-    `${ed?`<button class="sp-redit" data-sprowedit="${row.id}" title="트랙 이름·주기·색">✎</button>`:""}</div>`+
+    `<button class="sp-redit${ed?"":" ro"}" ${ed?`data-sprowedit="${row.id}" title="트랙 이름·주기·색"`:"disabled aria-hidden=\"true\""}>✎</button></div>`+
     `<div class="sp-track">${cells}<div class="sp-lane">${bars}</div></div></div>`;
 }
 function renderPlanGuide(){
@@ -9867,7 +9884,7 @@ function renderPlanGuide(){
     `<p>${escapeHtml(g.detail||"")}</p>${g.why?`<p class="why">→ ${escapeHtml(g.why)}</p>`:""}</div>`).join("");
   document.getElementById("spGuide").innerHTML=
     `<div class="sp-ghead" id="spGuideToggle">${pl.guideOpen?"▾":"▸"} 서비스 운영 가이드라인 <span class="cnt">${(pl.guide||[]).length}개${ed?" · 카드 클릭해 편집":""}</span></div>`+
-    (pl.guideOpen?`<div class="sp-gcards">${cards}${ed?`<div class="sp-gc" data-spguide="__new" style="border-left-color:var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11.5px;font-weight:800">＋ 가이드라인 추가</div>`:""}</div>`:"");
+    (pl.guideOpen?`<div class="sp-gcards">${cards}<div class="sp-gc${ed?"":" ro"}" ${ed?`data-spguide="__new"`:""} style="border-left-color:var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11.5px;font-weight:800">＋ 가이드라인 추가</div></div>`:"");
 }
 function renderPlan(){
   const pl=planState(), ed=spCanEdit(), W=spWeeks();
@@ -9880,12 +9897,12 @@ function renderPlan(){
     const cnt=(sec.rows||[]).reduce((a,r)=>a+((r.items||[]).length),0);
     html+=`<div class="sp-sec" data-spsec="${sec.id}"><div class="sp-lab">`+
       `<span class="nm">${escapeHtml(sec.name)}</span>`+
-      `${ed?`<button class="sp-add" data-sprowadd="${sec.id}" title="이 섹션에 트랙 추가">＋ 트랙</button>`+
-           `<button class="sp-redit" data-spsecedit="${sec.id}" title="섹션 이름 변경·삭제">✎</button>`:""}</div>`+
+      `<button class="sp-add${ed?"":" ro"}" ${ed?`data-sprowadd="${sec.id}" title="이 섹션에 트랙 추가"`:"disabled"}>＋ 트랙</button>`+
+      `<button class="sp-redit${ed?"":" ro"}" ${ed?`data-spsecedit="${sec.id}" title="섹션 이름 변경·삭제"`:"disabled aria-hidden=\"true\""}>✎</button></div>`+
       `<div class="rest">트랙 ${(sec.rows||[]).length} · 항목 ${cnt}</div></div>`;
     (sec.rows||[]).forEach(r=>{ html+=spRowHtml(r, ed); });
   });
-  if(ed) html+=`<div class="sp-row" style="height:32px"><div class="sp-lab"><button class="sp-add" id="spAddSection">＋ 섹션 추가</button></div><div class="sp-track"></div></div>`;
+  html+=`<div class="sp-row" style="height:32px"><div class="sp-lab"><button class="sp-add${ed?"":" ro"}" ${ed?`id="spAddSection"`:"disabled"}>＋ 섹션 추가</button></div><div class="sp-track"></div></div>`;
   const grid=document.getElementById("spGrid");
   grid.innerHTML=html;
   grid.style.minWidth=(206+W*SP_COL_W)+"px";
@@ -9894,23 +9911,26 @@ function renderPlan(){
   if(tw!==null) grid.querySelectorAll(".sp-row:not(.sp-head) .sp-track").forEach((el,i)=>{
     const d=document.createElement("div"); d.className="sp-today"+(i===0?" lbl":"");
     d.style.left=(tw/W*100)+"%"; el.appendChild(d); });
-  document.getElementById("spFoot").innerHTML = ed
-    ? `<span>런칭일</span><input type="date" id="spLaunch" value="${escapeHtml(pl.launch||"2026-07-08")}">`+
-      `<span>표시</span><select id="spWeeks">${[13,19,26,32,39,52].map(n=>`<option value="${n}" ${Number(pl.weeks)===n?"selected":""}>${n}주</option>`).join("")}</select>`+
-      `<span>버전 단위</span><select id="spVerW">${[3,4,6,8,12].map(n=>`<option value="${n}" ${Number(pl.verWeeks||6)===n?"selected":""}>${n}주</option>`).join("")}</select>`+
-      `<button class="tgl ${pl.showDates?"on":""}" id="spDates" title="헤더와 막대에 런칭일 기준 실제 날짜를 표시">📅 실제 날짜</button>`+
+  /* [stated] 2026-12-17 "보기 전용이지만 저렇게 안 보이게 하지 말아주세요. 그냥 평소랑 똑같은데 편집이 안 되는 것으로"
+     → 읽기 전용에서도 **푸터 컨트롤을 그대로 그린다.** 값이 보여야 보는 사람도 기준(런칭일·표시 주수·납품 D−)을 안다.
+     ⚠ 눌러도 안 바뀌게만 한다(`disabled`). 브라우저 기본 흐림은 CSS 에서 되돌린다 — 평소와 **똑같이 보여야** 한다. */
+  const dis = ed ? "" : " disabled";
+  document.getElementById("spFoot").innerHTML =
+      `<span>런칭일</span><input type="date" id="spLaunch" value="${escapeHtml(pl.launch||"2026-07-08")}"${dis}>`+
+      `<span>표시</span><select id="spWeeks"${dis}>${[13,19,26,32,39,52].map(n=>`<option value="${n}" ${Number(pl.weeks)===n?"selected":""}>${n}주</option>`).join("")}</select>`+
+      `<span>버전 단위</span><select id="spVerW"${dis}>${[3,4,6,8,12].map(n=>`<option value="${n}" ${Number(pl.verWeeks||6)===n?"selected":""}>${n}주</option>`).join("")}</select>`+
+      `<button class="tgl ${pl.showDates?"on":""}" id="spDates" title="헤더와 막대에 런칭일 기준 실제 날짜를 표시"${dis}>📅 실제 날짜</button>`+
       `<span title="납품 트랙의 글자를 「업데이트 유형」 항목 시작일 − N일 로 계산합니다. 런칭 주차는 「런칭」 값, 그 항목 이름에 CDN 이 있으면 CDN 값, 나머지는 빌드 값을 씁니다">납품 D−</span>`+
       `<b style="color:#ffffff;font-weight:800">런칭</b>`+
-      `<input type="number" id="spNcDaysLaunch" min="0" max="365" step="1" value="${spNcDaysLaunch()}" `+
+      `<input type="number" id="spNcDaysLaunch" min="0" max="365" step="1" value="${spNcDaysLaunch()}"${dis} `+
       `style="width:58px" title="첫 런칭 빌드 — 런칭일에서 며칠 전으로 적을지(심의·스토어 리드타임)">`+
       `<b style="color:#fcd34d;font-weight:800">빌드</b>`+
-      `<input type="number" id="spNcDays" min="0" max="120" step="1" value="${spNcDaysBuild()}" `+
+      `<input type="number" id="spNcDays" min="0" max="120" step="1" value="${spNcDaysBuild()}"${dis} `+
       `style="width:58px" title="빌드 주차 — 그 업데이트 시작일에서 며칠 전으로 적을지">`+
       `<b style="color:#38bdf8;font-weight:800">CDN</b>`+
-      `<input type="number" id="spNcDaysCdn" min="0" max="120" step="1" value="${spNcDaysCdn()}" `+
+      `<input type="number" id="spNcDaysCdn" min="0" max="120" step="1" value="${spNcDaysCdn()}"${dis} `+
       `style="width:58px" title="CDN 주차 — 그 업데이트 시작일에서 며칠 전으로 적을지">`+
-      `<span>일</span>`
-    : `<span>런칭 ${escapeHtml(pl.launch||"")} 기준 ${W}주</span>`;
+      `<span>일</span>`;
 }
 /* 📌 고정 트랙이 헤더에 겹치지 않도록 헤더 실제 높이를 잰다.
    ⚠ 창이 아직 `display:none` 이면 높이가 0 이다 → show 를 붙인 뒤에도 한 번 더 부른다. */

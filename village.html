@@ -1390,6 +1390,15 @@ if(PET){
      앞에 있는 no-drag 를 덮는다 — 끌기 원(#petDrag)이 body 맨 끝에 있어 버튼·이름표의 no-drag 를 지웠다. → 끌기 원을 body 맨 앞으로 */
   document.body.prepend($("#petDrag"));
   if(PETFOLD) document.documentElement.classList.add("fold");
+  /* 🔁 트레이 「새로고침」이 부르는 가벼운 갱신(펫 본체 2026121607~) — 페이지를 다시 열지 않고 일감·지시·일정 변경만(요청 3건).
+     본체가 60초 제한을 걸지만 여기서도 한 번 더 막는다 */
+  let PET_RF = 0;
+  window.__petRefresh = async () => {
+    if(Date.now() - PET_RF < 55000 || blocked) return; PET_RF = Date.now();
+    try{ const st = await api("/api/state?v=" + VERSION); if(!st.unchanged && st.data){ STATE = st.data; VERSION = st.version; } }catch(_){}
+    await Promise.all([loadOrders().catch(() => {}), loadSched().catch(() => {})]);
+    if(M) rebuild(false);
+  };
   /* 무당벌레 펼침 상태를 기억했다가 다시 켠다 · 티켓이 0건이 되면 창을 원래 크기로 */
   setInterval(() => { if(!M) return; const n = petMeName(); if(PETBUG_WANT && n && !BUGOPEN.has(n)){ BUGOPEN.add(n); renderLayer(); } petBugSync(); }, 1000);
   { const sb = petShellBuild(); if(sb != null && sb < PET_SHELL_MIN) $("#petUpd").classList.add("on"); }
