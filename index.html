@@ -10576,16 +10576,24 @@ function labSyncToBoard(id, depWant){
   if(si < 0 || ei0 < 0 || !N) return false;
   const ei = Math.max(si, ei0);
   const many = ((seg.assignees||[]).length > 1);
+  /* ⚠⚠ **이미 개별 일정을 가진 사람이면 거기에 써야 한다** (2026-12-17 제보: 「이지연 님 Lab 버튼이 적용 안 됨」).
+     `labDiff` 는 개별 일정이 있으면 **그 사람 몫(asgEndYmd)**과 비교한다. 그런데 예전 코드는 담당자가 **혼자**면
+     개별을 무시하고 부서 일정만 고쳤다 → 비교 기준인 개별 값이 그대로라 **차이가 안 없어지고 아무 일도 안 일어난 것처럼 보였다.**
+     (화면의 부서 칸이 「기획 (개별)」이면 바로 이 경우다.) */
+  const own  = !!asgOwn(seg, it.who);
   const had  = !!(seg.sched && segEndYmd(seg));
   if(!had){
     /* 부서 일정이 아예 없다 → **부서 일정으로 켠다**. 개별만 두면 기준이 없어 성립하지 않는다.
        ⚠ 담당자가 여럿이면 그 일정이 나머지에게도 적용된다 — 원래 아무 일정도 없던 칸이라 악화는 아니다. */
     seg.start = si; seg.end = ei; seg.sched = true; segStamp(seg);
-  }else if(many){
-    /* ⚠ 담당자가 여럿이면 **개별 일정**으로 쓴다 — 부서 일정을 바꾸면 남의 일정까지 움직인다. */
+  }else if(own || many){
+    /* 개별 일정에 쓴다. ⚠ 담당자가 여럿일 때 부서 일정을 바꾸면 남의 일정까지 움직인다. */
     if(!seg.asgSched || typeof seg.asgSched !== "object") seg.asgSched = {};
     const m = (seg.asgSched[it.who] = seg.asgSched[it.who] || {});
     m.s = si; m.e = ei; asgStamp(m);
+    /* 혼자인데 개별까지 갖고 있으면 **부서 일정도 같이** 맞춘다 — 남이 없으니 안전하고,
+       안 맞추면 매트릭스 칸에 뜨는 마감(부서 값)만 옛 날짜로 남아 어긋나 보인다. */
+    if(!many){ seg.start = si; seg.end = ei; segStamp(seg); }
   }else{
     seg.start = si; seg.end = ei; segStamp(seg);
   }
