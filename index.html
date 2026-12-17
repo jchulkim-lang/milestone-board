@@ -10897,11 +10897,16 @@ function labPickMine(t){
   }
   return !any;                                             /* 담당이 아예 없으면 남긴다 */
 }
+/* ⚠ **시네마 분류는 뺀다** — [stated] 2026-12-17 "시네마 보드인 [시퀀스 제작]의 일감들이 노출되고 있습니다 제외시켜주세요."
+   시네마 Task 는 `t.depts`(기획·조립…)를 쓰지 않고 트렐로 카드 멤버(`cineMembers`)로 관리한다.
+   그래서 `labPickMine()` 의 「담당이 아무 부서에도 없으면 남긴다」 규칙을 **전부 통과해 버렸다**(의도한 예외가 아니다).
+   Lab 일정은 개발 분류의 부서 일정을 배치하는 화면이라 시네마는 애초에 대상이 아니다.
+   ⚠ 네러티브·아트 분류는 `depts` 를 쓰므로 담당 필터가 제대로 돌아 **그대로 둔다.** */
 function labPickRows(){
   const q = (labPick.q||"").trim();
   const sel = labPick.ms;                    /* "" = 전체 */
   return (state.tasks||[]).filter(t=>{
-    if(!t || labPickHide(t)) return false;
+    if(!t || labPickHide(t) || isCine(t)) return false;
     if(sel && t.milestoneId!==sel) return false;
     if(!labPickAll && !labPickMine(t)) return false;
     if(!q) return true;
@@ -10911,7 +10916,7 @@ function labPickRows(){
 /* 「Lab 담당이 아닌 일감」 몇 건을 가렸는지 — 숨긴 걸 눈에 보이게 해 둬야 되돌릴 수 있다 */
 function labPickHiddenCnt(){
   const sel = labPick.ms;
-  return (state.tasks||[]).filter(t => t && !labPickHide(t)
+  return (state.tasks||[]).filter(t => t && !labPickHide(t) && !isCine(t)   /* 목록과 **같은 범위**로 세야 숫자가 맞는다 */
     && (!sel || t.milestoneId===sel) && !labPickMine(t)).length;
 }
 /* 그 일감이 지금 몇 명에게 배치돼 있나 (한 Task 를 여러 명이 할 수 있다) */
@@ -10976,7 +10981,8 @@ function renderLabPick(){
   const body = document.getElementById("lpBody"); if(!body) return;
   const rows = labPickRows();
   const cur = labCurMsId(), live = (state.milestones||[]).filter(m=>m && !m.free);
-  const cnt = id => (state.tasks||[]).filter(t=>t && !labPickHide(t) && (!id || t.milestoneId===id)).length;
+  /* ⚠ 칩 숫자도 **목록과 같은 범위**(시네마 제외)여야 한다 — 안 그러면 「전체 24건」인데 목록은 18줄이 된다 */
+  const cnt = id => (state.tasks||[]).filter(t=>t && !labPickHide(t) && !isCine(t) && (!id || t.milestoneId===id)).length;
   /* 마일스톤 칩 — 「전체」가 맨 앞. 다른 마일스톤 일감도 여기서 고른다 */
   document.getElementById("lpMs").innerHTML =
     '<b data-pkms="" class="'+(labPick.ms===""?'on':'')+'" style="--mc:#94a3b8">전체<span>'+cnt("")+'</span></b>'
