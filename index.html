@@ -823,9 +823,16 @@
      border:1px solid var(--line); text-decoration:none; opacity:1; background:var(--panel2); }
   .pk-row .tr:hover{ border-color:var(--accent); background:rgba(99,102,241,.22); }
   .pk-row .tr.off{ opacity:.3; cursor:default; background:none; border-style:dashed; }
+  /* ⚠ nowrap 이 아니다 (2026-12-17, build 2026121653) — 담당자 뒤에 기간 배지가 붙은 뒤로
+     한 줄로 자르면 **기간이 … 뒤로 숨는다**. 보이려고 넣은 것이니 줄을 접는다. */
   .pk-row .l2{ font-size:10.5px; font-weight:700; color:var(--muted); padding-left:14px;
-     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+     white-space:normal; line-height:1.55; }
   .pk-row .l2 em{ font-style:normal; color:var(--dim); }
+  /* 보드에 적용된 부서 일정 — [stated] "표시된 공간에 적용된 일정도 노출되었으면 합니다" (C안) */
+  .pk-row .pkdt{ font-size:9.5px; font-weight:800; color:#cbd5e1; background:rgba(148,163,184,.16);
+     border:1px solid rgba(148,163,184,.28); border-radius:6px; padding:1px 5px; white-space:nowrap; }
+  /* ⚠ 색을 고정했으니 라이트 짝을 반드시 같이 적는다 — .arch-chip 과 같은 중립 칩 값 */
+  body.light .pk-row .pkdt{ color:#475569; background:rgba(100,116,139,.12); border-color:rgba(100,116,139,.35); }
   /* 📅 날짜별 알림 보내기 (2026-12-09) */
   /* ⚠ 이 블록은 `.modal{width:380px}` 보다 **위**에 있다 → 같은 특정도면 뒤가 이긴다.
      그래서 폭은 `.modal.dn-modal` 로 특정도를 올려 둔다. 옮기지 말고 이 형태를 지킬 것. */
@@ -10873,11 +10880,22 @@ function labCurMsId(){                       /* 오늘이 들어 있는 마일�
   const m = (state.milestones||[]).find(x => x && !x.free && x.start && x.end && x.start<=today && today<=x.end);
   return m ? m.id : "";
 }
-function labPickAsg(t, k){                   /* 한 부서: 없음(빈 문자열) / 미정 / 이름들 */
+const labPickMD = v => { const p=String(v||"").split("-"); return p.length===3 ? (+p[1])+"/"+(+p[2]) : ""; };
+/* 한 부서 한 칸 — 「기획 유강희 12/15~12/21」. **HTML 을 돌려준다**(기간이 배지라서).
+   [stated] 2026-12-17 "표시된 공간에 적용된 일정도 노출되었으면 합니다" → 시안 C안 채택.
+   ⚠ 보여 주는 건 **부서 일정**이다. 개별 일정(asgSched)을 가진 사람이 섞여 있어도
+     한 줄에 사람마다 다른 기간을 적지 않는다 — 담당자가 3~4명인 칸이 흔해서 줄이 터진다.
+   ⚠ 일정이 아직 없는 부서(sched=false)는 기간 칸을 아예 안 붙인다. 0/0 같은 가짜 날짜를 만들지 말 것. */
+function labPickAsgHtml(t, k){
   const seg = ((t&&t.depts)||{})[k];
   if(!seg || !seg.on) return "";
   const a = seg.assignees || [];
-  return k + " " + (a.length ? a.join(", ") : "미정");
+  const head = escapeHtml(k + " " + (a.length ? a.join(", ") : "미정"));
+  if(!seg.sched) return head;
+  const ed = segEndYmd(seg);
+  const sd = seg.sd || (N ? ymd(dateOf(seg.start)) : "");
+  if(!sd || !ed) return head;
+  return head + ' <b class="pkdt">' + escapeHtml(labPickMD(sd)+"~"+labPickMD(ed)) + '</b>';
 }
 /* 이 Lab 인원이 담당으로 들어가 있는 일감인가.
    [stated] "기획 1 Lab 일정이 할당되지 않는 일감도 노출되고 있습니다 제외시켜주세요." (2026-12-15)
@@ -11009,7 +11027,8 @@ function renderLabPick(){
 
   body.innerHTML = rows.length ? rows.map(t=>{
       const d = tsOf(t.status), ws = labPickWho(t.id);
-      const sub = [t.status].concat(LAB_PICK_DEPTS.map(k=>labPickAsg(t,k)).filter(Boolean)).join(" · ");
+      const sub = [escapeHtml(t.status)]
+        .concat(LAB_PICK_DEPTS.map(k=>labPickAsgHtml(t,k)).filter(Boolean)).join(" · ");
       const ms = (state.milestones||[]).find(m=>m.id===t.milestoneId);
       return '<div class="pk-row'+(labPick.sel===t.id?' on':'')+'" data-pkpick="'+escapeHtml(t.id)+'"'
         + ' title="'+escapeHtml(t.name)+(ws.length?'\n배치: '+escapeHtml(ws.join(", ")):'')+'">'
@@ -11019,7 +11038,7 @@ function renderLabPick(){
         + labPickTrello(t)
         + '</div><div class="l2">'
         + (labPick.ms==="" && ms ? '<em>'+escapeHtml(ms.name)+'</em> ' : '')
-        + escapeHtml(sub)+'</div></div>';
+        + sub+'</div></div>';          /* ⚠ sub 는 **이미 escape 된 HTML** — 다시 escape 하지 말 것 */
     }).join("")
     : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA·완료된 일감은 목록에서 빠집니다.</div>';
   renderLabEdit();
