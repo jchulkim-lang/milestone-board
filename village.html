@@ -111,6 +111,8 @@ button,input{font:inherit}
 @keyframes bf3{0%{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 -2px 2px #facc15) drop-shadow(0 -3px 3px #f97316)}100%{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 -3px 3px #facc15) drop-shadow(0 -5px 4px #ef4444)}}
 .bugbtn{position:absolute;left:52px;top:46px;display:flex;align-items:center;gap:1px;cursor:pointer;z-index:3;filter:drop-shadow(1px 1px 0 rgba(29,20,8,.35))}
 .bugbtn > i{font-style:normal;font-family:'Squada',sans-serif;font-size:11px;line-height:1;background:#7f1d1d;color:#fff;border-radius:6px;padding:1px 4px}
+.bugbtn > i.sv{min-width:9px;text-align:center;padding:1px 3px;border:1px solid rgba(0,0,0,.35);margin-left:1px}
+.bugbtn > i.Cri{background:#dc2626;color:#fff}.bugbtn > i.Maj{background:#ea580c;color:#fff}.bugbtn > i.Min{background:#facc15;color:#422006}.bugbtn > i.etc{background:#6b7280;color:#fff}
 .bugbtn.on{outline:2px solid #fde047;outline-offset:1px;border-radius:4px}
 .bugcol{position:absolute;left:84px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;z-index:4}
 .bugcol .bub{max-width:186px;cursor:pointer}
@@ -719,11 +721,17 @@ const bugsOf = p => BUGS.by[String((p && p.email) || "").toLowerCase()] || BUGS.
 const BUGC = { Cri:["#fee2e2","#7f1d1d","#dc2626"], Maj:["#ffedd5","#7c2d12","#ea580c"], Min:["#fef9c3","#713f12","#ca8a04"], Tri:["#f3f4f6","#374151","#6b7280"],
                Prog:["#dbeafe","#1e3a8a","#2563eb"], Merge:["#ccfbf1","#134e4a","#0d9488"], New:["#f3e8ff","#4c1d95","#7c3aed"], Etc:["#f5f5f4","#44403c","#78716c"], Cheat:["#f5f5f4","#44403c","#78716c"] };
 const LADY = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="4" r="2.6" fill="#1f1f1f"/><ellipse cx="8" cy="9.6" rx="6" ry="5.6" fill="#e11d48" stroke="#1f1f1f" stroke-width="1"/><path d="M8 4.4v10.6" stroke="#1f1f1f" stroke-width="1.2"/><circle cx="5" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="11" cy="8" r="1.1" fill="#1f1f1f"/><circle cx="5.4" cy="11.8" r="1" fill="#1f1f1f"/><circle cx="10.6" cy="11.8" r="1" fill="#1f1f1f"/></svg>';
+/* 🐞 버튼 숫자 = 심각도별 — [stated] 2026-12-17 "QA 버튼에 Cri / Maj / Min 몇개가 있는지 보였으면"
+   Cri 빨강 · Maj 주황 · Min 노랑 칩을 0이 아닌 것만. 셋 다 0이면(진행·신규 등만 있으면) 회색 칩에 전체 건수. 나머지 건수는 말풍선 제목(title)에 */
+function sevCount(a){ const c = { Cri:0, Maj:0, Min:0, etc:0 }; a.forEach(b => { if(c[b.t] !== undefined) c[b.t]++; else c.etc++; }); return c; }
+function sevChips(a){ const c = sevCount(a), h = ["Cri", "Maj", "Min"].filter(k => c[k]).map(k => '<i class="sv ' + k + '">' + c[k] + '</i>').join("");
+  return h || '<i class="sv etc">' + a.length + '</i>'; }
+function sevTip(a){ const c = sevCount(a); return "Cri " + c.Cri + " · Maj " + c.Maj + " · Min " + c.Min + (c.etc ? " · 그 밖 " + c.etc : ""); }
 function bugHtml(p){
   const a = bugsOf(p); if(!a.length) return "";
   const open = BUGOPEN.has(p.name);
   /* [stated] 2026-12-16 "캐릭터 발판 자체에 연출이 나오는데 이걸 qa 버튼에다가 반영" — 불꽃은 발밑이 아니라 무당벌레 버튼 뒤에서 */
-  return '<b class="bugbtn' + (open ? " on" : "") + (auraLv(p) ? " f" + auraLv(p) : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + auraHtml(p) + LADY + '<i>' + a.length + '</i></b>'
+  return '<b class="bugbtn' + (open ? " on" : "") + (auraLv(p) ? " f" + auraLv(p) : "") + '" data-bug="' + esc(p.name) + '" title="QA 보드 내 티켓 ' + a.length + '건 (' + sevTip(a) + ') — 눌러서 ' + (open ? "닫기" : "펼치기") + '">' + auraHtml(p) + LADY + sevChips(a) + '</b>'
     + (open ? '<div class="bugcol">' + a.map(b => { const c = BUGC[b.t] || BUGC.Etc;
         return '<div class="bub bugb" data-u="' + esc(b.u) + '" title="' + esc(b.l + " · " + b.n + (b.ms ? " · " + b.ms : "") + " — 누르면 트렐로 카드") + '" style="background:' + c[0] + ';color:' + c[1] + ';border-color:' + c[2] + '"><b style="background:' + c[2] + '">' + b.t + '</b><span>' + esc(short(b.n)) + '</span></div>'; }).join("") + '</div>' : "");
 }
