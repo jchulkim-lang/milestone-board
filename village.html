@@ -123,6 +123,9 @@ button,input{font:inherit}
 .bugcol{position:absolute;left:84px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;z-index:4}
 /* [stated] 2026-12-17 「표시한 영역 개선」 — 마을에서는 목록이 옆 사람 위에 떠 있는 게 분명하게 보이도록 어두운 판 + 머리줄(이름·건수·닫기) */
 html:not(.pet) .bugcol{background:rgba(27,23,18,.93);border:2px solid #5a381b;border-radius:6px;padding:4px 6px 6px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#posbar{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:9900;display:flex;align-items:center;gap:8px;background:#1e3a8a;color:#e0e7ff;border:2px solid #93c5fd;border-radius:6px;padding:7px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#posbar button{font-size:12px;border-radius:3px;padding:3px 10px;cursor:pointer;border:1px solid #fde047;background:#fde047;color:#1f2937;font-weight:700}
+#posbar button.l{background:transparent;color:#e0e7ff;border-color:#93c5fd;font-weight:400}
 .bugh{position:sticky;top:-4px;z-index:1;display:flex;align-items:center;gap:5px;width:100%;box-sizing:border-box;background:#2a2118;color:#fbe7b5;font-size:13px;padding:3px 4px;margin:-4px -6px 2px;width:calc(100% + 12px);border-bottom:2px solid #5a381b}
 .bugh span{flex:1 1 auto;white-space:nowrap}
 .bugx{cursor:pointer;font-size:12px;color:#fca5a5;padding:0 4px}
@@ -219,6 +222,7 @@ html:not(.pet) .bugcol{background:rgba(27,23,18,.93);border:2px solid #5a381b;bo
   <input id="q" placeholder="사람 · 일감 · 트렐로" autocomplete="off">
   <span id="qHit" style="font-size:12px;color:#fcd34d"></span>
   <span class="chip" id="cover" title="오늘 Lab 일정에 배치된 인원 / 전체 — 나머지는 보드 담당자·일정으로 자동 보충"></span>
+  <button id="posBtn" class="px" style="display:none;font-size:13px;background:#3d2e20;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 10px;cursor:pointer" title="캐릭터 자리 옮기기 (마스터 전용 · 같은 Cell 안에서만)">✋ 배치</button>
   <button id="avBtn" class="px" style="display:none;margin-left:auto;font-size:13px;background:#5a381b;color:#fbe7b5;border:2px solid #8a5a2b;border-radius:4px;padding:4px 10px;cursor:pointer">🎨 내 캐릭터 꾸미기</button>
   <span id="me"></span>
   <a href="/" style="font-size:12px;color:#a5b4fc;text-decoration:none">← 보드</a>
@@ -334,6 +338,7 @@ async function boot(){
       return;
     }
     $("#cityBtn").style.display = "";
+    if(ME.role === "master" && !PET){ const pb = $("#posBtn"); pb.style.display = ""; pb.onclick = () => { POSEDIT = !POSEDIT; POSDRAFT = POSEDIT ? Object.assign({}, POS) : null; BUGOPEN.clear(); posBar(); renderLayer(); }; }
     { const tt = (isCineLab() ? "시네마 Lab" : LAB_ROOT_NAME.replace(/^BR\s*/, "")) + " 마을"; document.title = tt; $("#labTitle").textContent = tt; }
     if(allowed.length > 1){
       const sl = $("#labSel"); sl.style.display = "";
@@ -711,7 +716,7 @@ addEventListener("resize", () => L && fit());
  * 쓰기·닫기·지우기는 Lab Lead(서버가 명부로 판정)만. 받은 사람은 본인 「확인」만. */
 let ORD = { items:[], lead:false, at:0 }, ordSel = new Set();
 async function loadOrders(){
-  try{ const j = await api("/api/village/orders?lab=" + encodeURIComponent(LAB_ROOT_NAME)); ORD = { items:j.items || [], lead:!!j.lead, at:Date.now() }; }
+  try{ const j = await api("/api/village/orders?lab=" + encodeURIComponent(LAB_ROOT_NAME)); ORD = { items:j.items || [], lead:!!j.lead, at:Date.now() }; if(!POSEDIT && j.pos) POS = j.pos; }
   catch(e){ if(blocked) throw e; ORD.at = Date.now(); }
 }
 const ordOpen = () => ORD.items.filter(o => !o.closed);
@@ -787,6 +792,51 @@ function bugColFix(){
 }
 setInterval(() => { if(BUGOPEN.size) bugColFix(); }, 1000);                                   // 펫 모드에서 덮어쓴다(창 크기)
 setInterval(() => { if(document.hidden || blocked || CITY || !M) return; if(Date.now() - BUGS.at > 15 * 60000) loadBugs().then(() => { if(M) renderLayer(); }); }, 60000);
+/* ===== ✋ 캐릭터 배치 (2026-12-16) =====
+   [stated] "이거 나만 옮기게 할 수 있나 … 우선은 저만 옮기게 해주시고, 각 셀에서만 옮길 수 있게"
+   · 마스터만(서버도 PUT /api/village/pos 에서 막는다). 저장한 자리는 모든 사람의 마을에 같게 보인다(펫은 영향 없음)
+   · 자리 = 그 사람 Cell 구역 안 상대 위치(rx,ry 0~1) — 인원이 늘어 구역 크기가 바뀌어도 같은 구역 안에 남는다
+   · 감옥에 간 사람은 감옥이 우선. 저장 안 한 사람은 자동 자리. 읽기는 지시(/api/village/orders) 응답에 얹혀 와서 요청이 늘지 않는다 */
+let POS = {}, POSEDIT = false, POSDRAFT = null;
+function posOf(p, k){
+  if(PET || k === "jail" || !L || !L.Z[k] || !L.roam[k]) return null;
+  const v = (POSDRAFT || POS)[p.name]; if(!v) return null;
+  const z = L.Z[k], r = L.roam[k], x = z.x + v.rx * z.w, y = z.y + v.ry * z.h;
+  return { x:Math.round(Math.max(r.x0, Math.min(r.x1, x))), y:Math.round(Math.max(r.y0, Math.min(r.y1, y))) };
+}
+function posBar(){
+  let b = $("#posbar"); if(!POSEDIT){ if(b) b.remove(); return; }
+  if(!b){ b = document.createElement("div"); b.id = "posbar"; document.body.appendChild(b); }
+  b.innerHTML = '✋ <b>배치 편집</b> — 캐릭터를 끌어서 옮기세요 (같은 Cell 구역 안에서만) <button data-pos="save">저장</button><button data-pos="auto" class="l">자동 배치로</button><button data-pos="cancel" class="l">취소</button>';
+}
+async function posAct(a){
+  if(a === "cancel"){ POSEDIT = false; POSDRAFT = null; }
+  else if(a === "auto"){ if(!confirm("이 마을의 캐릭터 자리를 모두 자동 배치로 되돌릴까요?")) return; await posSave({}); return; }
+  else if(a === "save"){ await posSave(POSDRAFT || POS); return; }
+  posBar(); renderLayer();
+}
+async function posSave(obj){
+  try{ const r = await fetch("/api/village/pos?lab=" + encodeURIComponent(LAB_ROOT_NAME), { method:"PUT", credentials:"same-origin", headers:{ "content-type":"application/json", "X-App-Version":String(BUILD) }, body:JSON.stringify({ pos:obj }) });
+    const j = await r.json().catch(() => ({})); if(!r.ok){ toast(j.error || ("저장 실패 " + r.status)); return; }
+    POS = j.pos || {}; POSEDIT = false; POSDRAFT = null; toast("배치를 저장했습니다 — 모두의 마을에 반영됩니다"); posBar(); renderLayer();
+  }catch(e){ toast("저장 실패 — " + (e.message || e)); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("#posbar [data-pos]"); if(b) posAct(b.dataset.pos); });
+/* 끌기 — 편집 중에만. 지도 확대율(scale)을 나눠서 지도 좌표로 바꾸고, 그 사람 구역(roam)을 벗어나지 못하게 */
+let POSDRAG = null;
+document.addEventListener("pointerdown", e => {
+  if(!POSEDIT) return; const el = e.target.closest("#layer .p"); if(!el || el.classList.contains("jailed")) return;
+  const p = M.people.find(x => x.name === el.dataset.n); if(!p || !L.roam[p.zone] || !L.Z[p.zone]) return;
+  const mp = $("#map"), sc = mp.getBoundingClientRect().width / mp.offsetWidth || 1;
+  POSDRAG = { el, p, sc, sx:e.clientX, sy:e.clientY, x0:p.x, y0:p.y }; el.setPointerCapture && el.setPointerCapture(e.pointerId); e.preventDefault();
+});
+document.addEventListener("pointermove", e => { const d = POSDRAG; if(!d) return; const r = L.roam[d.p.zone];
+  const x = Math.max(r.x0, Math.min(r.x1, d.x0 + (e.clientX - d.sx) / d.sc)), y = Math.max(r.y0, Math.min(r.y1, d.y0 + (e.clientY - d.sy) / d.sc));
+  d.el.style.left = Math.round(x) + "px"; d.el.style.top = Math.round(y) + "px"; d.nx = x; d.ny = y; });
+document.addEventListener("pointerup", () => { const d = POSDRAG; if(!d) return; POSDRAG = null; if(d.nx == null) return;
+  const z = L.Z[d.p.zone]; POSDRAFT = POSDRAFT || Object.assign({}, POS);
+  POSDRAFT[d.p.name] = { rx:Math.max(0, Math.min(1, (d.nx - z.x) / z.w)), ry:Math.max(0, Math.min(1, (d.ny - z.y) / z.h)) };
+  renderLayer(); });
 async function loadSched(){ try{ const j = await api("/api/village/sched?days=14"); SCH = { items:j.items || [], at:Date.now() }; }catch(e){ if(blocked) throw e; SCH.at = Date.now(); } }
 const schLeader = c => /^(manager|admin|master)$/.test(String(c.byRole || ""));
 const schKind = c => c.to === "미정" ? "미정으로" : c.to > c.from ? "연기" : "당김";
@@ -982,7 +1032,8 @@ function renderLayer(){
   const q = $("#q").value.replace(/\s+/g, ""), hit = p => !q || p.name.includes(q) || p.items.some(x => String(x.t.name || "").replace(/\s+/g, "").includes(q) || String(x.t.trelloCardId || "").includes(q));
   const cellKey = p => (p.jail && L.jail) ? "jail" : p.cell; const idx = {}; let html = "", hits = 0, gate = 0;
   M.people.forEach(p => {
-    const k = cellKey(p), i = idx[k] = (idx[k] || 0), s = (k === "jail" ? L.jail.slots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
+    const k = cellKey(p), i = idx[k] = (idx[k] || 0); let s = (k === "jail" ? L.jail.slots : (L.slots[k] || []))[i] || { x:20, y:20 }; idx[k]++;
+    { const ps = posOf(p, k); if(ps) s = ps; }                      // ✋ 마스터가 옮겨 둔 자리(같은 Cell 안)
     const color = p.cell === "hq" ? "#a78bfa" : (M.R.cells.find(c => c.short === p.cell) || {}).color || "#a78bfa";
     p.x = s.x; p.y = s.y; p.zone = k;
     const ok = hit(p); if(q && ok) hits++;
@@ -1074,7 +1125,7 @@ function renderPanel(){
   B.querySelectorAll("[data-ack]").forEach(b => b.onclick = () => ordAck(b.dataset.ack));
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.tab; renderPanel(); });
-$("#layer").addEventListener("click", e => { const bt = e.target.closest("[data-btab]"); if(bt){ BTAB = bt.dataset.btab; try{ localStorage.setItem("vil_btab", BTAB); }catch(_){} const bd = document.querySelector("#layer .board"); if(bd) bd.innerHTML = boardHtml(); return; } if(bugClick(e)) return; if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
+$("#layer").addEventListener("click", e => { if(POSEDIT){ e.stopPropagation(); return; } const bt = e.target.closest("[data-btab]"); if(bt){ BTAB = bt.dataset.btab; try{ localStorage.setItem("vil_btab", BTAB); }catch(_){} const bd = document.querySelector("#layer .board"); if(bd) bd.innerHTML = boardHtml(); return; } if(bugClick(e)) return; if(PET){ if(e.target.closest(".p.me .tag")) petOpen(); return; } if(ordClick(e)) return; const el = e.target.closest(".p"); if(!el) return; sel = sel === el.dataset.n && e.target.closest(".tag") ? "" : el.dataset.n; tab = "p"; renderLayer(); renderPanel(); });   // 이름표 다시 누르면 접기
 $("#q").addEventListener("input", () => { renderLayer(); });
 
 /* 말풍선 순차 갱신 — 넘치는 사람만 다시 그린다 */
@@ -1274,6 +1325,7 @@ function animate(t){
   for(let i = 0; i < els.length; i++){
     const el = els[i], p = M.people.find(x => x.name === el.dataset.n); if(!p) continue;
     const R0 = L.roam[p.zone], md0 = p.mode, P0 = MV[md0], sp = el.querySelector(".spr"); if(!R0 || !sp) continue;
+    if(POSEDIT){ el.style.transform = "none"; el.style.zIndex = 6000; sp.style.backgroundPosition = "0 0"; sp.style.transform = "none"; continue; }   // ✋ 배치 편집 중엔 멈춘다
     let a = A[p.name]; if(!a || a.bx !== p.x || a.by !== p.y){ a = A[p.name] = { x:p.x, y:p.y, tx:p.x, ty:p.y, wait:Math.random() * 2, face:1, fi:0, ft:0, bx:p.x, by:p.y }; }
     let bob = 0;
     /* 🌳 조립 인계 왕복 — [stated] 2026-12-16 "원래 위치에서 나무로 왔다갔다 했으면 좋겠습니다"

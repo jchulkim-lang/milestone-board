@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121659;
+const APP_BUILD = 2026121660;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -64,6 +64,8 @@ async function ensureDb(env){
   /* 일정(마감) 변경 이력(2026-12-16) — 변경 1건 = 행 1개. 최근 3000건 유지 */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sched_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, data TEXT NOT NULL)").run();
   /* 🐾 데스크톱 펫 연결(2026-12-16) — 펫 앱이 만든 1회용 코드 ↔ 브라우저에서 로그인한 사람. 10분 안에 펫이 가져가면 지운다 */
+  /* 마을 캐릭터 배치(2026-12-16) — Lab 1개 = 행 1개. {이름:{rx,ry}} = Cell 구역 안 상대 위치(0~1) */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS village_pos (lab TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT, updated_by TEXT)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS pet_links (code TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, at INTEGER NOT NULL)").run();
   DB_READY = true;
 }
@@ -1327,7 +1329,21 @@ async function handleApi(request, env, url, ctx){
     const { results } = await env.DB.prepare("SELECT id,data FROM village_orders ORDER BY created_at DESC LIMIT 400").all();
     const items = []; for(const r of (results||[])){ try{ const d = JSON.parse(r.data); d.id = r.id; if(vLab(d.lab) === lab) items.push(d); }catch(_){} }
     const lead = (await villageLeads(env, url, lab)).includes(String(user.email).toLowerCase());
-    return json({ ok:true, items, lead });
+    /* 캐릭터 배치도 여기 얹는다 — 마을이 열 때·3분마다 이미 부르는 요청이라 요청 수가 늘지 않는다 */
+    let pos = {}; try{ const r = await env.DB.prepare("SELECT data FROM village_pos WHERE lab=?").bind(lab).first(); if(r) pos = JSON.parse(r.data) || {}; }catch(e){ if(/no such table/i.test(String(e && e.message || e))) throw e; }
+    return json({ ok:true, items, lead, pos });
+  }
+  /* ✋ 캐릭터 배치 저장 — [stated] 2026-12-16 "이거 나만 옮기게 할 수 있나 … 우선은 저만 옮기게 해주시고, 각 셀에서만 옮길 수 있게"
+     마스터만. 값은 Cell 구역 안 상대 위치라 서버는 범위(0~1)만 확인한다. 빈 객체 = 자동 배치로 되돌림 */
+  if(p === "/api/village/pos" && request.method === "PUT"){
+    if(!isMaster(await effectiveRole(env, user.email))) return json({ error:"마스터만 배치를 바꿀 수 있습니다." }, 403);
+    const lab = vLab(url.searchParams.get("lab"));
+    let b; try{ b = await request.clone().json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const out = {}; let n = 0;
+    Object.entries((b && b.pos) || {}).forEach(([k, v]) => { if(n >= 300 || !v) return; const rx = Number(v.rx), ry = Number(v.ry);
+      if(String(k).length <= 40 && rx >= 0 && rx <= 1 && ry >= 0 && ry <= 1){ out[String(k)] = { rx:Math.round(rx * 1000) / 1000, ry:Math.round(ry * 1000) / 1000 }; n++; } });
+    await env.DB.prepare("INSERT INTO village_pos (lab,data,updated_at,updated_by) VALUES (?,?,datetime('now'),?) ON CONFLICT(lab) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at, updated_by=excluded.updated_by").bind(lab, JSON.stringify(out), user.email).run();
+    return json({ ok:true, pos:out });
   }
   if(p === "/api/village/orders" && request.method === "POST"){
     let b; try{ b = await request.json(); }catch(_){ return json({ error:"bad request" }, 400); }
