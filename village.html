@@ -742,7 +742,7 @@ const auraLv = p => { const n = bugsOf(p).length; return n >= 20 ? 3 : n >= 10 ?
 function auraHtml(p){ return ""; }
 function bugClick(e){
   const bb = e.target.closest(".bugbtn");
-  if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else BUGOPEN.add(n); if(PET) petBugSync(); renderLayer(); bugColFix(); return true; }
+  if(bb){ const n = bb.dataset.bug; if(BUGOPEN.has(n)) BUGOPEN.delete(n); else { BUGOPEN.clear(); BUGOPEN.add(n); }   /* [stated] 2026-12-17 "다른 사람의 QA 버튼을 누르면 꺼지게" — 한 번에 한 사람만 */ if(PET) petBugSync(); renderLayer(); bugColFix(); return true; }
   const bu = e.target.closest(".bugb[data-u]"); if(bu){ if(bu.dataset.u) window.open(bu.dataset.u); return true; }
   return false;
 }
