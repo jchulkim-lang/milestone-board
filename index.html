@@ -3183,11 +3183,16 @@ body.noassign #planModal [data-spitem],
   .ctx-num span{ color:var(--muted); font-weight:600; }
   /* QA 검증 중 구간 — 완료 채움 바로 뒤에 이어 붙는다(빗금 = 아직 완료 아님) */
   .ctx-track.hasqa .ctx-fill{ border-radius:99px 0 0 99px; }
-  .ctx-qa{ display:block; height:100%; flex:0 0 auto; min-width:6px; border-radius:0 99px 99px 0;
-    background:repeating-linear-gradient(115deg, var(--qa-c) 0 3px, var(--qa-c-dim) 3px 7px);
+  /* ⚠ 단계마다 inline `--qa-c` 로 상태 색을 덮어쓴다(2026-12-17) → 여기서는 **--qa-c 하나만** 봐야 한다.
+     옛 --qa-c-dim/-bg/-bd 는 color-mix 로 대체했다(같은 30% / 13% / 50%). 변수는 테마 기본값으로 남겨 둔다. */
+  .ctx-qa{ display:block; height:100%; flex:0 0 auto; border-radius:0;   /* ⚠ min-width 금지 — 위 주석 참고 */
+    background:repeating-linear-gradient(115deg, var(--qa-c) 0 3px,
+      color-mix(in srgb, var(--qa-c) 30%, transparent) 3px 7px);
     box-shadow:inset 1px 0 0 rgba(255,255,255,.9); transition:width .3s ease; }
+  .ctx-qa.last{ border-radius:0 99px 99px 0; }
   .ctx-qachip{ font-size:10.5px; font-weight:800; border-radius:999px; padding:2px 8px; white-space:nowrap;
-    flex:0 0 auto; color:var(--qa-c); background:var(--qa-c-bg); border:1px solid var(--qa-c-bd); }
+    flex:0 0 auto; color:var(--qa-c); background:color-mix(in srgb, var(--qa-c) 13%, transparent);
+    border:1px solid color-mix(in srgb, var(--qa-c) 50%, transparent); }
   .ctx-qachip i{ font-style:normal; color:var(--text); font-weight:900; }
   .ctx-dday{ display:flex; align-items:center; gap:5px; font-size:12px; margin-left:8px; flex:1 1 0; white-space:nowrap; min-width:0; overflow-x:auto; scrollbar-width:none; }
   .ctx-dday::-webkit-scrollbar{ height:0; width:0; }
@@ -4150,17 +4155,26 @@ const statusesFor = track => listFor(track).map(c=>({k:c.key,color:c.color,done:
 function allStatusDefs(){ let all=[]; ["개발","네러티브","시네마"].forEach(tr=>{ all=all.concat(listFor(tr).map(c=>({k:c.key,color:c.color}))); }); return all.filter((s,i,a)=>a.findIndex(x=>x.k===s.k)===i); }
 const tsOf = k => allStatusDefs().find(x=>x.k===k) || { k, color:"#64748b" };
 const isDone = t => { if(isCatTrack(t.track)) return !!t.done; const s=listFor(t.track).find(x=>x.key===t.status); return !!(s&&s.done); };
-/* 진행 게이지에 덧붙일 'QA 검증 중' 단계.
-   ① 이름에 QA·검증이 들어간 상태가 있으면 그것, ② 없으면 완료 바로 앞 단계.
+/* 진행 게이지에 덧붙일 '마무리 중' 단계들.
+   ① 이름에 QA·검증이 들어간 상태 **전부**, ② 하나도 없으면 완료 바로 앞 단계 하나.
    상태 목록은 사용자가 편집하므로(이름·순서) 둘 다 두어 이름을 바꿔도 순서를 바꿔도 살아남게 한다.
-   아트·전투는 '종류' 방식이라 단계 개념이 없다 → null. */
-function qaStageOf(track){
-  if(isCatTrack(track)) return null;
+   아트·전투는 '종류' 방식이라 단계 개념이 없다 → 빈 배열.
+   ⚠⚠ **`find` 였다가 `filter` 가 됐다** (2026-12-17, build 2026121655).
+   [stated] "현재 게이지바가 QA 검증은 체크안하고 있는 것 같아서요. 그것도 체크해서 게이지 반영해주세요."
+   `find` 는 **맨 앞 하나에서 멈춘다** → 상태 목록이 「… 검증 및 조립 · QA 검증 · 완료」인 보드에서
+   앞의 「검증 및 조립」만 잡히고 **QA 검증이 통째로 빠졌다**(실측 M11: 5건만 잡히고 10건 누락).
+   ⚠ 마을 `isQaName`·Lab `labPickHide` 와는 **반대 방향의 수정**이다 — 거기는 「검증」을 빼서
+     범위를 좁혔고, 여기는 둘 다 세야 하므로 넓혔다. 셋을 한 규칙으로 묶으려 하지 말 것. */
+function qaStagesOf(track){
+  if(isCatTrack(track)) return [];
   const open=listFor(track).filter(s=>!s.done);
-  if(open.length<2) return null;                       // 단계가 하나뿐이면 '검증 중'이라 부를 게 없다
-  return open.find(s=>/qa|검증/i.test(s.key)) || open[open.length-1];
+  if(open.length<2) return [];                         // 단계가 하나뿐이면 '검증 중'이라 부를 게 없다
+  const hit=open.filter(s=>/qa|검증/i.test(s.key));
+  return hit.length ? hit : [open[open.length-1]];
 }
-const qaLabelOf = st => /qa/i.test(st.key) ? "QA" : (st.key.length>6 ? st.key.slice(0,6) : st.key);
+/* 칩 글자 — 8자까지 그대로. 6자에서 자르다가 「검증 및 조립」이 「검증 및 조」로 잘렸다(2026-12-17). */
+const qaLabelOf = st => st.key.length>8 ? st.key.slice(0,8) : st.key;
+const QA_MINW = 2.5;                      /* 한 건짜리 단계도 보이게 하는 최소 폭(%) — 170px 기준 약 4px */
 // 전투 종류 중 아트에서 미러된(아트 종류와 같은 이름) 것인지
 const catIsArtMirror = key => (state.artCategories||[]).some(c=>c.key===key);
 const TRACKS = ["개발","네러티브","시네마"];   // 분류 탭 (2026-12-16 시네마 추가) ('콘텐츠' 2026-08-21 · '전투'·'아트' 2026-12-09 제거)
@@ -5379,15 +5393,32 @@ function renderContext(){
   const scope=state.tasks.filter(t=> (msFilter.size===0||msFilter.has(t.milestoneId)) &&
     (t.track||"개발")===(isMemberView()?MEM_TRACK:headTrack()));
   const tot=scope.length, done=scope.filter(isDone).length, pct=tot?Math.round(done/tot*100):0;
-  /* QA 검증 중 구간: 완료 채움 뒤에 이어 붙인다. 남은 폭이 없으면(완료 100%) 표시하지 않는다. */
-  const qst=qaStageOf(isMemberView()?MEM_TRACK:headTrack());
-  const qaN=qst ? scope.filter(t=>!isDone(t) && t.status===qst.key).length : 0;
-  const room=Math.max(0,100-pct), qaW=tot?Math.min(qaN/tot*100, room):0;
+  /* 마무리 단계 구간: 완료 채움 뒤에 **단계마다 하나씩** 이어 붙인다(2026-12-17, 시안 B안).
+     [stated] "B안으로 해주세요" — 합산 한 덩어리(A안)가 아니라 단계별로 나눠 상태 색을 그대로 쓴다.
+     ⚠ 색을 `--qa-c` 로 **덮어쓴다** — 빗금·칩 CSS 가 전부 이 변수 하나를 보도록 color-mix 로 바꿔 뒀다.
+     ⚠ 남은 폭(room)을 넘으면 **비율을 유지한 채 통째로 줄인다**. 안 그러면 채움이 밀려난다. */
+  const qsts=qaStagesOf(isMemberView()?MEM_TRACK:headTrack());
+  const qaRows=qsts.map(st=>({ st, n:scope.filter(t=>!isDone(t) && t.status===st.key).length }))
+                   .filter(r=>r.n>0);
+  const qaN=qaRows.reduce((a,r)=>a+r.n,0);
+  const room=Math.max(0,100-pct);
+  /* ⚠ 폭은 **퍼센트로만** 맞춘다 — CSS min-width 로 바닥을 깔면 구간이 둘 이상일 때 남은 폭을 넘어
+     `overflow:hidden` 에 잘려 **뒤 단계가 통째로 사라진다**(완료 98% 에서 실측: 147+6+6 > 150).
+     한 건짜리도 보이게 SP_QA_MINW 로 바닥을 깔되, 합이 남은 폭을 넘으면 비율을 유지한 채 줄인다. */
+  const rawW = qaRows.map(r=>Math.max(tot?r.n/tot*100:0, QA_MINW));
+  const sumW = rawW.reduce((a,x)=>a+x,0);
+  const k = (sumW>room && sumW>0) ? room/sumW : 1;
   const showQa = qaN>0 && room>0.5;
-  const qaSeg = showQa ? `<span class="ctx-qa" style="width:${qaW}%"></span>` : "";
-  const qaChip= showQa ? `<span class="ctx-qachip">${escapeHtml(qaLabelOf(qst))} <i>${qaN}</i></span>` : "";
+  const qaSeg = showQa ? qaRows.map((r,i)=>
+      `<span class="ctx-qa${i===qaRows.length-1?" last":""}"`
+      + ` style="width:${rawW[i]*k}%;--qa-c:${escapeHtml(r.st.color||"#22d3ee")}"></span>`).join("") : "";
+  const qaChip= showQa ? qaRows.map(r=>
+      `<span class="ctx-qachip" style="--qa-c:${escapeHtml(r.st.color||"#22d3ee")}">`
+      + `${escapeHtml(qaLabelOf(r.st))} <i>${r.n}</i></span>`).join("") : "";
   const qaTip = showQa
-    ? `완료 ${done}건 · ${pct}%\n${qst.key} ${qaN}건 · ${Math.round(qaN/tot*1000)/10}%  (검증 중)\n남은 일감 ${tot-done-qaN}건\n이 단계가 다 끝나면 ${done+qaN}/${tot} · ${Math.round((done+qaN)/tot*100)}%`
+    ? `완료 ${done}건 · ${pct}%\n`
+      + qaRows.map(r=>`${r.st.key} ${r.n}건 · ${Math.round(r.n/tot*1000)/10}%`).join("\n")
+      + `\n남은 일감 ${tot-done-qaN}건\n이 단계가 다 끝나면 ${done+qaN}/${tot} · ${Math.round((done+qaN)/tot*100)}%`
     : `완료 ${done}건 · ${pct}%\n남은 일감 ${tot-done}건`;
   box.innerHTML=
     `<span class="lh-label">마일스톤</span>`+
