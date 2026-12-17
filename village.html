@@ -35,7 +35,7 @@ button,input{font:inherit}
 .tabs{display:flex;border-bottom:2px solid #3d2e20}
 .tabs button{flex:1;min-height:44px;border:0;background:transparent;color:#8b7d64;cursor:pointer;border-bottom:3px solid transparent;font-size:14px}
 .tabs button.on{color:#fbe7b5;border-bottom-color:#f59e0b}
-.bugpanel{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-right:3px;flex:0 0 auto;border:1px solid #3d2e20;border-radius:4px;background:#1b1712}
+.bugpanel{display:flex;flex-direction:column;gap:2px;padding-right:3px;flex:0 0 auto;border:1px solid #3d2e20;border-radius:4px;background:#1b1712}
 .bugrow{display:flex;align-items:center;gap:6px;padding:4px 6px;text-decoration:none;color:#f3ead7;font-size:12px;border-bottom:1px solid #2a2118}
 .bugrow:hover{background:#2a2118}
 .bugrow b{flex:0 0 auto;min-width:38px;text-align:center;font-family:'Squada',sans-serif;font-weight:400;font-size:11px;color:#fff;border-radius:2px;padding:0 3px}
@@ -1304,7 +1304,8 @@ function animate(t){
     if(el.classList.contains("atree") !== atT){ el.classList.toggle("atree", atT); let ac = el.querySelector(".hmr"); if(atT && !ac){ ac = document.createElement("i"); ac.className = "hmr"; ac.textContent = "🔨"; const bd0 = el.querySelector(".body"); if(bd0) bd0.appendChild(ac); } }
     if(atT){ const ac = el.querySelector(".hmr"); if(ac){ ac.style.left = a.face > 0 ? "38px" : "-10px"; ac.style.scale = a.face > 0 ? "1 1" : "-1 1"; } nHit++; }
     el.style.transform = "translate(" + (a.x - a.bx).toFixed(1) + "px," + (a.y - a.by + bob).toFixed(1) + "px)";
-    el.style.zIndex = (p.name === sel || BUGOPEN.has(p.name)) ? 5000 : atT ? 4800 :   /* [stated] 2026-12-16 "망치는 무조건 뎁스를 최상으로" — 망치질 중엔 나무·간판보다 위 */
+    el.style.zIndex = BUGOPEN.has(p.name) ? 5200 : p.name === sel ? 5000 :   /* [stated] 2026-12-17 QA 목록을 연 사람이 고른 사람(sel)보다도 위 — 옆 캐릭터에 가려지지 않게 */
+       atT ? 4800 :   /* [stated] 2026-12-16 "망치는 무조건 뎁스를 최상으로" — 망치질 중엔 나무·간판보다 위 */
        100 + Math.round(a.y);   // 펼친 사람은 맨 위
     sp.style.backgroundPosition = (-a.fi * 48) + "px 0";
     sp.style.transform = "scaleX(" + a.face + ")" + (md0 === "run" ? " rotate(" + (a.face * 5) + "deg) scale(1.12)" : "");
