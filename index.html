@@ -10862,8 +10862,12 @@ function openLab(){
    [stated] "다른 마일스톤 일감도 배치할 수 있어야합니다" → 패널 안에 마일스톤 칩(전체 + 각 마일스톤). */
 const LAB_PICK_DEPTS = ["기획","조립1","조립2"];
 /* 목록에서 뺄 일감. 완료는 isDone, QA 는 **상태 이름**으로 본다.
-   qaStageOf 의 '완료 바로 앞 단계' 폴백은 쓰지 않는다 — 「검토·이슈」까지 숨어 버린다. */
-const labPickHide = t => isDone(t) || /qa|검증/i.test(String(t.status||""));
+   qaStageOf 의 '완료 바로 앞 단계' 폴백은 쓰지 않는다 — 「검토·이슈」까지 숨어 버린다.
+   ⚠ 「검증」을 넣지 말 것 (2026-12-17, build 2026121652) — [stated] "검증 및 조립으로 넘어간
+      일감도 다시 출력시켜줄래요". 원래 지시는 「QA 검증 혹은 완료된 일감은 노출하지 않게」였는데
+      /qa|검증/ 이 **조립 단계인 「검증 및 조립」까지** 통째로 숨겼다(M12 에서 14건쯤).
+      마을 village-rules.js 의 isQaName 과 같은 규칙 — 상태 이름에 「QA」가 들어간 것만 숨긴다. */
+const labPickHide = t => isDone(t) || /qa/i.test(String(t.status||""));
 function labCurMsId(){                       /* 오늘이 들어 있는 마일스톤 */
   const today = ymd(new Date());
   const m = (state.milestones||[]).find(x => x && !x.free && x.start && x.end && x.start<=today && today<=x.end);
@@ -11017,7 +11021,7 @@ function renderLabPick(){
         + (labPick.ms==="" && ms ? '<em>'+escapeHtml(ms.name)+'</em> ' : '')
         + escapeHtml(sub)+'</div></div>';
     }).join("")
-    : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA 검증·완료된 일감은 목록에서 빠집니다.</div>';
+    : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA·완료된 일감은 목록에서 빠집니다.</div>';
   renderLabEdit();
 }
 /* 빈 칸을 눌렀을 때 — 고른 일감이 있으면 바로 넣는다 */
