@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121802;
+const APP_BUILD = 2026121804;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1219,13 +1219,55 @@ async function svnCfg(env, url){
     if(c && Array.isArray(c.approvers) && c.approvers.length) SVN_APPROVERS = c.approvers.map(x=>String(x).trim().toLowerCase()).filter(Boolean);
   }catch(_){}
 }
+/* [stated] 2026-12-18 "신청 사유에 명확한 사유를 입력하지 않으면 승인 요청이 진행되지 않도록" — 서버(_worker.js)와 화면(svn.html)에 같은 규칙.
+   ⚠ 두 곳의 함수 본문을 같이 고칠 것(한쪽만 고치면 화면은 통과하는데 서버가 거절하는 「조용한 실패」가 된다).
+   막는 것: ① 공백·기호를 뺀 글자가 10자 미만 ② 자음·모음·숫자만 ③ 같은 글자 반복(서로 다른 글자 3개 이하)
+            ④ 막연한 말(머지·커밋·급함·테스트·요청·부탁…)과 브랜치 이름을 빼면 5자도 안 남는 것 */
+const SVN_REASON_MIN = 10;
+const SVN_VAGUE = ["브랜치머지","branchmerge","머지요청","커밋요청","해제요청","부탁드립니다","부탁드려요","부탁합니다","필요합니다","해주세요","해주십시오","머지","merge","커밋","commit","테스트","test","급함","급해요","급합니다","긴급","확인","요청","작업","수정","반영","부탁","필요","브랜치","branch","트렁크","trunk","svn","해제","제한","request","please","pls","asap","urgent","update","need","fix","ㅈㅅ","ㅠ","ㅜ"];
+function svnReasonProblem(reason, branch){
+  const s = String(reason == null ? "" : reason).trim();
+  if(!s) return "empty";
+  const bare = s.replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase();
+  if(bare.length < SVN_REASON_MIN) return "short";
+  if(/^[ㄱ-ㅎㅏ-ㅣ0-9]+$/.test(bare)) return "jamo";
+  if(new Set(bare).size <= 3) return "repeat";
+  let rest = bare;
+  const br = String(branch == null ? "" : branch).replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase();
+  if(br.length >= 3) rest = rest.split(br).join("");
+  for(const w of SVN_VAGUE) rest = rest.split(w).join("");
+  if(rest.replace(/[0-9]/g, "").length < 5) return "vague";
+  return "";
+}
+/* 트렐로 카드 확인 (2026-12-18) — [stated] "실제 트렐로 링크만 별도로 … 트렐로 링크를 안넣으면 신청이 안되도록"
+   · 주소 모양(trello.com/c/<id>)이 아니면 거절 · 트렐로가 「없다」고 하면(404·400) 거절 · 보관된 카드면 거절
+   · 트렐로가 응답하지 않거나 연동 키가 없을 때는 **모양만 맞으면 받는다**(checked:false) — 트렐로 장애로 머지가 막히지 않게
+   · 트렐로 호출 1회, 60초 캐시(cardCache 공용). 붙여넣을 때 미리보기 1회 + 신청 때 1회(대개 캐시) */
+const svnTrelloUrlOk = u => /^https?:\/\/(www\.)?trello\.com\/c\/[A-Za-z0-9]{6,24}(\/|$|\?|#)/i.test(String(u||"").trim());
+async function svnTrelloCheck(env, u){
+  if(!svnTrelloUrlOk(u)) return { ok:false, why:"trello-bad" };
+  const cid = trelloCardKey(u);
+  const hit = cardCacheGet("svn:" + cid); if(hit) return hit;
+  if(!trelloReady(env)) return { ok:true, checked:false, id:cid, url:String(u).trim(), name:"", list:"" };
+  let raw;
+  try{ raw = await trelloFetch(env, `/cards/${encodeURIComponent(cid)}?fields=name,shortUrl,closed&list=true&list_fields=name`); }
+  catch(e){
+    const m = String(e && e.message || e);
+    if(/trello (404|400)\b/.test(m)) return { ok:false, why:"trello-none" };
+    return { ok:true, checked:false, id:cid, url:String(u).trim(), name:"", list:"" };
+  }
+  if(raw && raw.closed) return { ok:false, why:"trello-closed", name: raw.name || "" };
+  const out = { ok:true, checked:true, id: raw.id || cid, url: raw.shortUrl || String(u).trim(), name: raw.name || "", list: (raw.list && raw.list.name) || "" };
+  cardCachePut("svn:" + cid, out);
+  return out;
+}
 const svnIsApprover = email => SVN_APPROVERS.includes(String(email||"").toLowerCase());
 /* [stated] "사내 이메일로만 접속" — 로그인 자체가 COMPANY_DOMAIN 으로 막혀 있지만, 펫 토큰처럼 다른 길로 들어온 세션도 있으니 한 번 더 본다 */
 function svnDomainOk(env, email){ const dom = (env.COMPANY_DOMAIN || "").trim().toLowerCase(); return !dom || String(email||"").toLowerCase().split("@")[1] === dom; }
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
-  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
 }
 /* 받는 사람 · 머리글. ack(승인 중으로) 는 알리지 않는다 — 곧 「승인 완료」 알림이 가므로 소음만 된다.
    ⚠ 봇 키(개인 DM)가 있을 때만 보낸다 — 키가 없으면 dmKakaoList 가 단톡방 웹훅으로 떨어져 개인 요청이 퍼진다.
@@ -1246,6 +1288,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
   const segs = [{ text: S.head + "\n", bold:true }];
   segs.push({ text:"🌿 브랜치  " }); segs.push({ text: row.branch + "\n", bold:true });
   if(row.reason) segs.push({ text:"📝 사유  " + row.reason + "\n" });
+  if(row.trello && row.trello.url){ segs.push({ text:"📋 Trello  " + (row.trello.name ? row.trello.name + " " : "") }); segs.push({ text:"[LINK]", url: row.trello.url }); segs.push({ text:"\n" }); }
   if(note) segs.push({ text:"💬 " + note + "\n", italic:true });
   if(kind === "unlock") segs.push({ text:"커밋을 마치면 웹에서 「커밋 완료」를 눌러 주세요.\n" });
   if(origin){ segs.push({ text:"🔗 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/svn` }); }
@@ -1544,6 +1587,10 @@ async function handleApi(request, env, url, ctx){
     const rows = r => (r && r.results || []).map(svnRow).filter(Boolean);
     return json({ ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email) }, approvers: SVN_APPROVERS, active: rows(act), recent: rows(rec), at: new Date().toISOString() });
   }
+  if(p === "/api/svn/card" && request.method === "GET"){
+    if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
+    return json(await svnTrelloCheck(env, url.searchParams.get("url") || ""));
+  }
   if(p === "/api/svn" && request.method === "POST"){
     if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
     await svnCfg(env, url);
@@ -1558,10 +1605,15 @@ async function handleApi(request, env, url, ctx){
       const branch = clip(b.branch, 200), reason = clip(b.reason, 500);
       if(!branch) return json({ error:"branch required", reason:"branch" }, 400);
       if(!reason) return json({ error:"reason required", reason:"reason" }, 400);
+      { const why = svnReasonProblem(reason, branch); if(why) return json({ error:"reason unclear", reason:"reason-unclear", detail:why }, 400); }
+      const tUrl = clip(b.trello, 300);
+      if(!tUrl) return json({ error:"trello required", reason:"trello-bad", detail:"empty" }, 400);
+      const tc = await svnTrelloCheck(env, tUrl);
+      if(!tc.ok) return json({ error:"trello invalid", reason: tc.why }, 400);
       const dup = await env.DB.prepare("SELECT id FROM svn_requests WHERE email=? AND status IN ('requested','reviewing','approved','committed') LIMIT 1").bind(me).first();
       if(dup) return json({ error:"already active", reason:"active" }, 409);
       const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      const d = { name: myName, dept: clip(b.dept, 60), branch, reason, ev:[{ at:nowIso, by:me, byName:myName, act:"request" }] };
+      const d = { name: myName, dept: clip(b.dept, 60), branch, reason, trello:{ url:tc.url, id:tc.id, name:tc.name, list:tc.list, checked:!!tc.checked }, ev:[{ at:nowIso, by:me, byName:myName, act:"request" }] };
       await env.DB.prepare("INSERT INTO svn_requests (id,email,status,data,created_at,updated_at) VALUES (?,?,'requested',?,?,?)").bind(id, me, JSON.stringify(d), nowIso, nowIso).run();
       const row = svnRow({ id, email:me, status:"requested", data:JSON.stringify(d), created_at:nowIso, updated_at:nowIso });
       const notify = await svnNotify(env, "request", row, myName, url.origin);
