@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121804;
+const APP_BUILD = 2026121806;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1209,6 +1209,10 @@ function avClean(a){
    권한자 목록은 deploy/svn.json { approvers:[email…] } 한 곳. 아래 값은 파일을 못 읽었을 때만 쓰는 비상용.
    [stated] 권한자 = 김정남 (yirang@vicgamestudios.com) */
 let SVN_APPROVERS = ["yirang@vicgamestudios.com"];
+/* 고를 수 있는 브랜치 — [stated] 2026-12-18 "브랜치는 svn://10.10.0.253/Project_R/tags/0.0.1375.280732_M11 이거만 선택할 수 있도록"
+   · "svn://10.10.0.253/Project_R/tags/ 폴더를 참조해서 진행" — 워커는 사내망(10.10.0.253)에 닿지 않아 tags 를 읽을 수 없다
+     → svn.json 의 branches 목록 한 곳에서 관리한다(새 태그가 생기면 거기에 한 줄 추가 + 배포). 아래는 비상용. */
+let SVN_BRANCHES = ["svn://10.10.0.253/Project_R/tags/0.0.1375.280732_M11"];
 let SVN_CFG_AT = 0;
 async function svnCfg(env, url){
   if(Date.now() - SVN_CFG_AT < 10*60*1000) return;
@@ -1217,6 +1221,7 @@ async function svnCfg(env, url){
     const r = await env.ASSETS.fetch(new Request(new URL("/svn.json", url).toString()));
     const c = r.ok ? await r.json() : null;
     if(c && Array.isArray(c.approvers) && c.approvers.length) SVN_APPROVERS = c.approvers.map(x=>String(x).trim().toLowerCase()).filter(Boolean);
+    if(c && Array.isArray(c.branches) && c.branches.length) SVN_BRANCHES = c.branches.map(x=>String(x).trim()).filter(Boolean);
   }catch(_){}
 }
 /* [stated] 2026-12-18 "신청 사유에 명확한 사유를 입력하지 않으면 승인 요청이 진행되지 않도록" — 서버(_worker.js)와 화면(svn.html)에 같은 규칙.
@@ -1261,9 +1266,23 @@ async function svnTrelloCheck(env, u){
   cardCachePut("svn:" + cid, out);
   return out;
 }
+/* 기록을 볼 수 있는 사람 — [stated] 2026-12-18 "관리자 외에는 기록은 아예 보이지 않게" → 권한자 + 보드 마스터·부관리자 */
+async function svnCanSeeHistory(env, email){ return svnIsApprover(email) || isAdmin(await effectiveRole(env, email)); }
 const svnIsApprover = email => SVN_APPROVERS.includes(String(email||"").toLowerCase());
 /* [stated] "사내 이메일로만 접속" — 로그인 자체가 COMPANY_DOMAIN 으로 막혀 있지만, 펫 토큰처럼 다른 길로 들어온 세션도 있으니 한 번 더 본다 */
 function svnDomainOk(env, email){ const dom = (env.COMPANY_DOMAIN || "").trim().toLowerCase(); return !dom || String(email||"").toLowerCase().split("@")[1] === dom; }
+/* 카카오워크를 누구에게 보냈는지(실패 포함)를 그 단계 기록에 남긴다 — 나중에 「알림이 갔었나?」를 확인할 수 있게.
+   상태는 건드리지 않고 data 만 고친다(쓰기 1건). 알림이 없던 단계(확인·커밋 후 재제한)는 쓰지 않는다. */
+async function svnSaveNotify(env, id, d, notify){
+  if(!notify || !Array.isArray(d.ev) || !d.ev.length) return null;
+  const last = d.ev[d.ev.length - 1];
+  last.kakao = notify.reason === "no-key" ? { off:true } : { to: notify.sent || [], fail: notify.failed || [] };
+  try{
+    await env.DB.prepare("UPDATE svn_requests SET data=? WHERE id=?").bind(JSON.stringify(d), id).run();
+    const now = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE id=?").bind(id).first();
+    return now ? svnRow(now) : null;
+  }catch(_){ return null; }
+}
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
@@ -1582,10 +1601,23 @@ async function handleApi(request, env, url, ctx){
   if(p === "/api/svn" && request.method === "GET"){
     if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
     await svnCfg(env, url);
-    const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
-    const rec = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') ORDER BY updated_at DESC LIMIT 40").all();
+    /* [stated] 2026-12-18 "히스토리에서 지난 기록 확인할 때 브랜치, 트렐로, 메시지, 사유 등이 지워지지 않고 기록되어 있었으면"
+       → 행은 지우지 않는다(DELETE 없음). 종료된 기록은 40건씩 **더 보기**(?before=<updated_at>)로 끝까지 넘겨 본다.
+       ?hist=1 이면 진행 중 목록은 빼고 기록만 준다(더 보기 전용 — 읽는 행을 줄인다). */
     const rows = r => (r && r.results || []).map(svnRow).filter(Boolean);
-    return json({ ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email) }, approvers: SVN_APPROVERS, active: rows(act), recent: rows(rec), at: new Date().toISOString() });
+    const before = String(url.searchParams.get("before") || "");
+    const histOnly = url.searchParams.get("hist") === "1";
+    const canHist = await svnCanSeeHistory(env, user.email);
+    if(histOnly && !canHist) return json({ error:"forbidden", reason:"history-admin-only" }, 403);
+    const rec = !canHist ? { results:[] } : before
+      ? await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') AND updated_at < ? ORDER BY updated_at DESC LIMIT 41").bind(before).all()
+      : await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') ORDER BY updated_at DESC LIMIT 41").all();
+    const recent = rows(rec), recentMore = recent.length > 40; if(recentMore) recent.length = 40;
+    if(histOnly) return json({ ok:true, recent, recentMore });
+    const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
+    const out = { ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email), history: canHist }, approvers: SVN_APPROVERS, branches: SVN_BRANCHES, active: rows(act), at: new Date().toISOString() };
+    if(canHist){ out.recent = recent; out.recentMore = recentMore; }
+    return json(out);
   }
   if(p === "/api/svn/card" && request.method === "GET"){
     if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
@@ -1604,6 +1636,7 @@ async function handleApi(request, env, url, ctx){
     if(action === "request"){
       const branch = clip(b.branch, 200), reason = clip(b.reason, 500);
       if(!branch) return json({ error:"branch required", reason:"branch" }, 400);
+      if(!SVN_BRANCHES.includes(branch)) return json({ error:"branch not allowed", reason:"branch-not-allowed" }, 400);
       if(!reason) return json({ error:"reason required", reason:"reason" }, 400);
       { const why = svnReasonProblem(reason, branch); if(why) return json({ error:"reason unclear", reason:"reason-unclear", detail:why }, 400); }
       const tUrl = clip(b.trello, 300);
@@ -1617,7 +1650,8 @@ async function handleApi(request, env, url, ctx){
       await env.DB.prepare("INSERT INTO svn_requests (id,email,status,data,created_at,updated_at) VALUES (?,?,'requested',?,?,?)").bind(id, me, JSON.stringify(d), nowIso, nowIso).run();
       const row = svnRow({ id, email:me, status:"requested", data:JSON.stringify(d), created_at:nowIso, updated_at:nowIso });
       const notify = await svnNotify(env, "request", row, myName, url.origin);
-      return json({ ok:true, item: row, notify });
+      const row2 = await svnSaveNotify(env, id, d, notify) || row;
+      return json({ ok:true, item: row2, notify });
     }
 
     const id = String(b && b.id || "");
@@ -1654,7 +1688,8 @@ async function handleApi(request, env, url, ctx){
     /* relock 을 「커밋 완료」 전에(승인 완료 상태에서) 걸면 신청자는 모른다 → 그때만 신청자에게 알린다 */
     const kind = (action === "relock" && prevStatus === "approved") ? "relockEarly" : action;
     const notify = await svnNotify(env, kind, row, myName, url.origin, note);
-    return json({ ok:true, item: row, notify });
+    const row2 = await svnSaveNotify(env, id, d, notify) || row;
+    return json({ ok:true, item: row2, notify });
   }
   if(p === "/api/visits" && request.method === "GET"){
     if(!isAdmin(await effectiveRole(env, user.email))) return json({ error:"forbidden" }, 403);

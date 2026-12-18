@@ -55,6 +55,30 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tools input[type=search]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
 .tools label{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;white-space:nowrap;cursor:pointer}
 .tree{flex:1;min-height:0;overflow:auto;padding:6px 8px 40px}
+.lh{font-size:14px;margin:0;white-space:nowrap}
+.lh .n{color:var(--muted);font-weight:400}
+.lhs{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cards{flex:1;min-height:0;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-content:start}
+.rq{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.rq:hover{border-color:var(--accent)}
+.rq.mine{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+.rq.todo{border-color:color-mix(in srgb,var(--s-req) 65%,transparent)}
+.rq .hd{display:flex;align-items:center;gap:9px}
+.rq .hd .av{width:32px;height:32px;border-radius:50%;background:var(--panel2) center/cover no-repeat;border:1px solid var(--line);flex:0 0 auto}
+.rq .hd .who{min-width:0;flex:1}
+.rq .hd .who b{font-size:14px}
+.rq .hd .who .dp2{display:block;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq .dots{display:flex;gap:3px}
+.rq .dots i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.rq .dots i.on{background:var(--s-cur,var(--accent))}
+.rq .f{display:grid;grid-template-columns:44px 1fr;gap:6px;font-size:12.5px;line-height:1.5}
+.rq .f .lb{color:var(--muted);font-size:11.5px}
+.rq .f .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.rq .f a{color:var(--accent);word-break:break-all}
+.rq .f .rs2{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.rq .tm{color:var(--muted);font-size:11px}
+.rq .todo2{font-size:12.5px;font-weight:700;color:var(--s-req)}
+.cards .empty{grid-column:1/-1;text-align:center;padding:60px 20px;font-size:13px}
 
 /* 부서 줄 · 사람 줄 */
 .dp{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;user-select:none;font-weight:600;font-size:12.5px}
@@ -97,7 +121,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .card .tm{color:var(--muted);font-size:11px;margin-top:4px}
 .card .todo{margin-top:6px;font-size:12px;font-weight:700;color:var(--s-req)}
 .empty{color:var(--muted);font-size:12px;padding:10px 2px}
-.rec{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;font-size:12px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.rec{display:block;font-size:12px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.rec .r1{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.rec .r1 .t{margin-left:auto}
+.rec .st{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+.rec .st.rejected{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,transparent)}
+.rec .ln{display:grid;grid-template-columns:44px 1fr;gap:6px;line-height:1.5;word-break:break-all}
+.rec .ln .lb{color:var(--muted);font-size:11px}
+.rec .ln a{color:var(--accent)}
+.rec .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.hq{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 9px;margin-bottom:4px}
 .rec:hover{background:var(--bg)}
 .rec .k{font-weight:700}
 .rec .b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -123,6 +156,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .steps .s.cur.approved{background:var(--s-ok)} .steps .s.cur.committed{background:var(--s-done)} .steps .s.cur.locked{background:var(--s-lock)}
 .frm{display:grid;grid-template-columns:70px 1fr;gap:8px 10px;align-items:start}
 .frm label{color:var(--muted);font-size:12px;padding-top:6px}
+.frm select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.frm select.err{border-color:var(--bad)}
+body.nohist .main{grid-template-columns:1fr}
+body.nohist .right{display:none}
 .frm input,.frm textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
 .frm textarea{min-height:70px;resize:vertical}
 .rhint{font-size:11.5px;color:var(--muted);margin-top:4px}
@@ -146,6 +183,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .log .h{font-size:11.5px;color:var(--muted);margin-bottom:4px}
 .log .ln{display:grid;grid-template-columns:92px 1fr;gap:8px;font-size:12px;padding:2px 0}
 .log .ln .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .kk{font-size:11px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:12.5px;z-index:80;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none;max-width:min(640px,90vw)}
 .toast.show{display:block}
 .toast.bad{border-color:var(--bad)}
@@ -168,11 +206,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 <div class="main" id="main">
   <div class="left">
     <div class="tools">
-      <input type="search" id="q" placeholder="이름·부서 검색 (초성 가능: ㄱㅈㄴ)">
-      <label><input type="checkbox" id="onlyAct"> 진행 중만</label>
-      <button class="btn sm" id="meBtn" title="내 이름으로 이동">🙋 내 이름</button>
+      <h2 class="lh">진행 중 <span class="n" id="actN"></span></h2>
+      <span class="lhs" id="lhs">카드는 커밋 제한이 다시 걸리면 사라집니다</span>
+      <span style="flex:1"></span>
+      <button class="btn pri" id="newBtn">🔓 커밋 제한 해제 신청</button>
     </div>
-    <div class="tree" id="tree"><div class="empty">조직도를 불러오는 중…</div></div>
+    <div class="cards" id="cards"><div class="empty">불러오는 중…</div></div>
   </div>
   <div class="right" id="right"></div>
 </div>
@@ -227,6 +266,11 @@ const ACT_NAME = { request:"승인 요청", cancel:"요청 취소", ack:"확인 
 const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
 
 let ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
+/* 기록: RECENT = 폴링으로 받는 최근 40건, OLDER = 「더 보기」로 받은 그 이전. 화면은 둘을 합쳐 보여 준다 */
+let OLDER = [], REC_MORE = false, OLDER_MORE = null, PREFILL = null, BRANCHES = [], CAN_HIST = false;
+const allRec = () => { const seen=new Set(), out=[]; for(const r of RECENT.concat(OLDER)) if(r && !seen.has(r.id)){ seen.add(r.id); out.push(r); }
+  return out.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))); };
+const recById = id => ACTIVE_LIST.find(x=>x.id===id) || RECENT.find(x=>x.id===id) || OLDER.find(x=>x.id===id) || null;
 let USERS_BY_EMAIL = {}, OPEN = new Set(), OPEN_INIT = false;
 
 function toast(t, bad){ const el=$("#toast"); el.textContent=t; el.className="toast show"+(bad?" bad":""); clearTimeout(toast._t); toast._t=setTimeout(()=>el.className="toast", bad?6500:3500); }
@@ -255,9 +299,16 @@ async function loadState(quiet){
   if(r.status===403){ wall("회사 계정으로만 사용할 수 있습니다."); return false; }
   if(!r.ok){ if(!quiet) toast("불러오지 못했습니다: "+r.status,true); setSync(false); return false; }
   const j=await r.json();
-  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[];
+  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; REC_MORE=!!j.recentMore; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
   LOADED_AT=Date.now(); setSync(true);
   return true;
+}
+/* 이전 기록 40건 더 — 화면에 있는 가장 오래된 기록 이전부터 */
+async function loadOlder(){
+  const all=allRec(); const last=all[all.length-1]; if(!last) return;
+  try{ const r=await fetch("/api/svn?hist=1&before="+encodeURIComponent(last.updatedAt),{credentials:"same-origin"}); if(!r.ok){ toast("이전 기록을 불러오지 못했습니다: "+r.status,true); return; }
+    const j=await r.json(); OLDER=OLDER.concat(j.recent||[]); OLDER_MORE=!!j.recentMore; }
+  catch(_){ toast("이전 기록을 불러오지 못했습니다 — 다시 눌러 주세요",true); }
 }
 function setSync(ok){ const c=$("#syncChip"); c.textContent = ok ? "갱신 "+new Date().toTimeString().slice(0,5) : "⚠ 갱신 실패"; c.style.color = ok ? "" : "var(--bad)"; }
 
@@ -284,77 +335,64 @@ function buildTree(){
   return { byId, kids, usersBy };
 }
 let TREE=null;
-function renderTree(){
-  if(!TREE) TREE=buildTree();
-  const q=$("#q").value.trim(), only=$("#onlyAct").checked;
-  const myEmail=String(ME.email).toLowerCase(), appr=isAppr(myEmail);
-  /* 처음 한 번: 내 부서 경로 + 진행 중 요청이 있는 부서 경로를 펼친다 */
-  if(!OPEN_INIT){
-    const openPath = deptName => { let d=(ORG.depts||[]).find(x=>x.name===deptName); while(d){ OPEN.add(d.id); d=TREE.byId[d.parentId]; } };
-    const me=userOf(myEmail); if(me) openPath(me.dept);
-    ACTIVE_LIST.forEach(r=>{ const u=userOf(r.email); if(u) openPath(u.dept); });
-    (TREE.kids[""]||[]).forEach(d=>OPEN.add(d.id));
-    OPEN_INIT=true;
-  }
-  const filtering = !!q || only;
-  const memberOk = u => (!only || activeOf(u.email)) && hit(q, u.name, u.dept, u.resp, u.position, u.email);
-  function countIn(d){ let n=(TREE.usersBy[d.name]||[]).filter(memberOk).length; (TREE.kids[d.id]||[]).forEach(k=>n+=countIn(k)); return n; }
-  function actIn(d){ let n=(TREE.usersBy[d.name]||[]).filter(u=>activeOf(u.email)).length; (TREE.kids[d.id]||[]).forEach(k=>n+=actIn(k)); return n; }
-  function member(u){
-    const em=String(u.email||"").toLowerCase(), a=activeOf(em), mine=em===myEmail;
-    const cls = mine ? "me" : (appr && a ? "click" : "");
-    const st = a ? a.status : "locked";
-    const info = a ? `<span title="${E(a.branch)}">🌿 ${E(a.branch)}</span>` : E([u.resp,u.position].filter(Boolean).join(" · "));
-    return `<div class="mb ${cls}${!em?" dim":""}" data-em="${E(em)}" ${mine?'title="눌러서 커밋 제한 해제를 요청합니다"':""}>
-      <span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
-      <span class="nm">${E(u.name)}${mine?'<span class="metag">나</span>':""}${isAppr(em)?' <small>🛡 권한자</small>':""}</span>
-      <span class="info">${info}</span>
-      ${badge(st)}</div>`;
-  }
-  function dept(d, depth){
-    const cnt=countIn(d); if(filtering && !cnt) return "";
-    const open = filtering || OPEN.has(d.id);
-    const act=actIn(d);
-    const mem=(TREE.usersBy[d.name]||[]).filter(memberOk);
-    const sub=(TREE.kids[d.id]||[]).map(k=>dept(k,depth+1)).join("");
-    return `<div class="dp" data-dp="${E(d.id)}"><span class="tw">${open?"▼":"▶"}</span>${E(d.name)} <span class="n">${cnt}</span>${act?`<span class="act">진행 ${act}</span>`:""}</div>`
-      + (open ? `<div class="kids">${mem.map(member).join("")}${sub}</div>` : "");
-  }
-  let html=(TREE.kids[""]||[]).map(d=>dept(d,0)).join("");
-  /* 명부의 부서 뼈대에 안 걸린 사람(새 부서) — 사라지지 않게 따로 */
-  const known=new Set((ORG.depts||[]).map(d=>d.name));
-  const orphan=(ORG.users||[]).filter(u=>!known.has(u.dept)).filter(memberOk);
-  if(orphan.length) html+=`<div class="dp"><span class="tw">▼</span>부서 미배치 <span class="n">${orphan.length}</span></div><div class="kids">${orphan.map(member).join("")}</div>`;
-  /* 명부에 아예 없는 사람의 진행 중 요청(새로 온 사람 등) */
-  const ghost=ACTIVE_LIST.filter(r=>!userOf(r.email)).filter(r=>hit(q,r.name,r.dept,r.email));
-  if(ghost.length) html+=`<div class="dp"><span class="tw">▼</span>명부에 없는 사람 <span class="n">${ghost.length}</span></div><div class="kids">${ghost.map(r=>member({name:r.name||r.email,email:r.email,dept:r.dept})).join("")}</div>`;
-  /* 나 자신이 명부에 없으면 맨 위에 내 줄을 따로 */
-  if(!userOf(myEmail) && !activeOf(myEmail)) html=`<div class="kids" style="border:0;margin:0 0 6px;padding:0">${member({name:ME.name||myEmail,email:myEmail,resp:"명부에 아직 없음"})}</div>`+html;
-  $("#tree").innerHTML = html || `<div class="empty">찾는 사람이 없습니다.</div>`;
+/* 진행 중 카드 — 신청하면 생기고, 권한자가 다시 커밋 제한하면(또는 취소·반려) 사라져 오른쪽 기록으로 간다.
+   [stated] 2026-12-18 "조직도 날리고 … 신청한 유저의 카드가 생성되고, 커밋 완료해서 다시 커밋 제한이 걸리면 카드 목록에서 사라지고 히스토리화" */
+function todoFor(r){
+  const appr=isAppr(ME.email), mine=r.email===String(ME.email).toLowerCase();
+  if(appr){ if(r.status==="requested") return "👉 확인 후 SVN 에서 제한을 풀어 주세요"; if(r.status==="reviewing") return "👉 SVN 에서 제한을 풀고 「해제 완료」"; if(r.status==="committed") return "👉 SVN 에서 다시 제한하고 「커밋 제한 완료」"; }
+  if(mine && r.status==="approved") return "👉 커밋 후 「커밋 완료」를 눌러 주세요";
+  return "";
+}
+function renderCards(){
+  const appr=isAppr(ME.email), me=String(ME.email).toLowerCase();
+  /* 순서: 내가 할 일 → 내 요청 → 오래된 순 */
+  const rank = r => (todoFor(r)?0:1)*2 + (r.email===me?0:1);
+  const list=[...ACTIVE_LIST].sort((a,b)=>rank(a)-rank(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  const COL={requested:"var(--s-req)",reviewing:"var(--s-rev)",approved:"var(--s-ok)",committed:"var(--s-done)"};
+  $("#actN").textContent=ACTIVE_LIST.length+"건";
+  $("#cards").innerHTML = list.map(r=>{
+    const u=userOf(r.email)||{}, t=todoFor(r), ci=ORDER.indexOf(r.status);
+    const notes=(r.ev||[]).filter(e=>e.note), last=notes[notes.length-1];
+    return `<div class="rq${r.email===me?" mine":""}${t?" todo":""}" data-id="${E(r.id)}" style="--s-cur:${COL[r.status]}">
+      <div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
+        <span class="who"><b>${E(r.name||nameOf(r.email))}</b>${r.email===me?' <span class="metag">나</span>':""}<span class="dp2">${E(r.dept||u.dept||"")}</span></span>${badge(r.status)}</div>
+      <div class="dots">${ORDER.slice(0,4).map((s,i)=>`<i class="${i<=ci?"on":""}" title="${ST[s].k}"></i>`).join("")}</div>
+      <div class="f"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
+      ${r.trello&&r.trello.url?`<div class="f"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
+      <div class="f"><span class="lb">사유</span><span class="rs2">${E(r.reason)}</span></div>
+      ${last?`<div class="f"><span class="lb">메시지</span><span>${E(last.byName||last.by)}: ${E(last.note)}</span></div>`:""}
+      <div class="tm">신청 ${fmt(r.createdAt)} · 마지막 변경 ${ago(r.updatedAt)}</div>
+      ${t?`<div class="todo2">${t}</div>`:""}</div>`; }).join("")
+    || `<div class="empty">진행 중인 요청이 없습니다 — 모두 커밋 제한 상태입니다.<br><br>머지를 위해 커밋이 필요하면 위 <b>「🔓 커밋 제한 해제 신청」</b>을 누르세요.</div>`;
+  /* 신청 버튼 — 내 요청이 진행 중이면 그 요청 보기로 */
+  const mine=activeOf(me), nb=$("#newBtn");
+  nb.textContent = mine ? `📄 내 요청 보기 (${ST[mine.status].k})` : "🔓 커밋 제한 해제 신청";
+  nb.className = mine ? "btn" : "btn pri";
 }
 function renderRight(){
-  const appr=isAppr(ME.email);
-  const todoFor = r => {
-    if(appr){ if(r.status==="requested") return "👉 확인 후 SVN 에서 제한을 풀어 주세요"; if(r.status==="reviewing") return "👉 SVN 에서 제한을 풀고 「해제 완료」"; if(r.status==="committed") return "👉 SVN 에서 다시 제한하고 「커밋 제한」"; }
-    if(r.email===String(ME.email).toLowerCase() && r.status==="approved") return "👉 커밋 후 「커밋 완료」를 눌러 주세요";
-    return "";
-  };
-  /* 권한자는 「내가 할 일」이 있는 것부터 */
-  const pri = r => appr ? ({requested:0,committed:1,reviewing:2,approved:3}[r.status]) : 0;
-  const list=[...ACTIVE_LIST].sort((a,b)=>pri(a)-pri(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
-  const cards=list.map(r=>{ const t=todoFor(r);
-    return `<div class="card" data-id="${E(r.id)}"><div class="r1">${badge(r.status)}<span class="nm">${E(r.name||nameOf(r.email))}</span><span class="dpn">${E(r.dept)}</span></div>
-      <div class="br">🌿 ${E(r.branch)}</div>${r.trello&&r.trello.url?`<div class="tl">📋 <a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}${r.reason?`<div class="rs">${E(r.reason)}</div>`:""}
-      <div class="tm">신청 ${fmt(r.createdAt)} · 마지막 변경 ${ago(r.updatedAt)}</div>${t?`<div class="todo">${t}</div>`:""}</div>`; }).join("");
-  const recs=RECENT.map(r=>{ const last=r.ev[r.ev.length-1]||{};
-    return `<div class="rec" data-id="${E(r.id)}"><span class="k">${E(r.name||nameOf(r.email))}</span><span class="b">${E(r.branch)}</span><span class="t">${fmt(r.updatedAt)}</span>
-      <span class="e">${E(END_NAME[r.status]||r.status)}${last.byName?` · ${E(last.byName)}`:""}${last.note?` — ${E(last.note)}`:""}</span></div>`; }).join("");
-  $("#right").innerHTML = `<div class="sec"><h3>진행 중 <span class="n">${ACTIVE_LIST.length}건</span></h3>${cards||'<div class="empty">진행 중인 요청이 없습니다. 모두 커밋 제한 상태입니다.</div>'}</div>
-    <div class="sec"><h3>최근 기록 <span class="n">최근 ${RECENT.length}건</span></h3>${recs||'<div class="empty">아직 기록이 없습니다.</div>'}</div>`;
+  document.body.classList.toggle("nohist", !CAN_HIST);
+  if(!CAN_HIST){ $("#right").innerHTML=""; return; }
+  const hq=($("#hq")||{}).value||"";
+  const notesOf = r => (r.ev||[]).filter(e=>e.note).map(e=>e.note);
+  const all=allRec(), shown=all.filter(r=>hit(hq, r.name, nameOf(r.email), r.dept, r.branch, r.reason, r.trello&&r.trello.name, r.trello&&r.trello.url, ...notesOf(r)));
+  const recs=shown.map(r=>{ const notes=(r.ev||[]).filter(e=>e.note);
+    return `<div class="rec" data-id="${E(r.id)}">
+      <div class="r1"><span class="k">${E(r.name||nameOf(r.email))}</span><span class="st ${r.status}">${E(END_NAME[r.status]||r.status)}</span><span class="t">${fmt(r.createdAt)} → ${fmt(r.updatedAt)}</span></div>
+      <div class="ln"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
+      ${r.trello&&r.trello.url?`<div class="ln"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
+      <div class="ln"><span class="lb">사유</span><span>${E(r.reason)}</span></div>
+      ${notes.map(e=>`<div class="ln"><span class="lb">메시지</span><span>${E(e.byName||e.by)}: ${E(e.note)}</span></div>`).join("")}
+    </div>`; }).join("");
+  const moreBtn = (OLDER_MORE===null ? REC_MORE : OLDER_MORE) && !hq ? `<button class="btn sm" id="moreRec" style="width:100%;justify-content:center;margin-top:8px">이전 기록 더 보기</button>` : "";
+  const hqFocus = document.activeElement && document.activeElement.id==="hq", pos = hqFocus ? document.activeElement.selectionStart : 0;
+  $("#right").innerHTML = `<div class="sec"><h3>기록 <span class="n">${hq?`${shown.length} / `:""}${all.length}건${(OLDER_MORE===null?REC_MORE:OLDER_MORE)?"+":""}</span></h3>
+    <input type="search" id="hq" class="hq" placeholder="기록 검색 — 이름·브랜치·트렐로·사유·메시지" value="${E(hq)}">
+    ${recs||`<div class="empty">${hq?"찾는 기록이 없습니다"+((OLDER_MORE===null?REC_MORE:OLDER_MORE)?" — 더 오래된 기록은 검색을 지우고 「더 보기」로 불러와 주세요":""):"아직 기록이 없습니다."}</div>`}${moreBtn}</div>`;
+  if(hqFocus){ const h=$("#hq"); h.focus(); try{ h.setSelectionRange(pos,pos); }catch(_){} }
 }
 /* 팝업이 열려 있으면 **상태가 바뀌었을 때만** 다시 그린다 — 입력 중인 칸의 커서를 빼앗지 않게 */
-function popStatus(){ const r = POP.id ? (ACTIVE_LIST.find(x=>x.id===POP.id)||RECENT.find(x=>x.id===POP.id)) : activeOf(POP.email); return r ? r.status+"|"+r.id : "none"; }
-function renderAll(){ renderTop(); renderTree(); renderRight();
+function popStatus(){ const r = POP.id ? recById(POP.id) : activeOf(POP.email); return r ? r.status+"|"+r.id : "none"; }
+function renderAll(){ renderTop(); renderCards(); renderRight();
   if($("#mask").classList.contains("show") && POP.email && popStatus()!==POP.sig) openPop(POP.email, POP.id || (activeOf(POP.email)||{}).id, true); }
 
 /* ───── 팝업 ───── */
@@ -366,30 +404,34 @@ function steps(status){
 }
 function logHtml(r){
   if(!r||!r.ev||!r.ev.length) return "";
-  return `<div class="log"><div class="h">진행 기록</div>${r.ev.map(e=>`<div class="ln"><span class="t">${fmt(e.at)}</span><span>${E(e.byName||e.by)} · <b>${E(ACT_NAME[e.act]||e.act)}</b>${e.note?` — ${E(e.note)}`:""}</span></div>`).join("")}</div>`;
+  const kk = e => !e.kakao ? "" : e.kakao.off ? `<div class="kk">카카오워크 꺼짐(봇 키 없음)</div>`
+    : `<div class="kk">${(e.kakao.to||[]).length?`카카오워크 → ${E(e.kakao.to.join(", "))}`:""}${(e.kakao.fail||[]).length?` <span style="color:var(--bad)">⚠ 전달 실패: ${E(e.kakao.fail.join(", "))}</span>`:""}</div>`;
+  return `<div class="log"><div class="h">진행 기록</div>${r.ev.map(e=>`<div class="ln"><span class="t">${fmt(e.at)}</span><span>${E(e.byName||e.by)} · <b>${E(ACT_NAME[e.act]||e.act)}</b>${e.note?` — 💬 ${E(e.note)}`:""}${kk(e)}</span></div>`).join("")}</div>`;
 }
 function openPop(email, id, keep){
   email=String(email||"").toLowerCase();
-  const r = id ? (ACTIVE_LIST.find(x=>x.id===id) || RECENT.find(x=>x.id===id)) : activeOf(email);
+  const r = id ? recById(id) : activeOf(email);
   const u = userOf(email) || (r?{name:r.name,dept:r.dept,email}:{name:email===String(ME.email).toLowerCase()?ME.name:email,email});
   const mine = email===String(ME.email).toLowerCase(), appr=isAppr(ME.email);
   const status = r ? r.status : "locked";
   const live = r && ACTIVE.has(r.status);
-  const keepVals = keep ? { br:($("#fBranch")||{}).value, tr:($("#fTrello")||{}).value, rs:($("#fReason")||{}).value, nt:($("#fNote")||{}).value } : {};
+  const keepVals = keep ? { br:($("#fBranch")||{}).value, tr:($("#fTrello")||{}).value, rs:($("#fReason")||{}).value, nt:($("#fNote")||{}).value } : (PREFILL || {});
+  PREFILL = null;
   POP={ email, id: r ? r.id : null, sig: r ? r.status+"|"+r.id : "none" };
   let body="", acts="";
   const kv = r ? `<div class="kv"><span class="k">브랜치</span><span class="v mono">${E(r.branch)}</span>${trelloKv(r)}<span class="k">사유</span><span class="v">${E(r.reason)}</span><span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span></div>` : "";
-  if(!live && mine){
-    /* 새 신청 */
+  if(!live && mine && !id){
+    /* 새 신청 (지난 기록을 눌러 연 것은 아래 「기록 보기」로 간다 — 내 기록도 브랜치·트렐로·사유가 보여야 한다) */
     body = `<div class="msg">지금 <b>커밋 제한</b> 상태입니다. 브랜치·트렐로 카드·사유를 적어 요청하면 권한자(<b>${E(APPROVERS.map(nameOf).join(", "))}</b>)에게 카카오워크로 알림이 갑니다.</div>
-      <div class="frm"><label for="fBranch">브랜치</label><input id="fBranch" maxlength="200" placeholder="예: branches/M12 → trunk" value="${E(keepVals.br||"")}">
+      <div class="frm"><label for="fBranch">브랜치</label><select id="fBranch">${BRANCHES.length>1?'<option value="">— 브랜치를 고르세요 —</option>':""}${BRANCHES.map(b=>`<option value="${E(b)}" ${(keepVals.br===b||BRANCHES.length===1)?"selected":""}>${E(b)}</option>`).join("")}</select>
       <label for="fTrello">트렐로</label><div><input id="fTrello" maxlength="300" placeholder="https://trello.com/c/… (이 머지에 해당하는 카드 주소)" value="${E(keepVals.tr||"")}"><div class="rhint" id="tHint"></div></div>
       <label for="fReason">사유</label><div><textarea id="fReason" maxlength="500" placeholder="무엇을, 왜 머지하는지 (예: M12 전투 분기 시스템 머지 — 충돌 3건 정리 포함)">${E(keepVals.rs||"")}</textarea><div class="rhint" id="rHint"></div></div></div>`
-      + (r && !ACTIVE.has(r.status) ? logHtml(r) : "");
+      ;
     acts = `<button class="btn ghost" data-a="close">닫기</button><button class="btn pri" data-a="request">🔓 승인 요청</button>`;
   } else if(!live){
-    body = r ? `<div class="msg">${E(END_NAME[r.status]||"종료")}된 요청입니다.</div>${kv}${logHtml(r)}` : `<div class="msg">진행 중인 요청이 없습니다 — <b>커밋 제한</b> 상태입니다.</div>`;
-    acts = `<button class="btn ghost" data-a="close">닫기</button>`;
+    const endKv = r ? kv.replace(`<span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span>`, `<span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span><span class="k">종료</span><span class="v">${fmt(r.updatedAt)} · ${E(END_NAME[r.status]||r.status)}</span>`) : "";
+    body = r ? `<div class="msg">${E(END_NAME[r.status]||"종료")}된 요청입니다. 기록은 지워지지 않습니다.</div>${endKv}${logHtml(r)}` : `<div class="msg">진행 중인 요청이 없습니다 — <b>커밋 제한</b> 상태입니다.</div>`;
+    acts = `<button class="btn ghost" data-a="close">닫기</button>` + (r && mine && !activeOf(ME.email) ? `<button class="btn" data-a="reuse" title="이 기록의 브랜치·트렐로·사유를 채운 새 신청 창을 엽니다">↻ 이 내용으로 다시 신청</button>` : "");
   } else {
     const who = mine ? "me" : (appr ? "appr" : "other");
     const M = {
@@ -467,6 +509,7 @@ async function doAction(a, btn){
   if(a==="request"){
     const br=$("#fBranch"), rs=$("#fReason"); br.classList.remove("err"); rs.classList.remove("err");
     body.branch=br.value.trim(); body.reason=rs.value.trim();
+    if(!body.branch || !BRANCHES.includes(body.branch)){ br.classList.add("err"); br.focus(); toast("브랜치를 골라 주세요",true); return; }
     if(!body.branch){ br.classList.add("err"); br.focus(); toast("브랜치를 적어 주세요",true); return; }
     { const tr=$("#fTrello"); tr.classList.remove("err"); body.trello=tr.value.trim();
       if(!body.trello || !TRELLO_RE.test(body.trello)){ tr.classList.add("err"); tr.focus(); toast(body.trello?TRELLO_MSG["trello-bad"]:"트렐로 카드 주소를 넣어 주세요",true); return; }
@@ -485,7 +528,7 @@ async function doAction(a, btn){
   if(r.status===401){ loginWall(); return; }
   if(!r.ok){
     if(/^trello-/.test(j.reason||"")){ const tr=$("#fTrello"); if(tr){ tr.classList.add("err"); } }
-    const why = TRELLO_MSG[j.reason] ? TRELLO_MSG[j.reason] : j.reason==="reason-unclear" ? (REASON_MSG[j.detail]||"사유를 구체적으로 적어 주세요")
+    const why = j.reason==="branch-not-allowed" ? "고를 수 있는 브랜치가 바뀌었습니다 — 새로고침 후 다시 골라 주세요" : TRELLO_MSG[j.reason] ? TRELLO_MSG[j.reason] : j.reason==="reason-unclear" ? (REASON_MSG[j.detail]||"사유를 구체적으로 적어 주세요")
               : j.reason==="active" ? "이미 진행 중인 요청이 있습니다"
               : j.reason==="state"  ? "그 사이 상태가 바뀌었습니다 — 최신 상태로 다시 보여 드립니다"
               : j.reason==="not-approver" ? "권한자만 할 수 있습니다"
@@ -500,7 +543,7 @@ async function doAction(a, btn){
   toast("✔ "+ACT_NAME[a]+tail, !!(n && (n.reason || (n.failed&&n.failed.length))));
   await loadState(true);
   const keepId = j.item && ACTIVE.has(j.item.status) ? j.item.id : null;
-  renderTop(); renderTree(); renderRight();
+  renderTop(); renderCards(); renderRight();
   if(keepId) openPop(j.item.email, keepId); else closePop();
 }
 
@@ -521,24 +564,23 @@ function loginWall(msg){
 
 /* ───── 이벤트 ───── */
 function bind(){
-  $("#tree").addEventListener("click",e=>{
-    const dp=e.target.closest(".dp[data-dp]"); if(dp){ const id=dp.dataset.dp; OPEN.has(id)?OPEN.delete(id):OPEN.add(id); renderTree(); return; }
-    const mb=e.target.closest(".mb"); if(!mb) return;
-    const em=mb.dataset.em; if(!em) return;
-    if(em===String(ME.email).toLowerCase()) return openPop(em);
-    const a=activeOf(em); if(a && isAppr(ME.email)) return openPop(em,a.id);
-    if(a) return openPop(em,a.id);   // 다른 사람: 읽기만
+  $("#cards").addEventListener("click",e=>{
+    if(e.target.closest("a")) return;
+    const c=e.target.closest(".rq[data-id]"); if(!c) return;
+    const r=recById(c.dataset.id); if(r) openPop(r.email,r.id);
   });
-  $("#right").addEventListener("click",e=>{ const c=e.target.closest("[data-id]"); if(!c) return;
-    const r=ACTIVE_LIST.find(x=>x.id===c.dataset.id)||RECENT.find(x=>x.id===c.dataset.id); if(r) openPop(r.email,r.id); });
+  $("#newBtn").onclick=()=>{ const m=activeOf(ME.email); if(m) openPop(ME.email,m.id); else openPop(ME.email); };
+  $("#right").addEventListener("click",async e=>{
+    if(e.target.closest("a") || e.target.id==="hq") return;
+    if(e.target.id==="moreRec"){ e.target.disabled=true; e.target.textContent="불러오는 중…"; await loadOlder(); renderRight(); return; }
+    const c=e.target.closest("[data-id]"); if(!c) return;
+    const r=recById(c.dataset.id); if(r) openPop(r.email,r.id); });
+  let hqT; $("#right").addEventListener("input",e=>{ if(e.target.id!=="hq") return; clearTimeout(hqT); hqT=setTimeout(renderRight,150); });
   $("#pop").addEventListener("input",e=>{ e.target.classList.remove("err"); e.target.style.borderColor=""; if(e.target.id==="fReason"||e.target.id==="fBranch") paintReasonHint(); if(e.target.id==="fTrello") paintTrelloHint(); });
-  $("#pop").addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a; if(a==="close") return closePop(); doAction(a,b); });
+  $("#pop").addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a; if(a==="close") return closePop();
+    if(a==="reuse"){ const r=recById(POP.id); if(r){ PREFILL={ br:r.branch, tr:(r.trello&&r.trello.url)||"", rs:r.reason }; openPop(ME.email); } return; } doAction(a,b); });
   $("#mask").addEventListener("mousedown",e=>{ if(e.target.id==="mask") closePop(); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePop(); });
-  let qt; $("#q").addEventListener("input",()=>{ clearTimeout(qt); qt=setTimeout(renderTree,120); });
-  $("#onlyAct").addEventListener("change",renderTree);
-  $("#meBtn").onclick=()=>{ $("#q").value=""; $("#onlyAct").checked=false; renderTree();
-    const el=document.querySelector(".mb.me"); if(el){ el.scrollIntoView({block:"center",behavior:"smooth"}); el.animate([{outlineWidth:"3px"},{outlineWidth:"1px"}],{duration:900}); } };
   $("#refreshBtn").onclick=async()=>{ if(await loadState()) renderAll(); };
   $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_svn_theme",l?"light":"dark"); }catch(_){} };
 }
