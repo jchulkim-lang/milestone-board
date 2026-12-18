@@ -509,14 +509,26 @@ function paintRelayChip(){
   if(!BUSY) document.querySelectorAll("#pop [data-relay-need]").forEach(x=>{ x.disabled = RELAY.st!=="ok"; });
 }
 /* 화이트리스트 반영 → 서버에 보낼 relay 기록을 돌려준다. 실패하면 null (토스트로 이유를 알린다) */
-async function relayApply(a, r){
+async function relayApply(a, r, btn){
   const user = svnIdOf(r.email);
   if(a==="relock" && r.svn && r.svn.already)        // 원래 명단에 있던 사람 — 건드리지 않는다
     return { mode:"auto", ok:true, user, already:true };
+  /* ⚠ Authz Manager 저장이 오래 걸릴 수 있다(2026-12-18 실측: 버튼이 멈춘 것처럼 보임) → 진행 표시 + 넉넉한 대기,
+     응답이 끝내 안 오면 명단을 다시 읽어 원하는 결과가 이미 됐는지로 판단한다 */
+  const t0=Date.now(), tick = btn ? setInterval(()=>{ btn.textContent=`⏳ SVN 반영 중… ${Math.round((Date.now()-t0)/1000)}초`; }, 500) : null;
+  if(btn) btn.textContent="⏳ SVN 반영 중…";
   let res;
   try{ res = await relayFetch("/whitelist", { method:"POST", headers:{ "content-type":"application/json" },
-         body: JSON.stringify({ action: a==="unlock"?"add":"remove", user, by: ME.email, req: r.id }) }, 25000); }
-  catch(_){ await relayPing(); toast("중계기에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 중계기를 켜거나 「직접 처리했어요」를 써 주세요",true); return null; }
+         body: JSON.stringify({ action: a==="unlock"?"add":"remove", user, by: ME.email, req: r.id }) }, 120000); }
+  catch(_){
+    clearInterval(tick);
+    await relayPing();
+    if(RELAY.st==="ok" && Array.isArray(RELAY.wl)){
+      const has = RELAY.wl.includes(user);
+      if(a==="unlock" ? has : !has) return { mode:"auto", ok:true, user };   // 응답은 놓쳤지만 화이트리스트는 원하는 대로 됐다
+    }
+    toast("중계기 응답이 없습니다 — 화이트리스트가 바뀌지 않았습니다. 중계기 창을 확인하거나 「직접 처리했어요」를 써 주세요",true); return null; }
+  clearInterval(tick);
   const { r:hr, j } = res;
   if(!hr.ok || !j.ok){
     if(j.error==="login-required") await relayPing();
@@ -673,13 +685,14 @@ async function doAction(a, btn){
     if(btn && btn.dataset.manual==="1") body.relay = { mode:"manual" };
     else {
       if(!(a==="relock" && rec && rec.svn && rec.svn.already) && RELAY.st!=="ok"){ BUSY=false; await relayPing(); toast("중계기가 연결되어 있지 않습니다 — 켜고 다시 누르거나 「직접 처리했어요」를 써 주세요",true); openPop(POP.email,POP.id,true); return; }
-      body.relay = await relayApply(a, rec);
+      body.relay = await relayApply(a, rec, btn);
       if(!body.relay){ BUSY=false; openPop(POP.email,POP.id,true); return; }
       relayDone = body.relay;
     }
   }
   let r, j={};
-  try{ r=await fetch("/api/svn",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); j=await r.json().catch(()=>({})); }
+  const ac=new AbortController(), at=setTimeout(()=>ac.abort(),30000);
+  try{ r=await fetch("/api/svn",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal:ac.signal}); j=await r.json().catch(()=>({})); clearTimeout(at); }
   catch(_){ BUSY=false; toast(relayDone && !relayDone.already && !relayDone.absent ? "⚠ SVN 화이트리스트는 바뀌었지만 보드 서버에 닿지 않았습니다 — 다시 눌러 주세요(화이트리스트는 같은 결과로 확인만 합니다)" : "서버에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 다시 눌러 주세요",true); openPop(POP.email,POP.id,true); return; }
   BUSY=false;
   if(r.status===401){ loginWall(); return; }
