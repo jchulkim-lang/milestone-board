@@ -291,7 +291,8 @@ function svnParseRevisions(s){
 }
 const ORDER = ["requested","reviewing","approved","committed","locked"];
 const ACTIVE = new Set(["requested","reviewing","approved","committed"]);
-const ACT_NAME = { request:"승인 요청", cancel:"요청 취소", ack:"확인 (승인 중)", unlock:"제한 해제 (승인 완료)", reject:"반려", commit:"커밋 완료", relock:"커밋 제한" };
+const ACT_NAME = { request:"승인 요청", delete:"기록 삭제", cancel:"요청 취소", ack:"확인 (승인 중)", unlock:"제한 해제 (승인 완료)", reject:"반려", commit:"커밋 완료", relock:"커밋 제한" };
+const svnIdOf0 = em => String(em||"").toLowerCase().split("@")[0];   // SVN 아이디 = 회사 이메일 @ 앞부분
 const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
 
 let ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
@@ -403,7 +404,7 @@ function renderCards(){
     const notes=(r.ev||[]).filter(e=>e.note), last=notes[notes.length-1];
     return `<div class="rq${r.email===me?" mine":""}${t?" todo":""}" data-id="${E(r.id)}" style="--s-cur:${COL[r.status]}">
       <div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
-        <span class="who"><b>${E(r.name||nameOf(r.email))}</b>${r.email===me?' <span class="metag">나</span>':""}<span class="dp2">${E(r.dept||u.dept||"")}</span></span>${badge(r.status)}</div>
+        <span class="who"><b>${E(r.name||nameOf(r.email))}</b>${r.email===me?' <span class="metag">나</span>':""}<span class="dp2">${E(r.dept||u.dept||"")}</span><span class="dp2 mono" title="SVN 아이디">SVN ${E(svnIdOf0(r.email))}</span></span>${badge(r.status)}</div>
       <div class="dots">${ORDER.slice(0,4).map((s,i)=>`<i class="${i<=ci?"on":""}" title="${ST[s].k}"></i>`).join("")}</div>
       <div class="f"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
       ${r.trello&&r.trello.url?`<div class="f"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
@@ -570,8 +571,8 @@ function openPop(email, id, keep){
     acts = `<button class="btn ghost" data-a="close">닫기</button><button class="btn pri" data-a="request">🔓 승인 요청</button>`;
   } else if(!live){
     const endKv = r ? kv.replace(`<span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span>`, `<span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span><span class="k">종료</span><span class="v">${fmt(r.updatedAt)} · ${E(END_NAME[r.status]||r.status)}</span>`) : "";
-    body = r ? `<div class="msg">${E(END_NAME[r.status]||"종료")}된 요청입니다. 기록은 지워지지 않습니다.</div>${endKv}${logHtml(r)}` : `<div class="msg">진행 중인 요청이 없습니다 — <b>커밋 제한</b> 상태입니다.</div>`;
-    acts = `<button class="btn ghost" data-a="close">닫기</button>` + (r && mine && !activeOf(ME.email) ? `<button class="btn" data-a="reuse" title="이 기록의 브랜치·트렐로·사유를 채운 새 신청 창을 엽니다">↻ 이 내용으로 다시 신청</button>` : "");
+    body = r ? `<div class="msg">${E(END_NAME[r.status]||"종료")}된 요청입니다.${CAN_HIST?" 「기록 삭제」로 지울 수 있습니다(되돌릴 수 없음).":""}</div>${endKv}${logHtml(r)}` : `<div class="msg">진행 중인 요청이 없습니다 — <b>커밋 제한</b> 상태입니다.</div>`;
+    acts = (r && CAN_HIST ? `<button class="btn warn" data-a="delete" data-arm="1" title="이 기록을 완전히 지웁니다 — 되돌릴 수 없습니다">🗑 기록 삭제</button>` : "") + `<button class="btn ghost" data-a="close">닫기</button>` + (r && mine && !activeOf(ME.email) ? `<button class="btn" data-a="reuse" title="이 기록의 브랜치·트렐로·사유를 채운 새 신청 창을 엽니다">↻ 이 내용으로 다시 신청</button>` : "");
   } else {
     const who = mine ? "me" : (appr ? "appr" : "other");
     const M = {
@@ -604,7 +605,7 @@ function openPop(email, id, keep){
     body += RELAYBOX; RELAYBOX = "";
   }
   $("#pop").innerHTML = `<div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
-    <div><h2>${E(u.name||email)}${mine?' <span class="metag">나</span>':""}</h2><div class="sub">${E([u.dept,u.resp].filter(Boolean).join(" · "))}</div></div>
+    <div><h2>${E(u.name||email)}${mine?' <span class="metag">나</span>':""}</h2><div class="sub">${E([u.dept,u.resp].filter(Boolean).join(" · "))}${email?` · <span class="mono" title="SVN 아이디 (회사 이메일 @ 앞부분)">SVN ${E(svnIdOf0(email))}</span>`:""}</div></div>
     ${badge(status)}<button class="btn ghost sm x" data-a="close">✕</button></div>
     <div class="bd-wrap">${steps(status)}${body}</div><div class="acts">${acts}</div>`;
   $("#mask").classList.add("show");
@@ -661,6 +662,18 @@ async function doAction(a, btn){
     setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove("arm"); btn.textContent=btn.dataset.txt; } },5000); return;
   }
   const body={ action:a };
+  if(a==="delete"){
+    const id=POP.id; BUSY=true; document.querySelectorAll("#pop .acts .btn").forEach(b=>b.disabled=true);
+    let r, j={};
+    try{ r=await fetch("/api/svn",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete",id})}); j=await r.json().catch(()=>({})); }
+    catch(_){ BUSY=false; toast("서버에 닿지 않았습니다 — 지우지 않았습니다",true); openPop(POP.email,id,true); return; }
+    BUSY=false;
+    if(r.status===401){ loginWall(); return; }
+    if(!r.ok){ toast(j.reason==="not-admin"?"관리자만 지울 수 있습니다":j.reason==="delete-active"?"진행 중인 요청은 지울 수 없습니다":("지우지 못했습니다 ("+(j.reason||j.error||r.status)+")"),true); return; }
+    RECENT=RECENT.filter(x=>x.id!==id); for(const d in DAYREC) DAYREC[d]=(DAYREC[d]||[]).filter(x=>x.id!==id);
+    if(SRES) SRES.list=SRES.list.filter(x=>x.id!==id);
+    closePop(); toast("🗑 기록을 지웠습니다"); if(CAN_HIST) await loadDays(); renderRight(); return;
+  }
   if(a==="request"){
     const br=$("#fBranch"), rs=$("#fReason"); br.classList.remove("err"); rs.classList.remove("err");
     body.branch=br.value.trim(); body.reason=rs.value.trim();

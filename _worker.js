@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121811;
+const APP_BUILD = 2026121812;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1745,6 +1745,16 @@ async function handleApi(request, env, url, ctx){
     if(!/^s[a-z0-9]{4,30}$/.test(id)) return json({ error:"bad id" }, 400);
     const cur = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE id=?").bind(id).first();
     if(!cur) return json({ error:"not found" }, 404);
+    /* 기록 삭제 — [stated] 2026-12-18 "기존 기록 지울 수 있는 권한도 제공해주세요" (build 2026121812)
+       기록을 볼 수 있는 사람(권한자 · 보드 관리자)만, **끝난 요청만** 지운다. 진행 중인 요청을 지우면
+       SVN 화이트리스트에 들어간 사람이 웹에서 사라져 다시 제한할 길이 없어진다 → 진행 중은 거절 */
+    if(action === "delete"){
+      if(!(await svnCanSeeHistory(env, me))) return json({ error:"forbidden", reason:"not-admin" }, 403);
+      if(["requested","reviewing","approved","committed"].includes(cur.status)) return json({ error:"active", reason:"delete-active" }, 409);
+      const r = await env.DB.prepare("DELETE FROM svn_requests WHERE id=? AND status IN ('locked','cancelled','rejected')").bind(id).run();
+      if(!(r && r.meta && r.meta.changes)) return json({ error:"conflict", reason:"state" }, 409);
+      return json({ ok:true, deleted:id });
+    }
     const owner = String(cur.email).toLowerCase() === me;
     /* 행동별: 누가 · 어느 상태에서 · 어느 상태로 · 누구에게 알리나 */
     const RULE = {
