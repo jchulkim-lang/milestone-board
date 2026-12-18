@@ -30,6 +30,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
 .top .sp{flex:1}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.chip.rl{cursor:pointer} .chip.rl.ok{border-color:color-mix(in srgb,var(--s-done) 60%,transparent);color:var(--s-done)} .chip.rl.bad{border-color:color-mix(in srgb,var(--bad) 60%,transparent);color:var(--bad)}
+.relay{margin:10px 0 0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:12px;color:var(--muted);line-height:1.6}
+.relay b.ok{color:var(--s-done)} .relay b.no{color:var(--bad)} .relay code{font-family:var(--mono,monospace);font-size:11.5px}
 .chip.appr{border-color:color-mix(in srgb,var(--s-done) 60%,transparent);color:var(--s-done);font-weight:700}
 .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 .btn:hover:not(:disabled){border-color:var(--accent)}
@@ -211,6 +214,7 @@ body.nohist .right{display:none}
   <h1>🔓 SVN 커밋 제한 해제 요청</h1>
   <span class="chip" id="apprChip" title="SVN 커밋 제한을 풀고 다시 거는 사람">권한자 —</span>
   <span class="chip" id="meChip">확인 중…</span>
+  <span class="chip rl" id="relayChip" style="display:none" title="권한자 PC 의 SVN 해제 중계기 — 누르면 다시 확인합니다">중계기 —</span>
   <span class="sp"></span>
   <span class="chip" id="syncChip" title="보이는 동안 1분마다 새로 받습니다">—</span>
   <button class="btn ghost sm" id="refreshBtn" title="지금 새로 받기">⟳</button>
@@ -363,6 +367,7 @@ function renderTop(){
   const mc=$("#meChip");
   if(isAppr(ME.email)){ mc.className="chip appr"; mc.textContent="🛡 권한자 모드 · "+(ME.name||ME.email); }
   else { mc.className="chip"; mc.textContent=(ME.name||ME.email)+" · "+(mine?ST[mine.status].k:"커밋 제한"); }
+  paintRelayChip();
   $("#flow").innerHTML = ORDER.map((s,i)=>`${i?'<span class="ar">→</span>':""}<span class="st"><span class="bd ${s}">${ST[s].ic} ${ST[s].k}</span><span class="who">${
     ["신청자가 요청","권한자가 확인","권한자가 SVN 에서 해제","신청자가 커밋 후 완료","권한자가 SVN 에서 재제한"][i]}</span></span>`).join("");
 }
@@ -459,11 +464,77 @@ function steps(status){
   /* 진행 중이 아니면(=커밋 제한) 아무 단계도 끝나지 않은 것으로 보인다 — 「커밋 제한」만 현재 */
   return `<div class="steps">${ORDER.map((s,i)=>`<div class="s ${i===ci?"cur "+s:(ACTIVE.has(status)&&i<ci?"done":"")}">${ST[s].k}</div>`).join("")}</div>`;
 }
+/* ───── SVN 해제 중계기 (권한자 PC 의 svnhelper, http://127.0.0.1:8789) ─────
+   「해제 완료」= 신청자 SVN 아이디를 BR 화이트리스트에 추가, 「커밋 제한」= 제거. 중계기가 SVN Authz Manager 를 대신 누른다.
+   ⚠ 중계기가 실패하면 상태를 바꾸지 않는다. 중계기 없이 처리했으면 「직접 처리했어요」(두 번 눌러 확정)로만 진행한다.
+   ⚠ 원래 화이트리스트에 있던 사람(already)은 재제한 때도 빼지 않는다 — 상시 멤버가 이 도구 때문에 빠지는 일 방지. */
+const RELAY_URL = "http://127.0.0.1:8789", RELAY_MIN = "2026121801";
+let RELAY = { st:"unknown" };      // unknown · checking · off · login · viewer · old · ok
+const svnIdOf = em => String(em||"").toLowerCase().split("@")[0];
+async function relayFetch(path, opt, ms){
+  const ac = new AbortController(); const t = setTimeout(()=>ac.abort(), ms||3000);
+  try{ const r = await fetch(RELAY_URL+path, Object.assign({ signal:ac.signal, cache:"no-store" }, opt||{})); const j = await r.json().catch(()=>({})); return { r, j }; }
+  finally{ clearTimeout(t); }
+}
+async function relayPing(){
+  if(!isAppr(ME.email)) return RELAY;
+  RELAY = { st:"checking" }; paintRelayChip();
+  try{
+    const { j } = await relayFetch("/ping", null, 2500);
+    if(String(j.ver||"") < RELAY_MIN) RELAY = { st:"old", ver:j.ver };
+    else if(j.loggedIn === false) RELAY = { st:"login", ver:j.ver };
+    else if(j.loggedIn !== true) RELAY = { st:"off", err:j.error||"Authz Manager 응답 없음", ver:j.ver };
+    else if(!j.canWrite) RELAY = { st:"viewer", account:j.account, role:j.role, ver:j.ver };
+    else RELAY = { st:"ok", account:j.account, role:j.role, ver:j.ver, wl:j.whitelist||[] };
+  }catch(_){ RELAY = { st:"off" }; }
+  paintRelayChip(); return RELAY;
+}
+const RELAY_TXT = {
+  unknown:"확인 전", checking:"확인 중…", off:"꺼짐", login:"로그인 필요", viewer:"권한 부족", old:"업데이트 필요", ok:"연결됨" };
+function relayExplain(){
+  const R=RELAY;
+  if(R.st==="ok") return `<b class="ok">✓ 중계기 연결됨</b> — Authz Manager 계정 <code>${E(R.account)}</code> (${E(R.role)})`;
+  if(R.st==="checking"||R.st==="unknown") return `중계기 확인 중…`;
+  if(R.st==="login") return `<b class="no">⚠ 중계기 로그인 필요</b> — 중계기 창에서 Authz Manager 아이디·비밀번호를 넣어 주세요`;
+  if(R.st==="viewer") return `<b class="no">⚠ 중계기 계정 권한 부족</b> — <code>${E(R.account)}</code> 는 ${E(R.role)} 입니다. admin 이상 계정으로 다시 로그인해 주세요`;
+  if(R.st==="old") return `<b class="no">⚠ 중계기 업데이트 필요</b> — 지금 ${E(R.ver||"?")} · 필요 ${RELAY_MIN}`;
+  return `<b class="no">⚠ 중계기 꺼짐</b> — 이 PC 에서 「SVN 중계기 실행.bat」을 켜 주세요${R.err?` (${E(R.err)})`:""}`;
+}
+function paintRelayChip(){
+  const c=$("#relayChip"); if(!c) return;
+  if(!isAppr(ME.email)){ c.style.display="none"; return; }
+  c.style.display=""; c.className="chip rl "+(RELAY.st==="ok"?"ok":(RELAY.st==="checking"||RELAY.st==="unknown")?"":"bad");
+  c.textContent="🔌 중계기 · "+RELAY_TXT[RELAY.st];
+  const box=$("#relayBox"); if(box) box.querySelector(".rx").innerHTML=relayExplain();
+  if(!BUSY) document.querySelectorAll("#pop [data-relay-need]").forEach(x=>{ x.disabled = RELAY.st!=="ok"; });
+}
+/* 화이트리스트 반영 → 서버에 보낼 relay 기록을 돌려준다. 실패하면 null (토스트로 이유를 알린다) */
+async function relayApply(a, r){
+  const user = svnIdOf(r.email);
+  if(a==="relock" && r.svn && r.svn.already)        // 원래 명단에 있던 사람 — 건드리지 않는다
+    return { mode:"auto", ok:true, user, already:true };
+  let res;
+  try{ res = await relayFetch("/whitelist", { method:"POST", headers:{ "content-type":"application/json" },
+         body: JSON.stringify({ action: a==="unlock"?"add":"remove", user, by: ME.email, req: r.id }) }, 25000); }
+  catch(_){ await relayPing(); toast("중계기에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 중계기를 켜거나 「직접 처리했어요」를 써 주세요",true); return null; }
+  const { r:hr, j } = res;
+  if(!hr.ok || !j.ok){
+    if(j.error==="login-required") await relayPing();
+    toast("SVN 화이트리스트 반영 실패 — "+(j.message||j.error||("HTTP "+hr.status))+" · 상태는 바꾸지 않았습니다",true); return null; }
+  return { mode:"auto", ok:true, user, already: !!j.already, absent: !!j.absent };
+}
+function relayLine(e){
+  const x=e.relay; if(!x) return "";
+  const t = x.mode==="manual" ? `Authz Manager 에서 직접 처리 (${E(x.user)})`
+    : e.act==="unlock" ? (x.already ? `원래 화이트리스트에 있던 ${E(x.user)} — 그대로 둠` : `화이트리스트에 ${E(x.user)} 추가`)
+    : (x.already ? `원래 화이트리스트 멤버라 빼지 않음 (${E(x.user)})` : x.absent ? `화이트리스트에 ${E(x.user)} 없음 — 확인만` : `화이트리스트에서 ${E(x.user)} 제거`);
+  return `<div class="kk">🔑 ${t}</div>`;
+}
 function logHtml(r){
   if(!r||!r.ev||!r.ev.length) return "";
   const kk = e => !e.kakao ? "" : e.kakao.off ? `<div class="kk">카카오워크 꺼짐(봇 키 없음)</div>`
     : `<div class="kk">${(e.kakao.to||[]).length?`카카오워크 → ${E(e.kakao.to.join(", "))}`:""}${(e.kakao.fail||[]).length?` <span style="color:var(--bad)">⚠ 전달 실패: ${E(e.kakao.fail.join(", "))}</span>`:""}</div>`;
-  return `<div class="log"><div class="h">진행 기록</div>${r.ev.map(e=>`<div class="ln"><span class="t">${fmt(e.at)}</span><span>${E(e.byName||e.by)} · <b>${E(ACT_NAME[e.act]||e.act)}</b>${e.note?` — 💬 ${E(e.note)}`:""}${kk(e)}</span></div>`).join("")}</div>`;
+  return `<div class="log"><div class="h">진행 기록</div>${r.ev.map(e=>`<div class="ln"><span class="t">${fmt(e.at)}</span><span>${E(e.byName||e.by)} · <b>${E(ACT_NAME[e.act]||e.act)}</b>${e.note?` — 💬 ${E(e.note)}`:""}${relayLine(e)}${kk(e)}</span></div>`).join("")}</div>`;
 }
 function openPop(email, id, keep){
   email=String(email||"").toLowerCase();
@@ -492,10 +563,10 @@ function openPop(email, id, keep){
   } else {
     const who = mine ? "me" : (appr ? "appr" : "other");
     const M = {
-      requested: { me:`<div class="msg wait">권한자에게 요청을 보냈습니다. 확인을 기다리는 중입니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 요청했습니다. SVN 에서 제한을 풀었으면 「해제 완료」를 누르세요.</div>` },
-      reviewing: { me:`<div class="msg wait">권한자가 확인했습니다. 제한 해제를 기다리는 중입니다.</div>`, appr:`<div class="msg wait">SVN 에서 제한을 풀고 「해제 완료」를 누르면 신청자에게 카카오워크가 갑니다.</div>` },
+      requested: { me:`<div class="msg wait">권한자에게 요청을 보냈습니다. 확인을 기다리는 중입니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 요청했습니다. 「해제 완료」를 누르면 SVN 화이트리스트에 넣고 신청자에게 알립니다.</div>` },
+      reviewing: { me:`<div class="msg wait">권한자가 확인했습니다. 제한 해제를 기다리는 중입니다.</div>`, appr:`<div class="msg wait">「해제 완료」를 누르면 SVN 화이트리스트에 넣고 신청자에게 카카오워크가 갑니다.</div>` },
       approved:  { me:`<div class="msg go">🔓 <b>커밋 제한이 풀렸습니다.</b> 커밋을 마치면 「커밋 완료」를 눌러 주세요 — 권한자에게 알림이 갑니다.</div>`, appr:`<div class="msg go">해제된 상태입니다. 신청자의 「커밋 완료」를 기다리는 중입니다.</div>` },
-      committed: { me:`<div class="msg">커밋 완료를 알렸습니다. 권한자가 다시 제한하면 끝납니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 커밋을 마쳤습니다. SVN 에서 다시 제한하고 「커밋 제한」을 누르세요.</div>` },
+      committed: { me:`<div class="msg">커밋 완료를 알렸습니다. 권한자가 다시 제한하면 끝납니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 커밋을 마쳤습니다. 「커밋 제한 완료」를 누르면 SVN 화이트리스트에서 빼고 끝납니다.</div>` },
     }[status];
     body = (M[who] || `<div class="msg">${E(ST[status].k)} 단계입니다.</div>`) + kv + logHtml(r);
     const b=[`<button class="btn ghost" data-a="close">닫기</button>`];
@@ -504,13 +575,21 @@ function openPop(email, id, keep){
     if(appr){
       if(status==="requested"||status==="reviewing") b.unshift(`<button class="btn warn" data-a="reject" data-arm="1">반려</button>`);
       if(status==="requested") b.push(`<button class="btn" data-a="ack">⏳ 확인 (승인 중)</button>`);
-      if(status==="requested"||status==="reviewing") b.push(`<button class="btn ok" data-a="unlock">🔓 해제 완료</button>`);
-      if(status==="approved") b.unshift(`<button class="btn warn" data-a="relock" data-arm="1" title="신청자가 「커밋 완료」를 누르기 전에 다시 제한합니다 — 신청자에게 알림이 갑니다">🔒 지금 다시 제한</button>`);
-      if(status==="committed") b.push(`<button class="btn pri" data-a="relock">🔒 커밋 제한 완료</button>`);
+      const skip = r.svn && r.svn.already;   // 재제한 때 화이트리스트를 건드리지 않는 사람 — 중계기 없이도 된다
+      const need = RELAY.st==="ok" ? "" : " disabled";
+      if(status==="requested"||status==="reviewing") b.push(`<button class="btn ok" data-a="unlock" data-relay-need="1"${need}>🔓 해제 완료</button>`);
+      if(status==="approved") b.unshift(`<button class="btn warn" data-a="relock" data-arm="1" ${skip?"":`data-relay-need="1"${need}`} title="신청자가 「커밋 완료」를 누르기 전에 다시 제한합니다 — 신청자에게 알림이 갑니다">🔒 지금 다시 제한</button>`);
+      if(status==="committed") b.push(`<button class="btn pri" data-a="relock" ${skip?"":`data-relay-need="1"${need}`}>🔒 커밋 제한 완료</button>`);
+      const relAct = (status==="requested"||status==="reviewing") ? "unlock" : (!skip ? "relock" : "");
+      if(relAct){
+        RELAYBOX = `<div class="relay" id="relayBox">SVN 아이디 <code>${E(svnIdOf(email))}</code> · ${relAct==="unlock"?"BR 화이트리스트에 <b>추가</b>":"BR 화이트리스트에서 <b>제거</b>"}<br><span class="rx">${relayExplain()}</span>
+          <div style="margin-top:6px"><button class="btn ghost sm" data-a="relayPing">⟳ 중계기 다시 확인</button> <button class="btn ghost sm" data-a="${relAct}" data-manual="1" data-arm="1" title="중계기 없이 SVN Authz Manager 에서 직접 화이트리스트를 바꿨을 때만 누르세요">🛠 Authz Manager 에서 직접 처리했어요</button></div></div>`;
+      } else if(skip) RELAYBOX = `<div class="relay">SVN 아이디 <code>${E(svnIdOf(email))}</code> 는 원래 화이트리스트 멤버라 재제한 때 빼지 않습니다.</div>`;
     }
     const noteBox = `<div class="note"><textarea id="fNote" maxlength="300" placeholder="${appr&&(status==="requested"||status==="reviewing")?"메모 (선택 · 반려할 때는 사유를 꼭 적어 주세요) — 상대에게 카카오워크로 같이 갑니다":"메모 (선택) — 상대에게 카카오워크로 같이 갑니다"}">${E(keepVals.nt||"")}</textarea></div>`;
     const revBox = (mine && status==="approved") ? `<div class="note revbox"><label for="fRev">SVN 리비전 <b style="color:var(--bad)">*</b></label><input id="fRev" maxlength="200" placeholder="예: 48211  (여러 개면 48211, 48212)" value="${E(keepVals.rv||"")}"><div class="rhint" id="vHint">커밋한 리비전 번호를 넣어야 「커밋 완료」를 보낼 수 있습니다</div></div>` : "";
     acts = revBox + (b.length>1 ? noteBox : "") + b.join("");
+    body += RELAYBOX; RELAYBOX = "";
   }
   $("#pop").innerHTML = `<div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
     <div><h2>${E(u.name||email)}${mine?' <span class="metag">나</span>':""}</h2><div class="sub">${E([u.dept,u.resp].filter(Boolean).join(" · "))}</div></div>
@@ -561,7 +640,7 @@ function paintRevHint(){
 }
 function closePop(){ $("#mask").classList.remove("show"); POP={}; }
 
-let BUSY=false;
+let BUSY=false, RELAYBOX="";
 async function doAction(a, btn){
   if(BUSY) return;
   /* 되돌리기 어려운 버튼은 두 번 눌러야 한다(alert/confirm 대신) */
@@ -587,10 +666,21 @@ async function doAction(a, btn){
       body.revision = revs.join(","); }
     if(a==="reject" && !body.note){ if(nt){ nt.focus(); nt.style.borderColor="var(--bad)"; } toast("반려 사유를 메모 칸에 적어 주세요",true); if(btn){ btn.classList.remove("arm"); btn.textContent=btn.dataset.txt||btn.textContent; } return; }
   }
-  BUSY=true; document.querySelectorAll("#pop .acts .btn").forEach(b=>b.disabled=true);
+  BUSY=true; document.querySelectorAll("#pop .acts .btn, #relayBox .btn").forEach(b=>b.disabled=true);
+  let relayDone = null;
+  if(a==="unlock" || a==="relock"){
+    const rec = recById(POP.id);
+    if(btn && btn.dataset.manual==="1") body.relay = { mode:"manual" };
+    else {
+      if(!(a==="relock" && rec && rec.svn && rec.svn.already) && RELAY.st!=="ok"){ BUSY=false; await relayPing(); toast("중계기가 연결되어 있지 않습니다 — 켜고 다시 누르거나 「직접 처리했어요」를 써 주세요",true); openPop(POP.email,POP.id,true); return; }
+      body.relay = await relayApply(a, rec);
+      if(!body.relay){ BUSY=false; openPop(POP.email,POP.id,true); return; }
+      relayDone = body.relay;
+    }
+  }
   let r, j={};
   try{ r=await fetch("/api/svn",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); j=await r.json().catch(()=>({})); }
-  catch(_){ BUSY=false; toast("서버에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 다시 눌러 주세요",true); openPop(POP.email,POP.id,true); return; }
+  catch(_){ BUSY=false; toast(relayDone && !relayDone.already && !relayDone.absent ? "⚠ SVN 화이트리스트는 바뀌었지만 보드 서버에 닿지 않았습니다 — 다시 눌러 주세요(화이트리스트는 같은 결과로 확인만 합니다)" : "서버에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 다시 눌러 주세요",true); openPop(POP.email,POP.id,true); return; }
   BUSY=false;
   if(r.status===401){ loginWall(); return; }
   if(!r.ok){
@@ -600,13 +690,16 @@ async function doAction(a, btn){
               : j.reason==="state"  ? "그 사이 상태가 바뀌었습니다 — 최신 상태로 다시 보여 드립니다"
               : j.reason==="not-approver" ? "권한자만 할 수 있습니다"
               : j.reason==="not-owner" ? "신청한 본인만 할 수 있습니다"
+              : /^relay-/.test(j.reason||"") ? "SVN 화이트리스트 처리 결과가 없습니다 — 새로고침 후 다시 눌러 주세요"
               : (j.error||("오류 "+r.status));
-    toast(why,true); await loadState(true); renderAll(); return;
+    toast((relayDone && !relayDone.already && !relayDone.absent ? "⚠ SVN 화이트리스트는 이미 바뀌었습니다 — Authz Manager 를 확인해 주세요 · " : "") + why,true); await loadState(true); renderAll(); return;
   }
   /* 카카오워크 결과를 그대로 보여 준다 — 조용히 실패하지 않게 */
   const n=j.notify; let tail="";
   if(n){ if(n.reason==="no-key") tail=" · ⚠ 카카오워크 봇 키가 없어 알림을 보내지 못했습니다";
          else { if(n.sent&&n.sent.length) tail+=" · 카카오워크 → "+n.sent.join(", "); if(n.failed&&n.failed.length) tail+=" · ⚠ 전달 실패: "+n.failed.join(", "); } }
+  if(relayDone) tail = (a==="unlock" ? (relayDone.already?" · 🔑 원래 화이트리스트 멤버":" · 🔑 화이트리스트 추가") : (relayDone.already?" · 🔑 원래 멤버라 그대로 둠":relayDone.absent?" · 🔑 이미 명단에 없음":" · 🔑 화이트리스트 제거")) + tail;
+  else if(body.relay && body.relay.mode==="manual") tail = " · 🛠 직접 처리로 기록" + tail;
   toast("✔ "+ACT_NAME[a]+tail, !!(n && (n.reason || (n.failed&&n.failed.length))));
   await loadState(true);
   const keepId = j.item && ACTIVE.has(j.item.status) ? j.item.id : null;
@@ -646,9 +739,11 @@ function bind(){
   $("#right").addEventListener("input",e=>{ if(e.target.id!=="hq") return; searchHist(e.target.value); if(!e.target.value.trim()) renderRight(); else if(!SRES || SQ) { SRES=null; renderRight(); } });
   $("#pop").addEventListener("input",e=>{ e.target.classList.remove("err"); e.target.style.borderColor=""; if(e.target.id==="fReason"||e.target.id==="fBranch") paintReasonHint(); if(e.target.id==="fTrello") paintTrelloHint(); if(e.target.id==="fRev") paintRevHint(); });
   $("#pop").addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a; if(a==="close") return closePop();
+    if(a==="relayPing"){ relayPing(); return; }
     if(a==="reuse"){ const r=recById(POP.id); if(r){ PREFILL={ br:r.branch, tr:(r.trello&&r.trello.url)||"", rs:r.reason }; openPop(ME.email); } return; } doAction(a,b); });
   $("#mask").addEventListener("mousedown",e=>{ if(e.target.id==="mask") closePop(); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePop(); });
+  $("#relayChip").onclick=()=>relayPing();
   $("#refreshBtn").onclick=async()=>{ if(await loadState()){ if(CAN_HIST){ await loadDays(); for(const d of OPEN_DAYS) if(d!==TODAY){ delete DAYREC[d]; loadDay(d); } } renderAll(); } };
   $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_svn_theme",l?"light":"dark"); }catch(_){} };
 }
@@ -656,13 +751,13 @@ function bind(){
 const POLL_MS = 60000;
 let pollT=null;
 function schedule(){ clearTimeout(pollT); if(document.hidden) return; pollT=setTimeout(async()=>{ if(!document.hidden && !BUSY && await loadState(true)) renderAll(); schedule(); }, POLL_MS); }
-document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if(Date.now()-LOADED_AT>15000 && await loadState(true)) renderAll(); schedule(); } else clearTimeout(pollT); });
+document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if(Date.now()-LOADED_AT>15000 && await loadState(true)) renderAll(); schedule(); if(RELAY.st!=="ok") relayPing(); } else clearTimeout(pollT); });
 
 (async function main(){
   try{ if(localStorage.getItem("br_svn_theme")==="light") document.documentElement.classList.add("light"); }catch(_){}
   const ok=await loadState(); if(!ok) return;
   await loadOrg();
-  bind(); renderAll(); schedule();
+  bind(); renderAll(); schedule(); relayPing();
   if(CAN_HIST){ await loadDays(); if(!RECENT.length && DAYS && DAYS.length){ OPEN_DAYS=new Set([DAYS[0].d]); loadDay(DAYS[0].d); } renderRight(); }
   /* 카카오워크 링크로 들어오면 내 요청(권한자는 할 일 첫 건)을 바로 연다 */
   const mine=activeOf(ME.email);

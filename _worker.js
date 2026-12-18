@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121808;
+const APP_BUILD = 2026121810;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -627,6 +627,18 @@ async function verifyGoogleIdToken(idToken, env){
   const domain = (env.COMPANY_DOMAIN || "").trim();
   if(domain){ const ed = (payload.email||"").split("@")[1]; if(payload.hd !== domain && ed !== domain) throw new Error("domain not allowed"); }
   return { email:payload.email, name:payload.name };
+}
+
+/* 구글 로그인 성공 뒤 공통 처리 — 사용자 upsert · 접속 집계 · 세션 쿠키 (2026-12-18, build 2026121809).
+   ⚠⚠ JSON 방식(/api/auth/google)과 리디렉션 방식(/api/auth/google/redirect)이 **반드시 이것 하나를 같이 쓴다.**
+      둘로 갈라 두면 한쪽만 고치는 사고가 난다(권한 승격·접속 집계가 한쪽에서만 도는 식). */
+async function finishGoogleLogin(user, env){
+  try{
+    if(isMasterEmail(env, user.email)) await env.DB.prepare("INSERT INTO users (email,name,last_seen,role) VALUES (?,?,datetime('now'),'admin') ON CONFLICT(email) DO UPDATE SET name=excluded.name, last_seen=datetime('now'), role='admin'").bind(user.email, user.name||"").run();
+    else await env.DB.prepare("INSERT INTO users (email,name,last_seen) VALUES (?,?,datetime('now')) ON CONFLICT(email) DO UPDATE SET name=excluded.name, last_seen=datetime('now')").bind(user.email, user.name||"").run();
+  }catch(_){}
+  try{ await env.DB.prepare("INSERT OR IGNORE INTO visit_days (email,d) VALUES (?,?)").bind(user.email, kstDay()).run(); }catch(_){}
+  return sessionCookie(await createSessionToken(user, env));
 }
 
 
@@ -1301,7 +1313,22 @@ async function svnSaveNotify(env, id, d, notify){
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
-  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+}
+/* SVN 아이디 = 회사 이메일 @ 앞부분 ([stated] 2026-12-18 사용자 확인) */
+function svnIdOf(email){ return String(email||"").toLowerCase().split("@")[0]; }
+/* 「해제 완료」「커밋 제한」에 붙어 오는 중계기 결과(권한자 PC 의 svnhelper → SVN Authz Manager 화이트리스트)를 정리한다 (build 2026121810).
+   mode auto   = 중계기가 화이트리스트에 넣거나 뺐다 (ok 여야 한다. already = 원래 명단에 있어 손대지 않음 · absent = 이미 없음)
+   mode manual = 중계기 없이 권한자가 Authz Manager 에서 직접 처리했다고 확인
+   ⚠ 서버는 사내망에 닿지 못해 결과를 검증할 수 없다 — 기록일 뿐이다. 그래서 아이디가 신청자와 맞는지만 본다. */
+function svnRelayOf(b, email){
+  const r = b && b.relay;
+  if(!r || typeof r !== "object") return { err:"relay-required" };
+  const user = svnIdOf(email);
+  if(r.mode === "manual") return { v:{ mode:"manual", user } };
+  if(r.mode !== "auto") return { err:"relay-bad" };
+  if(r.ok !== true || String(r.user||"").toLowerCase() !== user) return { err:"relay-bad" };
+  return { v: Object.assign({ mode:"auto", user }, r.already === true ? { already:true } : {}, r.absent === true ? { absent:true } : {}) };
 }
 /* 받는 사람 · 머리글. ack(승인 중으로) 는 알리지 않는다 — 곧 「승인 완료」 알림이 가므로 소음만 된다.
    ⚠ 봇 키(개인 DM)가 있을 때만 보낸다 — 키가 없으면 dmKakaoList 가 단톡방 웹훅으로 떨어져 개인 요청이 퍼진다.
@@ -1361,14 +1388,29 @@ async function handleApi(request, env, url, ctx){
     try{
       const b = await request.json(); const idt = b.credential || b.id_token; if(!idt) return json({ error:"missing credential" }, 400);
       const user = await verifyGoogleIdToken(idt, env);
-      try{
-        if(isMasterEmail(env, user.email)) await env.DB.prepare("INSERT INTO users (email,name,last_seen,role) VALUES (?,?,datetime('now'),'admin') ON CONFLICT(email) DO UPDATE SET name=excluded.name, last_seen=datetime('now'), role='admin'").bind(user.email, user.name||"").run();
-        else await env.DB.prepare("INSERT INTO users (email,name,last_seen) VALUES (?,?,datetime('now')) ON CONFLICT(email) DO UPDATE SET name=excluded.name, last_seen=datetime('now')").bind(user.email, user.name||"").run();
-      }catch(_){}
-      try{ await env.DB.prepare("INSERT OR IGNORE INTO visit_days (email,d) VALUES (?,?)").bind(user.email, kstDay()).run(); }catch(_){}
-      const tok = await createSessionToken(user, env);
-      return json({ ok:true, user:{ email:user.email, name:user.name } }, 200, { "Set-Cookie": sessionCookie(tok) });
+      const ck = await finishGoogleLogin(user, env);
+      return json({ ok:true, user:{ email:user.email, name:user.name } }, 200, { "Set-Cookie": ck });
     }catch(e){ return json({ error:"auth failed", detail:String(e && e.message || e) }, 401); }
+  }
+  /* ══ 리디렉션 로그인 — 팝업 없이 같은 창이 구글에 갔다 온다 (2026-12-18, build 2026121809) ══════
+     [stated] "마일스톤 웹뷰 로그인할 때 팝업이 뜨니깐 팝업이 가려져서 못 찾는 사람이 있다" · [stated] "pc 입니당"
+     구글이 id_token 을 **폼 POST** 로 여기에 보낸다(JSON 이 아니다). 검증·DB·세션은 위와 같은 함수를 쓴다.
+     ⚠ 구글 콘솔 「승인된 리디렉션 URI」에 이 주소가 등록돼 있어야 한다 — 없으면 400 redirect_uri_mismatch.
+       https://milestone-board.pages.dev/api/auth/google/redirect  (2026-12-18 등록 확인)
+     ⚠ 교차 사이트 POST 라 우리 쿠키는 안 온다. 구글이 심는 g_csrf_token 은 SameSite=None 이라 **올 때만** 대조한다.
+     ⚠⚠ 돌아갈 때 `?a=1` 을 반드시 단다 — cloud.js 의 「탭마다 한 번 로그인」 표식(ms_authed_tab)을 찍게 하는 신호다.
+        빼면 세션이 멀쩡해도 입장 화면이 다시 떠 **무한 반복**이 된다. */
+  if(p === "/api/auth/google/redirect" && request.method === "POST"){
+    const fail = (code, msg) => new Response(null, { status:303, headers:{ Location:
+      "/?login_err=" + encodeURIComponent(code) + (msg ? "&login_msg=" + encodeURIComponent(String(msg).slice(0,200)) : "") } });
+    try{
+      const f = await request.formData();
+      const idt = String(f.get("credential") || ""); if(!idt) return fail("missing");
+      const ck = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)g_csrf_token=([^;]+)/);
+      if(ck && f.get("g_csrf_token") && ck[1] !== String(f.get("g_csrf_token"))) return fail("csrf");
+      const user = await verifyGoogleIdToken(idt, env);
+      return new Response(null, { status:303, headers:{ Location:"/?a=1", "Set-Cookie": await finishGoogleLogin(user, env) } });
+    }catch(e){ return fail("auth", e && e.message); }
   }
 
   /* 🐾 펫이 연결 코드를 가져간다(로그인 전). 코드는 펫 앱이 만든 128비트 난수 — 브라우저에서 /pet-link 로 승인된 것만 통한다.
@@ -1725,9 +1767,16 @@ async function handleApi(request, env, url, ctx){
       if(!revs) return json({ error:"revision required", reason: String(b.revision||"").trim() ? "revision-bad" : "revision-empty" }, 400);
       d.revisions = revs;
     }
+    let relay = null;
+    if(action === "unlock" || action === "relock"){
+      const rr = svnRelayOf(b, cur.email);
+      if(rr.err) return json({ error:"relay", reason: rr.err }, 400);
+      relay = rr.v;
+      if(action === "unlock") d.svn = { user: relay.user, mode: relay.mode, already: !!relay.already };
+    }
     const note = clip(b.note, 300);
     const prevStatus = cur.status;
-    d.ev.push(Object.assign({ at:nowIso, by:me, byName:myName, act:action, from:prevStatus }, note ? { note } : {}, revs ? { revisions:revs } : {}));
+    d.ev.push(Object.assign({ at:nowIso, by:me, byName:myName, act:action, from:prevStatus }, note ? { note } : {}, revs ? { revisions:revs } : {}, relay ? { relay } : {}));
     if(d.ev.length > 40) d.ev = d.ev.slice(-40);
     const inList = R.from.map(()=>"?").join(",");
     const r = await env.DB.prepare(`UPDATE svn_requests SET status=?, data=?, updated_at=? WHERE id=? AND status IN (${inList})`).bind(R.to, JSON.stringify(d), nowIso, id, ...R.from).run();

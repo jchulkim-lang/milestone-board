@@ -91,11 +91,31 @@
           <div id="loginErr" class="lo-err"></div>
         </div>
       </div>`);
+    /* ══ 팝업이 아니라 **리디렉션** (2026-12-18, build 2026121809) ═══════════════════════════
+       [stated] "마일스톤 웹뷰 로그인할 때 팝업이 뜨니깐 팝업이 가려져서 못 찾는 사람이 있다" · [stated] "pc 입니당"
+       ux_mode 를 안 주면 구글 기본값이 **팝업**이라 별도 창이 다른 창 뒤로 숨는다(멀티 모니터면 더).
+       리디렉션은 같은 창이 구글에 갔다 오므로 숨을 창 자체가 없다.
+       ⚠ `?login=popup` 이면 예전 팝업으로 돌아간다 — 재배포 없이 그 자리에서 되돌릴 수 있는 비상구.
+       ⚠ login_uri 는 구글 콘솔 「승인된 리디렉션 URI」와 **글자 하나까지 같아야** 한다(2026-12-18 등록 확인).
+       ⚠ 리디렉션이면 아래 callback 은 **안 돈다** — 서버가 /api/auth/google/redirect 에서 다 끝내고
+         `?a=1` 을 달아 돌려보낸다. 그 표식 처리는 이 파일 맨 아래 진입부에 있다. */
+    const popupMode = /(?:^|[?&])login=popup(?:&|$)/.test(location.search);
+    const loginUri  = location.origin + "/api/auth/google/redirect";
+    /* 리디렉션으로 돌아왔는데 실패했으면 입장 화면에 그대로 보여 준다(팝업 때는 콜백에서만 보였다) */
+    try{
+      const q = new URLSearchParams(location.search), er = q.get("login_err");
+      if(er){ const msg = { missing:"구글이 자격 증명을 보내지 않았습니다", csrf:"보안 토큰이 맞지 않습니다",
+                            auth:"로그인 실패" }[er] || ("로그인 실패: " + er);
+        document.getElementById("loginErr").textContent = msg + (q.get("login_msg") ? " — " + q.get("login_msg") : "");
+        const u = new URL(location.href); u.searchParams.delete("login_err"); u.searchParams.delete("login_msg");
+        history.replaceState(null, "", u.toString()); }
+    }catch(_){}
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client"; s.async = true;
     s.onload = () => {
       google.accounts.id.initialize({
         client_id: cfg.googleClientId, hd: cfg.companyDomain || undefined,
+        ...(popupMode ? {} : { ux_mode:"redirect", login_uri: loginUri }),
         callback: async (resp) => {
           try{
             const r = await fetch("/api/auth/google", { method:"POST", credentials:"same-origin",
@@ -106,7 +126,8 @@
         }
       });
       google.accounts.id.renderButton(document.getElementById("gbtn"),
-        { theme:"outline", size:"large", text:"signin_with", shape:"rectangular", width:300 });
+        { theme:"outline", size:"large", text:"signin_with", shape:"rectangular", width:300,
+          ...(popupMode ? {} : { ux_mode:"redirect" }) });
     };
     s.onerror = () => { document.getElementById("loginErr").textContent =
       "구글 로그인 스크립트를 불러오지 못했습니다. 네트워크(방화벽)를 확인해 주세요."; };
@@ -890,6 +911,18 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
   function openAccess(){ accessQuery=""; viewersOpen=false; ensureAccessModal().classList.add("show"); const si=document.getElementById("accessSearch"); if(si) si.value=""; acMsg(""); renderAccess(); }
 
   (async function(){
+    /* 리디렉션 로그인으로 막 돌아왔다 — 서버가 `?a=1` 을 달아 준다 (2026-12-18, build 2026121809).
+       ⚠⚠ 리디렉션 방식은 구글 콜백 JS 가 **안 돈다** → 팝업 때 거기서 찍던 ms_authed_tab 이 안 찍힌다.
+          이걸 빼먹으면 세션이 멀쩡해도 입장 화면이 다시 떠 **무한 반복**이 된다.
+       ⚠ 표식을 찍고 주소에서 바로 지운다 — 새로고침·북마크로 다시 통하지 않게.
+       권한이 올라가는 신호가 아니다. 역할은 서버(getMe)가 정하고, 세션이 없으면 아래 me 에서 걸린다. */
+    try{
+      const u = new URL(location.href);
+      if(u.searchParams.get("a") === "1"){
+        try{ sessionStorage.setItem("ms_authed_tab","1"); }catch(_){}
+        u.searchParams.delete("a"); history.replaceState(null, "", u.toString());
+      }
+    }catch(_){}
     const me = await getMe();
     // 편집 전 매 접속(탭) 1회 로그인 요구 — 세션이 살아있어도 이 탭에서 로그인해야 진입. 로그인 시 최신 버전으로 새로고침.
     let authedTab=false; try{ authedTab = sessionStorage.getItem("ms_authed_tab")==="1"; }catch(_){}
