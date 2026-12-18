@@ -130,6 +130,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .rec .ln .lb{color:var(--muted);font-size:11px}
 .rec .ln a{color:var(--accent)}
 .rec .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.sec h3{display:flex;align-items:center;gap:6px}
+.dg{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--bg)}
+.dg .dh{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;user-select:none;font-size:12.5px}
+.dg .dh:hover{background:var(--panel2);border-radius:9px}
+.dg .dh .tw{width:12px;color:var(--muted);font-size:10px}
+.dg .dh .n{margin-left:auto;color:var(--muted);font-size:11.5px}
+.dg.open .dh{border-bottom:1px solid var(--line);border-radius:9px 9px 0 0}
+.dg .db{padding:0 8px}
+.dg .db .rec:last-child{border-bottom:0}
+.sres{font-size:11.5px;color:var(--muted);margin:4px 0 8px}
 .hq{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 9px;margin-bottom:4px}
 .rec:hover{background:var(--bg)}
 .rec .k{font-weight:700}
@@ -178,6 +188,11 @@ body.nohist .right{display:none}
 .msg.wait{border-color:color-mix(in srgb,var(--s-req) 55%,transparent);background:color-mix(in srgb,var(--s-req) 9%,transparent)}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}
 .acts .note{flex:1 1 100%}
+.revbox{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;align-items:center}
+.revbox label{font-size:12.5px;font-weight:600}
+.revbox input{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.revbox input.err{border-color:var(--bad)}
+.revbox .rhint{grid-column:2}
 .acts .note textarea{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;resize:vertical}
 .log{margin-top:6px;border-top:1px dashed var(--line);padding-top:8px}
 .log .h{font-size:11.5px;color:var(--muted);margin-bottom:4px}
@@ -260,17 +275,32 @@ const REASON_MSG = {
   repeat: "같은 글자를 반복한 것은 사유로 받지 않습니다",
   vague:  "「머지」「급함」「커밋 요청」 같은 말만으로는 부족합니다 — 무엇을, 왜 머지하는지 적어 주세요",
 };
+/* SVN 리비전 — [stated] 2026-12-18 "커밋 완료 승인 보낼때 svn revision을 필수로 입력하게"
+   「48211」「r48211」「48211, 48212」(여러 개: 쉼표·공백) 를 받는다. 숫자가 아닌 것이 섞이면 null(거절).
+   ⚠ 서버(_worker.js)와 화면(svn.html)에 같은 함수 — 같이 고칠 것. */
+function svnParseRevisions(s){
+  const toks = String(s == null ? "" : s).split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);
+  if(!toks.length || toks.length > 20) return null;
+  const out = [];
+  for(const t of toks){ const m = t.match(/^r?(\d{1,9})$/i); if(!m) return null; const n = Number(m[1]); if(!n) return null; if(!out.includes(n)) out.push(n); }
+  return out;
+}
 const ORDER = ["requested","reviewing","approved","committed","locked"];
 const ACTIVE = new Set(["requested","reviewing","approved","committed"]);
 const ACT_NAME = { request:"승인 요청", cancel:"요청 취소", ack:"확인 (승인 중)", unlock:"제한 해제 (승인 완료)", reject:"반려", commit:"커밋 완료", relock:"커밋 제한" };
 const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
 
 let ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
-/* 기록: RECENT = 폴링으로 받는 최근 40건, OLDER = 「더 보기」로 받은 그 이전. 화면은 둘을 합쳐 보여 준다 */
-let OLDER = [], REC_MORE = false, OLDER_MORE = null, PREFILL = null, BRANCHES = [], CAN_HIST = false;
-const allRec = () => { const seen=new Set(), out=[]; for(const r of RECENT.concat(OLDER)) if(r && !seen.has(r.id)){ seen.add(r.id); out.push(r); }
-  return out.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))); };
-const recById = id => ACTIVE_LIST.find(x=>x.id===id) || RECENT.find(x=>x.id===id) || OLDER.find(x=>x.id===id) || null;
+/* 기록(관리자만) — 날짜별로 담는다. RECENT = 폴링으로 받는 **오늘** 끝난 기록, DAYS = 날짜별 건수 목록,
+   DAYREC[날짜] = 펼친 날짜의 기록(한 번 받으면 캐시), SRES = 검색 결과. [stated] "기록을 날짜별로 담기게" */
+let PREFILL = null, BRANCHES = [], CAN_HIST = false, TODAY = "";
+let DAYS = null, DAYS_TOTAL = 0, DAYREC = {}, OPEN_DAYS = new Set(), DAY_LOADING = new Set(), SRES = null, SQ = "";
+const recById = id => ACTIVE_LIST.find(x=>x.id===id) || RECENT.find(x=>x.id===id)
+  || Object.values(DAYREC).flat().find(x=>x.id===id) || (SRES && SRES.list.find(x=>x.id===id)) || null;
+const kstDay = iso => new Date(Date.parse(iso) + 9*3600000).toISOString().slice(0,10);
+const DOW = ["일","월","화","수","목","금","토"];
+function dayLabel(d){ const t=new Date(d+"T00:00:00Z"); const y=new Date(Date.parse(TODAY+"T00:00:00Z")-86400000).toISOString().slice(0,10);
+  return `${Number(d.slice(5,7))}/${Number(d.slice(8))} (${DOW[t.getUTCDay()]})${d===TODAY?" · 오늘":d===y?" · 어제":""}${d.slice(0,4)!==TODAY.slice(0,4)?" · "+d.slice(0,4):""}`; }
 let USERS_BY_EMAIL = {}, OPEN = new Set(), OPEN_INIT = false;
 
 function toast(t, bad){ const el=$("#toast"); el.textContent=t; el.className="toast show"+(bad?" bad":""); clearTimeout(toast._t); toast._t=setTimeout(()=>el.className="toast", bad?6500:3500); }
@@ -299,16 +329,29 @@ async function loadState(quiet){
   if(r.status===403){ wall("회사 계정으로만 사용할 수 있습니다."); return false; }
   if(!r.ok){ if(!quiet) toast("불러오지 못했습니다: "+r.status,true); setSync(false); return false; }
   const j=await r.json();
-  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; REC_MORE=!!j.recentMore; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
+  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
+  if(j.today){ if(TODAY && TODAY!==j.today){ DAYS=null; } TODAY=j.today; DAYREC[TODAY]=RECENT; if(!OPEN_DAYS.size) OPEN_DAYS.add(TODAY); }
+  /* 오늘 칸의 건수는 폴링으로 바로 맞춘다(날짜 목록을 다시 받지 않고) */
+  if(DAYS && TODAY){ const t=DAYS.find(x=>x.d===TODAY); const add=RECENT.length-(t?t.n:0); if(t) t.n=RECENT.length; else if(RECENT.length) DAYS.unshift({d:TODAY,n:RECENT.length}); DAYS_TOTAL+=add; }
   LOADED_AT=Date.now(); setSync(true);
   return true;
 }
-/* 이전 기록 40건 더 — 화면에 있는 가장 오래된 기록 이전부터 */
-async function loadOlder(){
-  const all=allRec(); const last=all[all.length-1]; if(!last) return;
-  try{ const r=await fetch("/api/svn?hist=1&before="+encodeURIComponent(last.updatedAt),{credentials:"same-origin"}); if(!r.ok){ toast("이전 기록을 불러오지 못했습니다: "+r.status,true); return; }
-    const j=await r.json(); OLDER=OLDER.concat(j.recent||[]); OLDER_MORE=!!j.recentMore; }
-  catch(_){ toast("이전 기록을 불러오지 못했습니다 — 다시 눌러 주세요",true); }
+async function histGet(qs){
+  const r=await fetch("/api/svn?hist="+qs,{credentials:"same-origin"});
+  if(!r.ok) throw new Error(String(r.status)); return r.json();
+}
+async function loadDays(){ try{ const j=await histGet("days"); DAYS=j.days||[]; DAYS_TOTAL=j.total||0; }catch(e){ toast("기록 날짜 목록을 불러오지 못했습니다: "+e.message,true); } }
+async function loadDay(d){
+  if(DAYREC[d] || DAY_LOADING.has(d)) return; DAY_LOADING.add(d); renderRight();
+  try{ const j=await histGet("1&day="+encodeURIComponent(d)); DAYREC[d]=j.recent||[]; }catch(e){ toast("그날 기록을 불러오지 못했습니다: "+e.message,true); }
+  DAY_LOADING.delete(d); renderRight();
+}
+let sTimer=null;
+function searchHist(q){
+  clearTimeout(sTimer); SQ=q.trim();
+  if(!SQ){ SRES=null; renderRight(); return; }
+  sTimer=setTimeout(async()=>{ const want=SQ; try{ const j=await histGet("1&q="+encodeURIComponent(want)); if(want===SQ){ SRES={ list:j.recent||[], more:!!j.more }; renderRight(); } }
+    catch(e){ toast("검색하지 못했습니다: "+e.message,true); } }, 400);
 }
 function setSync(ok){ const c=$("#syncChip"); c.textContent = ok ? "갱신 "+new Date().toTimeString().slice(0,5) : "⚠ 갱신 실패"; c.style.color = ok ? "" : "var(--bad)"; }
 
@@ -360,6 +403,7 @@ function renderCards(){
       <div class="f"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
       ${r.trello&&r.trello.url?`<div class="f"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
       <div class="f"><span class="lb">사유</span><span class="rs2">${E(r.reason)}</span></div>
+      ${(r.revisions||[]).length?`<div class="f"><span class="lb">리비전</span><span class="mono"><b>${(r.revisions||[]).map(n=>"r"+n).join(", ")}</b></span></div>`:""}
       ${last?`<div class="f"><span class="lb">메시지</span><span>${E(last.byName||last.by)}: ${E(last.note)}</span></div>`:""}
       <div class="tm">신청 ${fmt(r.createdAt)} · 마지막 변경 ${ago(r.updatedAt)}</div>
       ${t?`<div class="todo2">${t}</div>`:""}</div>`; }).join("")
@@ -369,25 +413,38 @@ function renderCards(){
   nb.textContent = mine ? `📄 내 요청 보기 (${ST[mine.status].k})` : "🔓 커밋 제한 해제 신청";
   nb.className = mine ? "btn" : "btn pri";
 }
+function recHtml(r){ const notes=(r.ev||[]).filter(e=>e.note);
+  return `<div class="rec" data-id="${E(r.id)}">
+    <div class="r1"><span class="k">${E(r.name||nameOf(r.email))}</span><span class="st ${r.status}">${E(END_NAME[r.status]||r.status)}</span><span class="t">${fmt(r.createdAt)} → ${fmt(r.updatedAt)}</span></div>
+    <div class="ln"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
+    ${r.trello&&r.trello.url?`<div class="ln"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
+    <div class="ln"><span class="lb">사유</span><span>${E(r.reason)}</span></div>
+    ${(r.revisions||[]).length?`<div class="ln"><span class="lb">리비전</span><span class="mono">${(r.revisions||[]).map(n=>"r"+n).join(", ")}</span></div>`:""}
+    ${notes.map(e=>`<div class="ln"><span class="lb">메시지</span><span>${E(e.byName||e.by)}: ${E(e.note)}</span></div>`).join("")}
+  </div>`; }
 function renderRight(){
   document.body.classList.toggle("nohist", !CAN_HIST);
   if(!CAN_HIST){ $("#right").innerHTML=""; return; }
-  const hq=($("#hq")||{}).value||"";
-  const notesOf = r => (r.ev||[]).filter(e=>e.note).map(e=>e.note);
-  const all=allRec(), shown=all.filter(r=>hit(hq, r.name, nameOf(r.email), r.dept, r.branch, r.reason, r.trello&&r.trello.name, r.trello&&r.trello.url, ...notesOf(r)));
-  const recs=shown.map(r=>{ const notes=(r.ev||[]).filter(e=>e.note);
-    return `<div class="rec" data-id="${E(r.id)}">
-      <div class="r1"><span class="k">${E(r.name||nameOf(r.email))}</span><span class="st ${r.status}">${E(END_NAME[r.status]||r.status)}</span><span class="t">${fmt(r.createdAt)} → ${fmt(r.updatedAt)}</span></div>
-      <div class="ln"><span class="lb">브랜치</span><span class="mono">${E(r.branch)}</span></div>
-      ${r.trello&&r.trello.url?`<div class="ln"><span class="lb">트렐로</span><a href="${E(r.trello.url)}" target="_blank" rel="noopener">${E(r.trello.name||r.trello.url)}</a></div>`:""}
-      <div class="ln"><span class="lb">사유</span><span>${E(r.reason)}</span></div>
-      ${notes.map(e=>`<div class="ln"><span class="lb">메시지</span><span>${E(e.byName||e.by)}: ${E(e.note)}</span></div>`).join("")}
-    </div>`; }).join("");
-  const moreBtn = (OLDER_MORE===null ? REC_MORE : OLDER_MORE) && !hq ? `<button class="btn sm" id="moreRec" style="width:100%;justify-content:center;margin-top:8px">이전 기록 더 보기</button>` : "";
-  const hqFocus = document.activeElement && document.activeElement.id==="hq", pos = hqFocus ? document.activeElement.selectionStart : 0;
-  $("#right").innerHTML = `<div class="sec"><h3>기록 <span class="n">${hq?`${shown.length} / `:""}${all.length}건${(OLDER_MORE===null?REC_MORE:OLDER_MORE)?"+":""}</span></h3>
-    <input type="search" id="hq" class="hq" placeholder="기록 검색 — 이름·브랜치·트렐로·사유·메시지" value="${E(hq)}">
-    ${recs||`<div class="empty">${hq?"찾는 기록이 없습니다"+((OLDER_MORE===null?REC_MORE:OLDER_MORE)?" — 더 오래된 기록은 검색을 지우고 「더 보기」로 불러와 주세요":""):"아직 기록이 없습니다."}</div>`}${moreBtn}</div>`;
+  const hqEl=$("#hq"), hqFocus=document.activeElement===hqEl, pos=hqFocus?hqEl.selectionStart:0, hq=hqEl?hqEl.value:SQ;
+  let body;
+  if(SQ){
+    /* 검색 — 전체 기록에서(서버), 결과도 날짜별로 묶는다 */
+    if(!SRES) body=`<div class="empty">찾는 중…</div>`;
+    else if(!SRES.list.length) body=`<div class="empty">「${E(SQ)}」 기록이 없습니다.</div>`;
+    else { const g={}; SRES.list.forEach(r=>{ (g[kstDay(r.updatedAt)] ||= []).push(r); });
+      body=`<div class="sres">검색 결과 ${SRES.list.length}건${SRES.more?" (최근 100건까지만 — 검색어를 더 구체적으로)":""}</div>`
+        + Object.keys(g).sort().reverse().map(d=>`<div class="dg open"><div class="dh"><span class="tw">▼</span><b>${dayLabel(d)}</b><span class="n">${g[d].length}건</span></div><div class="db">${g[d].map(recHtml).join("")}</div></div>`).join(""); }
+  } else {
+    const days = DAYS ? DAYS.slice() : (TODAY && RECENT.length ? [{d:TODAY,n:RECENT.length}] : []);
+    body = days.length ? days.map(x=>{ const open=OPEN_DAYS.has(x.d), list=DAYREC[x.d];
+        return `<div class="dg${open?" open":""}" data-day="${x.d}"><div class="dh" data-dh="${x.d}"><span class="tw">${open?"▼":"▶"}</span><b>${dayLabel(x.d)}</b><span class="n">${x.n}건</span></div>`
+          + (open ? `<div class="db">${list ? (list.map(recHtml).join("")||'<div class="empty">기록이 없습니다.</div>') : '<div class="empty">불러오는 중…</div>'}</div>` : "") + `</div>`; }).join("")
+      : `<div class="empty">${DAYS===null?"불러오는 중…":"아직 기록이 없습니다."}</div>`;
+  }
+  $("#right").innerHTML = `<div class="sec"><h3>기록 <span class="n">${DAYS?`총 ${DAYS_TOTAL}건 · ${DAYS.length}일`:""}</span>
+      <span style="flex:1"></span>${!SQ&&DAYS&&DAYS.length>1?`<button class="btn sm ghost" id="dAll">${OPEN_DAYS.size>1?"모두 접기":"최근 7일 펼치기"}</button>`:""}</h3>
+    <input type="search" id="hq" class="hq" placeholder="전체 기록 검색 — 이름·브랜치·트렐로·사유·메시지·리비전" value="${E(hq)}">
+    ${body}</div>`;
   if(hqFocus){ const h=$("#hq"); h.focus(); try{ h.setSelectionRange(pos,pos); }catch(_){} }
 }
 /* 팝업이 열려 있으면 **상태가 바뀌었을 때만** 다시 그린다 — 입력 중인 칸의 커서를 빼앗지 않게 */
@@ -415,11 +472,11 @@ function openPop(email, id, keep){
   const mine = email===String(ME.email).toLowerCase(), appr=isAppr(ME.email);
   const status = r ? r.status : "locked";
   const live = r && ACTIVE.has(r.status);
-  const keepVals = keep ? { br:($("#fBranch")||{}).value, tr:($("#fTrello")||{}).value, rs:($("#fReason")||{}).value, nt:($("#fNote")||{}).value } : (PREFILL || {});
+  const keepVals = keep ? { br:($("#fBranch")||{}).value, tr:($("#fTrello")||{}).value, rs:($("#fReason")||{}).value, nt:($("#fNote")||{}).value, rv:($("#fRev")||{}).value } : (PREFILL || {});
   PREFILL = null;
   POP={ email, id: r ? r.id : null, sig: r ? r.status+"|"+r.id : "none" };
   let body="", acts="";
-  const kv = r ? `<div class="kv"><span class="k">브랜치</span><span class="v mono">${E(r.branch)}</span>${trelloKv(r)}<span class="k">사유</span><span class="v">${E(r.reason)}</span><span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span></div>` : "";
+  const kv = r ? `<div class="kv"><span class="k">브랜치</span><span class="v mono">${E(r.branch)}</span>${trelloKv(r)}<span class="k">사유</span><span class="v">${E(r.reason)}</span>${(r.revisions||[]).length?`<span class="k">리비전</span><span class="v mono"><b>${(r.revisions||[]).map(n=>"r"+n).join(", ")}</b></span>`:""}<span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span></div>` : "";
   if(!live && mine && !id){
     /* 새 신청 (지난 기록을 눌러 연 것은 아래 「기록 보기」로 간다 — 내 기록도 브랜치·트렐로·사유가 보여야 한다) */
     body = `<div class="msg">지금 <b>커밋 제한</b> 상태입니다. 브랜치·트렐로 카드·사유를 적어 요청하면 권한자(<b>${E(APPROVERS.map(nameOf).join(", "))}</b>)에게 카카오워크로 알림이 갑니다.</div>
@@ -452,7 +509,8 @@ function openPop(email, id, keep){
       if(status==="committed") b.push(`<button class="btn pri" data-a="relock">🔒 커밋 제한 완료</button>`);
     }
     const noteBox = `<div class="note"><textarea id="fNote" maxlength="300" placeholder="${appr&&(status==="requested"||status==="reviewing")?"메모 (선택 · 반려할 때는 사유를 꼭 적어 주세요) — 상대에게 카카오워크로 같이 갑니다":"메모 (선택) — 상대에게 카카오워크로 같이 갑니다"}">${E(keepVals.nt||"")}</textarea></div>`;
-    acts = (b.length>1 ? noteBox : "") + b.join("");
+    const revBox = (mine && status==="approved") ? `<div class="note revbox"><label for="fRev">SVN 리비전 <b style="color:var(--bad)">*</b></label><input id="fRev" maxlength="200" placeholder="예: 48211  (여러 개면 48211, 48212)" value="${E(keepVals.rv||"")}"><div class="rhint" id="vHint">커밋한 리비전 번호를 넣어야 「커밋 완료」를 보낼 수 있습니다</div></div>` : "";
+    acts = revBox + (b.length>1 ? noteBox : "") + b.join("");
   }
   $("#pop").innerHTML = `<div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
     <div><h2>${E(u.name||email)}${mine?' <span class="metag">나</span>':""}</h2><div class="sub">${E([u.dept,u.resp].filter(Boolean).join(" · "))}</div></div>
@@ -495,6 +553,12 @@ function paintTrelloHint(){
       TCHK={ url:v, res: r.ok ? j : { ok:true, checked:false } }; }catch(_){ TCHK={ url:v, res:{ ok:true, checked:false } }; }
     if(($("#fTrello")||{}).value && $("#fTrello").value.trim()===v) paintTrelloHint(); }, 500);
 }
+function paintRevHint(){
+  const rv=$("#fRev"), h=$("#vHint"); if(!rv||!h) return;
+  const v=rv.value.trim(), revs=svnParseRevisions(v);
+  if(!v){ h.className="rhint"; h.textContent="커밋한 리비전 번호를 넣어야 「커밋 완료」를 보낼 수 있습니다"; return; }
+  h.className="rhint "+(revs?"ok":"no"); h.textContent = revs ? "✓ "+revs.map(n=>"r"+n).join(", ") : "숫자만 넣어 주세요 (예: 48211 또는 48211, 48212)";
+}
 function closePop(){ $("#mask").classList.remove("show"); POP={}; }
 
 let BUSY=false;
@@ -518,6 +582,9 @@ async function doAction(a, btn){
     const u=userOf(ME.email); body.dept = u ? u.dept : "";
   } else {
     body.id=POP.id; const nt=$("#fNote"); body.note = nt ? nt.value.trim() : "";
+    if(a==="commit"){ const rv=$("#fRev"); const revs=svnParseRevisions(rv?rv.value:"");
+      if(!revs){ if(rv){ rv.classList.add("err"); rv.focus(); } paintRevHint(); toast(rv&&rv.value.trim()?"리비전은 숫자로 넣어 주세요 (예: 48211 또는 48211, 48212)":"커밋한 SVN 리비전을 넣어 주세요",true); return; }
+      body.revision = revs.join(","); }
     if(a==="reject" && !body.note){ if(nt){ nt.focus(); nt.style.borderColor="var(--bad)"; } toast("반려 사유를 메모 칸에 적어 주세요",true); if(btn){ btn.classList.remove("arm"); btn.textContent=btn.dataset.txt||btn.textContent; } return; }
   }
   BUSY=true; document.querySelectorAll("#pop .acts .btn").forEach(b=>b.disabled=true);
@@ -528,7 +595,7 @@ async function doAction(a, btn){
   if(r.status===401){ loginWall(); return; }
   if(!r.ok){
     if(/^trello-/.test(j.reason||"")){ const tr=$("#fTrello"); if(tr){ tr.classList.add("err"); } }
-    const why = j.reason==="branch-not-allowed" ? "고를 수 있는 브랜치가 바뀌었습니다 — 새로고침 후 다시 골라 주세요" : TRELLO_MSG[j.reason] ? TRELLO_MSG[j.reason] : j.reason==="reason-unclear" ? (REASON_MSG[j.detail]||"사유를 구체적으로 적어 주세요")
+    const why = j.reason==="revision-empty" ? "커밋한 SVN 리비전을 넣어 주세요" : j.reason==="revision-bad" ? "리비전은 숫자로 넣어 주세요 (예: 48211 또는 48211, 48212)" : j.reason==="branch-not-allowed" ? "고를 수 있는 브랜치가 바뀌었습니다 — 새로고침 후 다시 골라 주세요" : TRELLO_MSG[j.reason] ? TRELLO_MSG[j.reason] : j.reason==="reason-unclear" ? (REASON_MSG[j.detail]||"사유를 구체적으로 적어 주세요")
               : j.reason==="active" ? "이미 진행 중인 요청이 있습니다"
               : j.reason==="state"  ? "그 사이 상태가 바뀌었습니다 — 최신 상태로 다시 보여 드립니다"
               : j.reason==="not-approver" ? "권한자만 할 수 있습니다"
@@ -572,16 +639,17 @@ function bind(){
   $("#newBtn").onclick=()=>{ const m=activeOf(ME.email); if(m) openPop(ME.email,m.id); else openPop(ME.email); };
   $("#right").addEventListener("click",async e=>{
     if(e.target.closest("a") || e.target.id==="hq") return;
-    if(e.target.id==="moreRec"){ e.target.disabled=true; e.target.textContent="불러오는 중…"; await loadOlder(); renderRight(); return; }
+    const dh=e.target.closest("[data-dh]"); if(dh){ const d=dh.dataset.dh; if(OPEN_DAYS.has(d)) OPEN_DAYS.delete(d); else { OPEN_DAYS.add(d); loadDay(d); } renderRight(); return; }
+    if(e.target.id==="dAll"){ if(OPEN_DAYS.size>1){ OPEN_DAYS=new Set(); } else { (DAYS||[]).slice(0,7).forEach(x=>{ OPEN_DAYS.add(x.d); loadDay(x.d); }); } renderRight(); return; }
     const c=e.target.closest("[data-id]"); if(!c) return;
     const r=recById(c.dataset.id); if(r) openPop(r.email,r.id); });
-  let hqT; $("#right").addEventListener("input",e=>{ if(e.target.id!=="hq") return; clearTimeout(hqT); hqT=setTimeout(renderRight,150); });
-  $("#pop").addEventListener("input",e=>{ e.target.classList.remove("err"); e.target.style.borderColor=""; if(e.target.id==="fReason"||e.target.id==="fBranch") paintReasonHint(); if(e.target.id==="fTrello") paintTrelloHint(); });
+  $("#right").addEventListener("input",e=>{ if(e.target.id!=="hq") return; searchHist(e.target.value); if(!e.target.value.trim()) renderRight(); else if(!SRES || SQ) { SRES=null; renderRight(); } });
+  $("#pop").addEventListener("input",e=>{ e.target.classList.remove("err"); e.target.style.borderColor=""; if(e.target.id==="fReason"||e.target.id==="fBranch") paintReasonHint(); if(e.target.id==="fTrello") paintTrelloHint(); if(e.target.id==="fRev") paintRevHint(); });
   $("#pop").addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a; if(a==="close") return closePop();
     if(a==="reuse"){ const r=recById(POP.id); if(r){ PREFILL={ br:r.branch, tr:(r.trello&&r.trello.url)||"", rs:r.reason }; openPop(ME.email); } return; } doAction(a,b); });
   $("#mask").addEventListener("mousedown",e=>{ if(e.target.id==="mask") closePop(); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePop(); });
-  $("#refreshBtn").onclick=async()=>{ if(await loadState()) renderAll(); };
+  $("#refreshBtn").onclick=async()=>{ if(await loadState()){ if(CAN_HIST){ await loadDays(); for(const d of OPEN_DAYS) if(d!==TODAY){ delete DAYREC[d]; loadDay(d); } } renderAll(); } };
   $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_svn_theme",l?"light":"dark"); }catch(_){} };
 }
 /* 갱신 — 보이는 동안 60초마다, 숨긴 탭 0회, 다시 보이면 바로 1회 (무료 한도: 사람당 최대 60회/시간) */
@@ -595,6 +663,7 @@ document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if
   const ok=await loadState(); if(!ok) return;
   await loadOrg();
   bind(); renderAll(); schedule();
+  if(CAN_HIST){ await loadDays(); if(!RECENT.length && DAYS && DAYS.length){ OPEN_DAYS=new Set([DAYS[0].d]); loadDay(DAYS[0].d); } renderRight(); }
   /* 카카오워크 링크로 들어오면 내 요청(권한자는 할 일 첫 건)을 바로 연다 */
   const mine=activeOf(ME.email);
   if(mine) openPop(ME.email,mine.id);

@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121806;
+const APP_BUILD = 2026121808;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -68,6 +68,7 @@ async function ensureDb(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS village_pos (lab TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT, updated_by TEXT)").run();
   /* SVN 커밋 제한 해제 요청(2026-12-18) — 요청 1건 = 행 1개. status 는 열로 빼서 「진행 중」만 바로 고른다 */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS svn_requests (id TEXT PRIMARY KEY, email TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT, updated_at TEXT)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS svn_req_st_upd ON svn_requests(status, updated_at)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS pet_links (code TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, at INTEGER NOT NULL)").run();
   DB_READY = true;
 }
@@ -1268,6 +1269,20 @@ async function svnTrelloCheck(env, u){
 }
 /* 기록을 볼 수 있는 사람 — [stated] 2026-12-18 "관리자 외에는 기록은 아예 보이지 않게" → 권한자 + 보드 마스터·부관리자 */
 async function svnCanSeeHistory(env, email){ return svnIsApprover(email) || isAdmin(await effectiveRole(env, email)); }
+/* SVN 리비전 — [stated] 2026-12-18 "커밋 완료 승인 보낼때 svn revision을 필수로 입력하게"
+   「48211」「r48211」「48211, 48212」(여러 개: 쉼표·공백) 를 받는다. 숫자가 아닌 것이 섞이면 null(거절).
+   ⚠ 서버(_worker.js)와 화면(svn.html)에 같은 함수 — 같이 고칠 것. */
+function svnParseRevisions(s){
+  const toks = String(s == null ? "" : s).split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);
+  if(!toks.length || toks.length > 20) return null;
+  const out = [];
+  for(const t of toks){ const m = t.match(/^r?(\d{1,9})$/i); if(!m) return null; const n = Number(m[1]); if(!n) return null; if(!out.includes(n)) out.push(n); }
+  return out;
+}
+/* 한국 시간 날짜 ↔ UTC ISO 범위. updated_at 은 toISOString()(UTC) 이라 문자열 비교로 범위를 자른다 */
+let SVN_IDX = false;
+function svnKstDay(ms){ return new Date((ms || Date.now()) + 9*3600000).toISOString().slice(0,10); }
+function svnDayRange(day){ const t = Date.parse(day + "T00:00:00Z") - 9*3600000; return [new Date(t).toISOString(), new Date(t + 86400000).toISOString()]; }
 const svnIsApprover = email => SVN_APPROVERS.includes(String(email||"").toLowerCase());
 /* [stated] "사내 이메일로만 접속" — 로그인 자체가 COMPANY_DOMAIN 으로 막혀 있지만, 펫 토큰처럼 다른 길로 들어온 세션도 있으니 한 번 더 본다 */
 function svnDomainOk(env, email){ const dom = (env.COMPANY_DOMAIN || "").trim().toLowerCase(); return !dom || String(email||"").toLowerCase().split("@")[1] === dom; }
@@ -1286,7 +1301,7 @@ async function svnSaveNotify(env, id, d, notify){
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
-  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
 }
 /* 받는 사람 · 머리글. ack(승인 중으로) 는 알리지 않는다 — 곧 「승인 완료」 알림이 가므로 소음만 된다.
    ⚠ 봇 키(개인 DM)가 있을 때만 보낸다 — 키가 없으면 dmKakaoList 가 단톡방 웹훅으로 떨어져 개인 요청이 퍼진다.
@@ -1309,6 +1324,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
   if(row.reason) segs.push({ text:"📝 사유  " + row.reason + "\n" });
   if(row.trello && row.trello.url){ segs.push({ text:"📋 Trello  " + (row.trello.name ? row.trello.name + " " : "") }); segs.push({ text:"[LINK]", url: row.trello.url }); segs.push({ text:"\n" }); }
   if(note) segs.push({ text:"💬 " + note + "\n", italic:true });
+  if(kind === "commit" && row.revisions && row.revisions.length){ segs.push({ text:"🔢 리비전  " }); segs.push({ text: row.revisions.map(n=>"r"+n).join(", ") + "\n", bold:true }); }
   if(kind === "unlock") segs.push({ text:"커밋을 마치면 웹에서 「커밋 완료」를 눌러 주세요.\n" });
   if(origin){ segs.push({ text:"🔗 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/svn` }); }
   const text = segs.map(x=>x.text).join("");
@@ -1601,22 +1617,51 @@ async function handleApi(request, env, url, ctx){
   if(p === "/api/svn" && request.method === "GET"){
     if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
     await svnCfg(env, url);
-    /* [stated] 2026-12-18 "히스토리에서 지난 기록 확인할 때 브랜치, 트렐로, 메시지, 사유 등이 지워지지 않고 기록되어 있었으면"
-       → 행은 지우지 않는다(DELETE 없음). 종료된 기록은 40건씩 **더 보기**(?before=<updated_at>)로 끝까지 넘겨 본다.
-       ?hist=1 이면 진행 중 목록은 빼고 기록만 준다(더 보기 전용 — 읽는 행을 줄인다). */
+    /* ===== 기록 (2026-12-18) =====
+       [stated] "히스토리에서 지난 기록 확인할 때 브랜치, 트렐로, 메시지, 사유 등이 지워지지 않고 기록" → 행은 지우지 않는다(DELETE 없음)
+       [stated] "관리자 외에는 기록은 아예 보이지 않게" → 권한자 + 보드 마스터·부관리자만(svnCanSeeHistory)
+       [stated] "기록을 날짜별로 담기게 … 엄청 많이 쌓일 것 같네요" → **날짜(한국 시간, 종료일) 단위**로 나눠 받는다.
+         · 1분 폴링에는 **오늘 끝난 기록만** 싣는다 — 기록이 수천 건이 돼도 폴링이 읽는 행은 오늘 것뿐(인덱스 status, updated_at)
+         · ?hist=days       날짜별 건수 목록(최근 1년) — 화면을 열 때·⟳ 때만
+         · ?hist=1&day=YYYY-MM-DD   그날 기록 전부 — 날짜를 펼칠 때만(화면에서 캐시)
+         · ?hist=1&q=…      전체 기록 검색(최대 100건) — 검색어를 넣을 때만 */
     const rows = r => (r && r.results || []).map(svnRow).filter(Boolean);
-    const before = String(url.searchParams.get("before") || "");
-    const histOnly = url.searchParams.get("hist") === "1";
     const canHist = await svnCanSeeHistory(env, user.email);
-    if(histOnly && !canHist) return json({ error:"forbidden", reason:"history-admin-only" }, 403);
-    const rec = !canHist ? { results:[] } : before
-      ? await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') AND updated_at < ? ORDER BY updated_at DESC LIMIT 41").bind(before).all()
-      : await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') ORDER BY updated_at DESC LIMIT 41").all();
-    const recent = rows(rec), recentMore = recent.length > 40; if(recentMore) recent.length = 40;
-    if(histOnly) return json({ ok:true, recent, recentMore });
+    const hist = url.searchParams.get("hist");
+    if(hist && !canHist) return json({ error:"forbidden", reason:"history-admin-only" }, 403);
+    if(!SVN_IDX){ try{ await env.DB.prepare("CREATE INDEX IF NOT EXISTS svn_req_st_upd ON svn_requests(status, updated_at)").run(); }catch(_){} SVN_IDX = true; }
+    const END = "status IN ('locked','cancelled','rejected')";
+    const COLS = "id,email,status,data,created_at,updated_at";
+    if(hist === "days"){
+      const since = new Date(Date.now() - 366*86400000).toISOString();
+      const r = await env.DB.prepare(`SELECT substr(datetime(updated_at,'+9 hours'),1,10) AS d, COUNT(*) AS n FROM svn_requests WHERE ${END} AND updated_at >= ? GROUP BY d ORDER BY d DESC`).bind(since).all();
+      const tot = await env.DB.prepare(`SELECT COUNT(*) AS n FROM svn_requests WHERE ${END}`).first();
+      return json({ ok:true, days:(r && r.results) || [], total: tot ? tot.n : 0 });
+    }
+    if(hist && url.searchParams.has("day")){
+      const day = String(url.searchParams.get("day") || "");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error:"bad day" }, 400);
+      const [a, b] = svnDayRange(day);
+      const r = await env.DB.prepare(`SELECT ${COLS} FROM svn_requests WHERE ${END} AND updated_at >= ? AND updated_at < ? ORDER BY updated_at DESC LIMIT 500`).bind(a, b).all();
+      return json({ ok:true, day, recent: rows(r) });
+    }
+    if(hist && url.searchParams.has("q")){
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 60);
+      if(!q) return json({ ok:true, recent:[] });
+      const like = "%" + q.replace(/[\\%_]/g, m => "\\" + m) + "%";
+      const r = await env.DB.prepare(`SELECT ${COLS} FROM svn_requests WHERE ${END} AND (data LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 101`).bind(like, like).all();
+      const list = rows(r); const more = list.length > 100; if(more) list.length = 100;
+      return json({ ok:true, q, recent: list, more });
+    }
+    let recent = [], today = svnKstDay();
+    if(canHist){
+      const [a, b] = svnDayRange(today);
+      const r = await env.DB.prepare(`SELECT ${COLS} FROM svn_requests WHERE ${END} AND updated_at >= ? AND updated_at < ? ORDER BY updated_at DESC LIMIT 500`).bind(a, b).all();
+      recent = rows(r);
+    }
     const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
     const out = { ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email), history: canHist }, approvers: SVN_APPROVERS, branches: SVN_BRANCHES, active: rows(act), at: new Date().toISOString() };
-    if(canHist){ out.recent = recent; out.recentMore = recentMore; }
+    if(canHist){ out.recent = recent; out.today = today; }
     return json(out);
   }
   if(p === "/api/svn/card" && request.method === "GET"){
@@ -1674,9 +1719,15 @@ async function handleApi(request, env, url, ctx){
     if(R.who === "approver" && !appr) return json({ error:"forbidden", reason:"not-approver" }, 403);
     let d = {}; try{ d = JSON.parse(cur.data) || {}; }catch(_){}
     if(!Array.isArray(d.ev)) d.ev = [];
+    let revs = null;
+    if(action === "commit"){
+      revs = svnParseRevisions(b.revision);
+      if(!revs) return json({ error:"revision required", reason: String(b.revision||"").trim() ? "revision-bad" : "revision-empty" }, 400);
+      d.revisions = revs;
+    }
     const note = clip(b.note, 300);
     const prevStatus = cur.status;
-    d.ev.push(Object.assign({ at:nowIso, by:me, byName:myName, act:action, from:prevStatus }, note ? { note } : {}));
+    d.ev.push(Object.assign({ at:nowIso, by:me, byName:myName, act:action, from:prevStatus }, note ? { note } : {}, revs ? { revisions:revs } : {}));
     if(d.ev.length > 40) d.ev = d.ev.slice(-40);
     const inList = R.from.map(()=>"?").join(",");
     const r = await env.DB.prepare(`UPDATE svn_requests SET status=?, data=?, updated_at=? WHERE id=? AND status IN (${inList})`).bind(R.to, JSON.stringify(d), nowIso, id, ...R.from).run();
