@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121662;
+const APP_BUILD = 2026121801;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -66,6 +66,8 @@ async function ensureDb(env){
   /* 🐾 데스크톱 펫 연결(2026-12-16) — 펫 앱이 만든 1회용 코드 ↔ 브라우저에서 로그인한 사람. 10분 안에 펫이 가져가면 지운다 */
   /* 마을 캐릭터 배치(2026-12-16) — Lab 1개 = 행 1개. {이름:{rx,ry}} = Cell 구역 안 상대 위치(0~1) */
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS village_pos (lab TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT, updated_by TEXT)").run();
+  /* SVN 커밋 제한 해제 요청(2026-12-18) — 요청 1건 = 행 1개. status 는 열로 빼서 「진행 중」만 바로 고른다 */
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS svn_requests (id TEXT PRIMARY KEY, email TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT, updated_at TEXT)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS pet_links (code TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, at INTEGER NOT NULL)").run();
   DB_READY = true;
 }
@@ -1203,6 +1205,59 @@ function avClean(a){
   ["hairColor","skin","topColor","bottomColor"].forEach(k=>{ const n = Number(a[k]); o[k] = (Number.isInteger(n) && n>=0 && n<AV_OPT[k]) ? n : 0; });
   return o;
 }
+/* ===== SVN 커밋 제한 해제 요청 — 설정·알림 (2026-12-18) =====================================
+   권한자 목록은 deploy/svn.json { approvers:[email…] } 한 곳. 아래 값은 파일을 못 읽었을 때만 쓰는 비상용.
+   [stated] 권한자 = 김정남 (yirang@vicgamestudios.com) */
+let SVN_APPROVERS = ["yirang@vicgamestudios.com"];
+let SVN_CFG_AT = 0;
+async function svnCfg(env, url){
+  if(Date.now() - SVN_CFG_AT < 10*60*1000) return;
+  SVN_CFG_AT = Date.now();
+  try{
+    const r = await env.ASSETS.fetch(new Request(new URL("/svn.json", url).toString()));
+    const c = r.ok ? await r.json() : null;
+    if(c && Array.isArray(c.approvers) && c.approvers.length) SVN_APPROVERS = c.approvers.map(x=>String(x).trim().toLowerCase()).filter(Boolean);
+  }catch(_){}
+}
+const svnIsApprover = email => SVN_APPROVERS.includes(String(email||"").toLowerCase());
+/* [stated] "사내 이메일로만 접속" — 로그인 자체가 COMPANY_DOMAIN 으로 막혀 있지만, 펫 토큰처럼 다른 길로 들어온 세션도 있으니 한 번 더 본다 */
+function svnDomainOk(env, email){ const dom = (env.COMPANY_DOMAIN || "").trim().toLowerCase(); return !dom || String(email||"").toLowerCase().split("@")[1] === dom; }
+function svnRow(r){
+  if(!r) return null;
+  let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+}
+/* 받는 사람 · 머리글. ack(승인 중으로) 는 알리지 않는다 — 곧 「승인 완료」 알림이 가므로 소음만 된다.
+   ⚠ 봇 키(개인 DM)가 있을 때만 보낸다 — 키가 없으면 dmKakaoList 가 단톡방 웹훅으로 떨어져 개인 요청이 퍼진다.
+   ⚠ dmKakaoOne 으로 사람마다 결과를 받아 **화면에 돌려준다** — 「보냈다고 생각했는데 안 갔다」를 막는다. */
+async function svnNotify(env, kind, row, actorName, origin, note){
+  const SPEC = {
+    request:     { to:"approvers", head:`🔓 【SVN 커밋 제한 해제 요청】 ${row.name}${row.dept?` (${row.dept})`:""}` },
+    cancel:      { to:"approvers", head:`↩ 【요청 취소】 ${row.name} 님이 커밋 제한 해제 요청을 취소했습니다` },
+    unlock:      { to:"owner",     head:`✅ 【커밋 제한 해제】 ${actorName} 님이 커밋 제한을 풀었습니다` },
+    reject:      { to:"owner",     head:`⛔ 【요청 반려】 ${actorName} 님이 커밋 제한 해제 요청을 반려했습니다` },
+    commit:      { to:"approvers", head:`📦 【커밋 완료】 ${row.name} 님이 커밋을 마쳤습니다 — 다시 커밋 제한을 걸어 주세요` },
+    relockEarly: { to:"owner",     head:`🔒 【커밋 제한】 ${actorName} 님이 커밋 제한을 다시 걸었습니다` },
+  };
+  const S = SPEC[kind];
+  if(!S) return null;
+  if(!env.KAKAO_BOT_KEY) return { sent:[], failed:[], reason:"no-key" };
+  const to = S.to === "owner" ? [row.email] : SVN_APPROVERS.slice();
+  const segs = [{ text: S.head + "\n", bold:true }];
+  segs.push({ text:"🌿 브랜치  " }); segs.push({ text: row.branch + "\n", bold:true });
+  if(row.reason) segs.push({ text:"📝 사유  " + row.reason + "\n" });
+  if(note) segs.push({ text:"💬 " + note + "\n", italic:true });
+  if(kind === "unlock") segs.push({ text:"커밋을 마치면 웹에서 「커밋 완료」를 눌러 주세요.\n" });
+  if(origin){ segs.push({ text:"🔗 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/svn` }); }
+  const text = segs.map(x=>x.text).join("");
+  const sent = [], failed = [];
+  for(const email of to){
+    const r = await dmKakaoOne(env, email, () => ({ text, blocks:[textBlock(segs)] }));
+    (r && r.ok ? sent : failed).push(r && r.name ? r.name : email);
+  }
+  return { sent, failed };
+}
+
 async function handleApi(request, env, url, ctx){
   const p = url.pathname;
 
@@ -1467,6 +1522,87 @@ async function handleApi(request, env, url, ctx){
     if(row.owner !== user.email && !isAdmin(await effectiveRole(env, user.email))) return json({ error:"forbidden", reason:"not-owner" }, 403);
     await env.DB.prepare("DELETE FROM sim_requests WHERE id=?").bind(id).run();
     return json({ ok:true });
+  }
+  /* ===== SVN 커밋 제한 해제 요청 (2026-12-18, build 2026121801) ================================
+     [stated] branch merge 를 위해 권한자에게 svn 커밋 제한 해제를 요청하는 흐름 — 페이지 /svn
+       1. 사내 이메일로만 접속  2. 사내 조직도 멤버 출력  3. 본인 이름을 골라 팝업으로 승인 요청
+       4. 권한자에게 카카오워크 → 권한자가 해제하면 신청자에게 카카오워크
+       5. 상태: 신청 · 승인 중 · 승인 완료 · 커밋 완료 · 커밋 제한
+       6. 신청자가 커밋 후 「커밋 완료」 → 권한자에게 카카오워크   7. 권한자가 다시 커밋 제한
+     ⚠ 이 웹은 **SVN 서버를 직접 건드리지 않는다.** 실제 제한 해제·재제한은 권한자가 SVN 에서 하고,
+       여기서는 그 사실을 「버튼」으로 기록·알린다(웹 = 요청·상태판·알림).
+     권한자 = /svn.json 의 approvers(이메일). 파일을 못 읽으면 아래 비상용 값. 10분 캐시.
+     상태 값(status):  requested 신청 → reviewing 승인 중 → approved 승인 완료 → committed 커밋 완료 → locked 커밋 제한(종료)
+                       cancelled(신청자 취소) · rejected(반려) 도 종료 = 화면에서는 「커밋 제한」
+     한 사람당 진행 중 요청은 1건. 상태 전이는 **UPDATE … WHERE status IN (…)** 로 걸어 동시 누름에도 한 번만 통한다.
+     요청 수: 열 때 GET 1회 + 보이는 동안 60초마다 1회(숨긴 탭 0) + 버튼마다 POST 1회. 보드 폴링과 무관(free_tier_budget). */
+  if(p === "/api/svn" && request.method === "GET"){
+    if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
+    await svnCfg(env, url);
+    const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
+    const rec = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('locked','cancelled','rejected') ORDER BY updated_at DESC LIMIT 40").all();
+    const rows = r => (r && r.results || []).map(svnRow).filter(Boolean);
+    return json({ ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email) }, approvers: SVN_APPROVERS, active: rows(act), recent: rows(rec), at: new Date().toISOString() });
+  }
+  if(p === "/api/svn" && request.method === "POST"){
+    if(!svnDomainOk(env, user.email)) return json({ error:"company account only" }, 403);
+    await svnCfg(env, url);
+    let b; try{ b = await request.clone().json(); }catch(_){ return json({ error:"bad request" }, 400); }
+    const action = String(b && b.action || "");
+    const appr = svnIsApprover(user.email);
+    const me = String(user.email).toLowerCase(), myName = user.name || me.split("@")[0];
+    const clip = (s, n) => String(s == null ? "" : s).replace(/\r/g,"").trim().slice(0, n);
+    const nowIso = new Date().toISOString();
+
+    if(action === "request"){
+      const branch = clip(b.branch, 200), reason = clip(b.reason, 500);
+      if(!branch) return json({ error:"branch required", reason:"branch" }, 400);
+      if(!reason) return json({ error:"reason required", reason:"reason" }, 400);
+      const dup = await env.DB.prepare("SELECT id FROM svn_requests WHERE email=? AND status IN ('requested','reviewing','approved','committed') LIMIT 1").bind(me).first();
+      if(dup) return json({ error:"already active", reason:"active" }, 409);
+      const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const d = { name: myName, dept: clip(b.dept, 60), branch, reason, ev:[{ at:nowIso, by:me, byName:myName, act:"request" }] };
+      await env.DB.prepare("INSERT INTO svn_requests (id,email,status,data,created_at,updated_at) VALUES (?,?,'requested',?,?,?)").bind(id, me, JSON.stringify(d), nowIso, nowIso).run();
+      const row = svnRow({ id, email:me, status:"requested", data:JSON.stringify(d), created_at:nowIso, updated_at:nowIso });
+      const notify = await svnNotify(env, "request", row, myName, url.origin);
+      return json({ ok:true, item: row, notify });
+    }
+
+    const id = String(b && b.id || "");
+    if(!/^s[a-z0-9]{4,30}$/.test(id)) return json({ error:"bad id" }, 400);
+    const cur = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE id=?").bind(id).first();
+    if(!cur) return json({ error:"not found" }, 404);
+    const owner = String(cur.email).toLowerCase() === me;
+    /* 행동별: 누가 · 어느 상태에서 · 어느 상태로 · 누구에게 알리나 */
+    const RULE = {
+      cancel: { who:"owner",    from:["requested","reviewing"], to:"cancelled" },   // 신청자 취소(아직 안 풀렸을 때만)
+      ack:    { who:"approver", from:["requested"],             to:"reviewing" },   // 권한자 확인 → 승인 중
+      unlock: { who:"approver", from:["requested","reviewing"], to:"approved"  },   // 권한자가 SVN 에서 풀었다 → 승인 완료
+      reject: { who:"approver", from:["requested","reviewing"], to:"rejected"  },   // 반려
+      commit: { who:"owner",    from:["approved"],              to:"committed" },   // 신청자 커밋 완료
+      relock: { who:"approver", from:["approved","committed"],  to:"locked"    },   // 권한자가 다시 제한 → 종료
+    };
+    const R = RULE[action];
+    if(!R) return json({ error:"bad action" }, 400);
+    if(R.who === "owner" && !owner) return json({ error:"forbidden", reason:"not-owner" }, 403);
+    if(R.who === "approver" && !appr) return json({ error:"forbidden", reason:"not-approver" }, 403);
+    let d = {}; try{ d = JSON.parse(cur.data) || {}; }catch(_){}
+    if(!Array.isArray(d.ev)) d.ev = [];
+    const note = clip(b.note, 300);
+    const prevStatus = cur.status;
+    d.ev.push(Object.assign({ at:nowIso, by:me, byName:myName, act:action, from:prevStatus }, note ? { note } : {}));
+    if(d.ev.length > 40) d.ev = d.ev.slice(-40);
+    const inList = R.from.map(()=>"?").join(",");
+    const r = await env.DB.prepare(`UPDATE svn_requests SET status=?, data=?, updated_at=? WHERE id=? AND status IN (${inList})`).bind(R.to, JSON.stringify(d), nowIso, id, ...R.from).run();
+    if(!(r && r.meta && r.meta.changes)){
+      const now = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE id=?").bind(id).first();
+      return json({ error:"conflict", reason:"state", item: now ? svnRow(now) : null }, 409);
+    }
+    const row = svnRow({ id, email:cur.email, status:R.to, data:JSON.stringify(d), created_at:cur.created_at, updated_at:nowIso });
+    /* relock 을 「커밋 완료」 전에(승인 완료 상태에서) 걸면 신청자는 모른다 → 그때만 신청자에게 알린다 */
+    const kind = (action === "relock" && prevStatus === "approved") ? "relockEarly" : action;
+    const notify = await svnNotify(env, kind, row, myName, url.origin, note);
+    return json({ ok:true, item: row, notify });
   }
   if(p === "/api/visits" && request.method === "GET"){
     if(!isAdmin(await effectiveRole(env, user.email))) return json({ error:"forbidden" }, 403);
@@ -2364,6 +2500,17 @@ if(!/^[0-9a-f]{32}$/.test(c)) m.textContent="연결 코드가 올바르지 않�
 else fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>confirmUi(j.user||{})).catch(()=>loginUi());
 </script>`;
       return new Response(html, { headers:{ "content-type":"text/html; charset=utf-8", "cache-control":"no-store" } });
+    }
+    // SVN 커밋 제한 해제 요청 페이지(2026-12-18) — /sim 과 같은 방식
+    if(url.pathname === "/svn" || url.pathname === "/svn/" || url.pathname === "/svn.html"){
+      const res = await env.ASSETS.fetch(new Request(new URL("/svn", url).toString(), request));
+      const ct = res.headers.get("content-type") || "";
+      if(res.ok && ct.includes("text/html")){
+        const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));
+        const h = new Headers(res.headers); h.set("cache-control", "no-cache, must-revalidate");
+        return new Response(html, { status: res.status, headers: h });
+      }
+      return res;
     }
     // 시뮬레이션 요청 페이지(2026-12-15) — /village 와 같은 방식(Pages 가 /sim.html → /sim 으로 리다이렉트)
     if(url.pathname === "/sim" || url.pathname === "/sim/" || url.pathname === "/sim.html"){

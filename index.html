@@ -3640,6 +3640,7 @@ body.noassign #planModal [data-spitem],
       <button class="btn ghost sm" id="bdBtn" title="콘텐츠별 전투 난이도 — 전투 밸런스 문서 5종의 적정 스펙">⚔ 전투 난이도</button>
       <button class="btn ghost sm" id="labBtn" title="기획 1 Lab 인원별 일정 — Lab 소속만 보입니다" style="display:none">🧪 기획 1 Lab</button>
       <a class="btn ghost sm" id="vilBtn" href="/village" target="_blank" rel="noopener" title="BR 본부 도시 — Lab 마을들을 한눈에 보고 각 마을로 들어갑니다 (새 탭, Lab 소속만)" style="display:none">🏘 Lab 마을</a>
+      <a class="btn ghost sm" id="svnBtn" href="/svn" target="_blank" rel="noopener" title="브랜치 머지용 SVN 커밋 제한 해제를 권한자에게 요청합니다 (새 탭)">🔓 SVN 해제 요청</a>
       <button class="btn ghost sm" id="trelloBtn" style="display:none">🔗 트렐로 동기화</button>
       <button class="btn ghost sm" id="historyBtn">🕘 히스토리</button>
       <button class="btn ghost sm" id="forceReloadBtn" style="display:none">🔄 강제 새로고침</button>
@@ -11865,6 +11866,7 @@ function ncxDownload(){
     msBtn:           ["⚙", "마일스톤 설정", "마일스톤 추가 · 마감일 · 순서"],
     labBtn:          ["🧪","기획 1 Lab",    "Lab 인원별로 Task 를 배치한다"],
     vilBtn:          ["🏘","Lab 마을 (도시)", "Lab 마을들을 한눈에 — 각 마을로 들어가 누가 어떤 Task 를 하는지 (새 탭)"],
+    svnBtn:          ["🔓","SVN 해제 요청", "브랜치 머지용 커밋 제한 해제 — 권한자 승인 (새 탭)"],
     bdBtn:           ["⚔","전투 난이도",    "콘텐츠별 적정 스펙 — 밸런스 문서 5종"],
     notifyBtn:       ["🔔","알림 멤버",     "카카오워크 DM 을 받을 사람"],
     auditBtn:        ["🔍","점검",          "트렐로 체크리스트 이상 항목 찾기"],
@@ -11887,6 +11889,7 @@ function ncxDownload(){
     { col:0, h:"보기",          d:"지금 어떤 상태인지",     ids:["dashBtn","historyBtn","noticeBtn","askBtn"] },
     { col:0, h:"게임 데이터",   d:"DataTable 로 만든 도구", ids:["smBtn","gxBtn","cvBtn"] },
     { col:0, h:"전투 밸런스",   d:"기획 문서에서 뽑은 수치",  ids:["bdBtn"] },
+    { col:0, h:"SVN",           d:"브랜치 머지 전 커밋 제한 해제", ids:["svnBtn"] },
     /* msBtn 은 2026-12-08 부터 하단 바에 있다 — 여기 두면 메뉴를 열 때 바에서 뽑혀 나간다 */
     { col:1, h:"보드 설정",     d:"구조를 바꾼다",          ids:["notifyBtn","auditBtn"] },
     { col:1, h:"분류 편집",     d:"Task 를 가르는 기준",    ids:["__footbar"] },

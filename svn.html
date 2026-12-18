@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVN 커밋 제한 해제 요청 · BR</title>
+<link rel="icon" href="/favicon.png?v=__APP_BUILD__">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* ══ SVN 커밋 제한 해제 요청 (2026-12-18) ═════════════════════════════════════════════
+   신청자: 조직도에서 「내 이름」 → 팝업에서 브랜치·사유 → 승인 요청 → (해제되면) 커밋 → 「커밋 완료」
+   권한자: 진행 중 목록에서 확인 → SVN 에서 해제 후 「해제 완료」 → (커밋 완료 알림) → SVN 에서 재제한 후 「커밋 제한」
+   ⚠ 이 페이지는 SVN 을 직접 건드리지 않는다. 실제 해제·재제한은 권한자가 SVN 에서 한다.
+   색은 보드 「슬레이트」 팔레트, /sim 과 같은 변수 이름. */
+:root{
+  --bg:#171c28; --panel:#1f2535; --panel2:#2a3246; --line:#39425a;
+  --text:#eef1f8; --muted:#9fabc4; --accent:#6366f1;
+  --s-lock:#94a3b8; --s-req:#f59e0b; --s-rev:#3b82f6; --s-ok:#22c55e; --s-done:#a855f7; --bad:#ef4444;
+}
+:root.light{
+  --bg:#f6f7f9; --panel:#ffffff; --panel2:#f3f4f6; --line:#e5e7eb;
+  --text:#111827; --muted:#6b7280; --accent:#2563eb;
+  --s-lock:#64748b; --s-req:#b45309; --s-rev:#2563eb; --s-ok:#15803d; --s-done:#7e22ce; --bad:#dc2626;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.5 Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
+.top .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.chip.appr{border-color:color-mix(in srgb,var(--s-done) 60%,transparent);color:var(--s-done);font-weight:700}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ok{background:var(--s-ok);border-color:var(--s-ok);color:#fff;font-weight:600}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn.warn.arm{background:var(--bad);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{padding:2px 8px;font-size:12px}
+
+/* 진행 단계 띠 — 5단계를 늘 위에 보여 준다 */
+.flow{flex:0 0 auto;display:flex;align-items:center;gap:0;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+.flow .st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.flow .st b{color:var(--text);font-weight:600}
+.flow .ar{margin:0 10px;color:var(--line)}
+.flow .who{font-size:11px;color:var(--muted)}
+
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+.left{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.right{min-height:0;overflow:auto;padding:12px 14px;background:var(--panel)}
+.tools{flex:0 0 auto;display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.tools input[type=search]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+.tools label{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;white-space:nowrap;cursor:pointer}
+.tree{flex:1;min-height:0;overflow:auto;padding:6px 8px 40px}
+
+/* 부서 줄 · 사람 줄 */
+.dp{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;user-select:none;font-weight:600;font-size:12.5px}
+.dp:hover{background:var(--panel)}
+.dp .tw{width:14px;color:var(--muted);font-size:10px;text-align:center}
+.dp .n{color:var(--muted);font-weight:400;font-size:11.5px}
+.dp .act{font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--s-req) 18%,transparent);color:var(--s-req)}
+.kids{margin-left:14px;border-left:1px dashed var(--line);padding-left:4px}
+.mb{display:grid;grid-template-columns:28px minmax(80px,180px) minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;min-height:34px}
+.mb .av{width:26px;height:26px;border-radius:50%;background:var(--panel2) center/cover no-repeat;border:1px solid var(--line)}
+.mb .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb .nm small{font-weight:400;color:var(--muted);margin-left:4px}
+.mb .info{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb.me{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:1px solid color-mix(in srgb,var(--accent) 50%,transparent);cursor:pointer}
+.mb.me:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.mb.click{cursor:pointer}
+.mb.click:hover{background:var(--panel)}
+.mb.dim{opacity:.55}
+.metag{font-size:10.5px;font-weight:800;color:#fff;background:var(--accent);border-radius:4px;padding:0 5px;margin-left:5px}
+
+/* 상태 배지 */
+.bd{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.bd.locked{color:var(--s-lock);border-color:transparent;font-weight:500;opacity:.85}
+.bd.requested{color:var(--s-req);background:color-mix(in srgb,var(--s-req) 12%,transparent)}
+.bd.reviewing{color:var(--s-rev);background:color-mix(in srgb,var(--s-rev) 12%,transparent)}
+.bd.approved{color:var(--s-ok);background:color-mix(in srgb,var(--s-ok) 14%,transparent)}
+.bd.committed{color:var(--s-done);background:color-mix(in srgb,var(--s-done) 12%,transparent)}
+
+/* 오른쪽 — 진행 중 / 최근 기록 */
+.sec{margin-bottom:16px}
+.sec h3{font-size:12.5px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.sec h3 .n{color:var(--muted);font-weight:400}
+.card{border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:8px;background:var(--bg);cursor:pointer}
+.card:hover{border-color:var(--accent)}
+.card .r1{display:flex;align-items:center;gap:6px}
+.card .r1 .nm{font-weight:700}
+.card .r1 .dpn{color:var(--muted);font-size:11.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .br{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;margin-top:4px;word-break:break-all}
+.card .rs{color:var(--muted);font-size:12px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .tm{color:var(--muted);font-size:11px;margin-top:4px}
+.card .todo{margin-top:6px;font-size:12px;font-weight:700;color:var(--s-req)}
+.empty{color:var(--muted);font-size:12px;padding:10px 2px}
+.rec{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;font-size:12px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.rec:hover{background:var(--bg)}
+.rec .k{font-weight:700}
+.rec .b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec .t{color:var(--muted);font-size:11px;white-space:nowrap}
+.rec .e{grid-column:1/-1;color:var(--muted);font-size:11px}
+
+/* 팝업 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.mask.show{display:flex}
+.pop{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.pop .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pop .hd .av{width:38px;height:38px;border-radius:50%;background:var(--panel2) center/cover no-repeat;border:1px solid var(--line)}
+.pop .hd h2{margin:0;font-size:16px}
+.pop .hd .sub{color:var(--muted);font-size:12px}
+.pop .hd .x{margin-left:auto}
+.pop .bd-wrap{padding:14px 16px}
+.steps{display:flex;gap:4px;margin-bottom:14px}
+.steps .s{flex:1;text-align:center;font-size:11.5px;padding:6px 2px;border-radius:6px;background:var(--bg);color:var(--muted);border:1px solid var(--line);position:relative}
+.steps .s.done{color:var(--text)}
+.steps .s.done::before{content:"✓ ";color:var(--s-ok);font-weight:800}
+.steps .s.cur{font-weight:800;color:#fff;border-color:transparent}
+.steps .s.cur.requested{background:var(--s-req)} .steps .s.cur.reviewing{background:var(--s-rev)}
+.steps .s.cur.approved{background:var(--s-ok)} .steps .s.cur.committed{background:var(--s-done)} .steps .s.cur.locked{background:var(--s-lock)}
+.frm{display:grid;grid-template-columns:70px 1fr;gap:8px 10px;align-items:start}
+.frm label{color:var(--muted);font-size:12px;padding-top:6px}
+.frm input,.frm textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
+.frm textarea{min-height:70px;resize:vertical}
+.frm input.err,.frm textarea.err{border-color:var(--bad)}
+.kv{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;font-size:12.5px;margin-bottom:12px}
+.kv .k{color:var(--muted)}
+.kv .v.mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.kv .v{white-space:pre-wrap;word-break:break-word}
+.msg{border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:12px;border:1px solid var(--line);background:var(--bg)}
+.msg b{color:var(--text)}
+.msg.go{border-color:color-mix(in srgb,var(--s-ok) 55%,transparent);background:color-mix(in srgb,var(--s-ok) 10%,transparent)}
+.msg.wait{border-color:color-mix(in srgb,var(--s-req) 55%,transparent);background:color-mix(in srgb,var(--s-req) 9%,transparent)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}
+.acts .note{flex:1 1 100%}
+.acts .note textarea{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;resize:vertical}
+.log{margin-top:6px;border-top:1px dashed var(--line);padding-top:8px}
+.log .h{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.log .ln{display:grid;grid-template-columns:92px 1fr;gap:8px;font-size:12px;padding:2px 0}
+.log .ln .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:12.5px;z-index:80;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none;max-width:min(640px,90vw)}
+.toast.show{display:block}
+.toast.bad{border-color:var(--bad)}
+.wall{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted);text-align:center;padding:40px}
+@media (max-width:900px){ .main{grid-template-columns:1fr} .right{border-top:1px solid var(--line)} .left{border-right:0} }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>🔓 SVN 커밋 제한 해제 요청</h1>
+  <span class="chip" id="apprChip" title="SVN 커밋 제한을 풀고 다시 거는 사람">권한자 —</span>
+  <span class="chip" id="meChip">확인 중…</span>
+  <span class="sp"></span>
+  <span class="chip" id="syncChip" title="보이는 동안 1분마다 새로 받습니다">—</span>
+  <button class="btn ghost sm" id="refreshBtn" title="지금 새로 받기">⟳</button>
+  <button class="btn ghost sm" id="themeBtn" title="밝은 화면 ↔ 어두운 화면">☀</button>
+  <a class="btn ghost sm" href="/" title="마일스톤 보드">보드</a>
+</div>
+<div class="flow" id="flow"></div>
+<div class="main" id="main">
+  <div class="left">
+    <div class="tools">
+      <input type="search" id="q" placeholder="이름·부서 검색 (초성 가능: ㄱㅈㄴ)">
+      <label><input type="checkbox" id="onlyAct"> 진행 중만</label>
+      <button class="btn sm" id="meBtn" title="내 이름으로 이동">🙋 내 이름</button>
+    </div>
+    <div class="tree" id="tree"><div class="empty">조직도를 불러오는 중…</div></div>
+  </div>
+  <div class="right" id="right"></div>
+</div>
+
+<div class="mask" id="mask"><div class="pop" id="pop"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const APP_BUILD = "__APP_BUILD__";
+const $ = s => document.querySelector(s);
+const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* 상태 — 서버 값 ↔ 화면 이름. 종료 상태(locked·cancelled·rejected)는 화면에서 모두 「커밋 제한」 */
+const ST = {
+  requested: { k:"신청",      ic:"📨", who:"신청자" },
+  reviewing: { k:"승인 중",   ic:"⏳", who:"권한자" },
+  approved:  { k:"승인 완료", ic:"🔓", who:"권한자" },
+  committed: { k:"커밋 완료", ic:"📦", who:"신청자" },
+  locked:    { k:"커밋 제한", ic:"🔒", who:"권한자" },
+};
+const ORDER = ["requested","reviewing","approved","committed","locked"];
+const ACTIVE = new Set(["requested","reviewing","approved","committed"]);
+const ACT_NAME = { request:"승인 요청", cancel:"요청 취소", ack:"확인 (승인 중)", unlock:"제한 해제 (승인 완료)", reject:"반려", commit:"커밋 완료", relock:"커밋 제한" };
+const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
+
+let ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
+let USERS_BY_EMAIL = {}, OPEN = new Set(), OPEN_INIT = false;
+
+function toast(t, bad){ const el=$("#toast"); el.textContent=t; el.className="toast show"+(bad?" bad":""); clearTimeout(toast._t); toast._t=setTimeout(()=>el.className="toast", bad?6500:3500); }
+function fmt(iso){ if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return ""; const p=n=>String(n).padStart(2,"0"); return `${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function ago(iso){ const m=Math.round((Date.now()-new Date(iso))/60000); if(m<1) return "방금"; if(m<60) return m+"분 전"; const h=Math.round(m/60); if(h<24) return h+"시간 전"; return Math.round(h/24)+"일 전"; }
+const isAppr = email => APPROVERS.includes(String(email||"").toLowerCase());
+const userOf = email => USERS_BY_EMAIL[String(email||"").toLowerCase()] || null;
+const nameOf = email => { const u=userOf(email); return u ? u.name : String(email||"").split("@")[0]; };
+const activeOf = email => ACTIVE_LIST.find(r => r.email === String(email||"").toLowerCase()) || null;
+
+/* 초성 검색 — 보드 담당자 검색과 같은 방식 */
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+function cho(s){ let o=""; for(const ch of String(s)){ const c=ch.charCodeAt(0)-0xAC00; o += (c>=0&&c<11172) ? CHO[Math.floor(c/588)] : ch; } return o; }
+function hit(q, ...xs){ if(!q) return true; q=q.toLowerCase().replace(/\s+/g,""); const onlyCho=/^[ㄱ-ㅎ]+$/.test(q);
+  return xs.some(x=>{ const s=String(x||"").toLowerCase().replace(/\s+/g,""); return s.includes(q) || (onlyCho && cho(s).includes(q)); }); }
+
+/* ───── 불러오기 ───── */
+async function loadOrg(){
+  try{ const r=await fetch("/org.json?v="+APP_BUILD,{credentials:"same-origin"}); if(r.ok) ORG=await r.json(); }catch(_){}
+  if(!ORG) ORG={depts:[],users:[]};
+  USERS_BY_EMAIL={}; (ORG.users||[]).forEach(u=>{ if(u.email) USERS_BY_EMAIL[String(u.email).toLowerCase()]=u; });
+}
+async function loadState(quiet){
+  let r; try{ r=await fetch("/api/svn",{credentials:"same-origin"}); }catch(_){ if(!quiet) toast("서버에 닿지 않습니다 — 잠시 뒤 ⟳",true); setSync(false); return false; }
+  if(r.status===401){ loginWall(); return false; }
+  if(r.status===403){ wall("회사 계정으로만 사용할 수 있습니다."); return false; }
+  if(!r.ok){ if(!quiet) toast("불러오지 못했습니다: "+r.status,true); setSync(false); return false; }
+  const j=await r.json();
+  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[];
+  LOADED_AT=Date.now(); setSync(true);
+  return true;
+}
+function setSync(ok){ const c=$("#syncChip"); c.textContent = ok ? "갱신 "+new Date().toTimeString().slice(0,5) : "⚠ 갱신 실패"; c.style.color = ok ? "" : "var(--bad)"; }
+
+/* ───── 화면 ───── */
+function renderTop(){
+  const an=APPROVERS.map(nameOf).join(", ")||"미지정";
+  $("#apprChip").textContent="권한자 · "+an;
+  const mine=activeOf(ME.email);
+  const mc=$("#meChip");
+  if(isAppr(ME.email)){ mc.className="chip appr"; mc.textContent="🛡 권한자 모드 · "+(ME.name||ME.email); }
+  else { mc.className="chip"; mc.textContent=(ME.name||ME.email)+" · "+(mine?ST[mine.status].k:"커밋 제한"); }
+  $("#flow").innerHTML = ORDER.map((s,i)=>`${i?'<span class="ar">→</span>':""}<span class="st"><span class="bd ${s}">${ST[s].ic} ${ST[s].k}</span><span class="who">${
+    ["신청자가 요청","권한자가 확인","권한자가 SVN 에서 해제","신청자가 커밋 후 완료","권한자가 SVN 에서 재제한"][i]}</span></span>`).join("");
+}
+function badge(status){ const s=ST[status]||ST.locked; return `<span class="bd ${ACTIVE.has(status)?status:"locked"}">${s.ic} ${s.k}</span>`; }
+
+/* 조직도 트리 — 부서 뼈대(parentId) + 사람(users[].dept 이름) */
+function buildTree(){
+  const depts=ORG.depts||[], byId={}, kids={};
+  depts.forEach(d=>{ byId[d.id]=d; (kids[d.parentId||""] ||= []).push(d); });
+  Object.values(kids).forEach(a=>a.sort((x,y)=>(x.order||0)-(y.order||0)));
+  const usersBy={}; (ORG.users||[]).forEach(u=>{ (usersBy[u.dept||""] ||= []).push(u); });
+  Object.values(usersBy).forEach(a=>a.sort((x,y)=>{ const lx=/lead|장|PD|CTO|CEO/i.test(x.resp||"")?0:1, ly=/lead|장|PD|CTO|CEO/i.test(y.resp||"")?0:1; return lx-ly || String(x.name).localeCompare(String(y.name),"ko"); }));
+  return { byId, kids, usersBy };
+}
+let TREE=null;
+function renderTree(){
+  if(!TREE) TREE=buildTree();
+  const q=$("#q").value.trim(), only=$("#onlyAct").checked;
+  const myEmail=String(ME.email).toLowerCase(), appr=isAppr(myEmail);
+  /* 처음 한 번: 내 부서 경로 + 진행 중 요청이 있는 부서 경로를 펼친다 */
+  if(!OPEN_INIT){
+    const openPath = deptName => { let d=(ORG.depts||[]).find(x=>x.name===deptName); while(d){ OPEN.add(d.id); d=TREE.byId[d.parentId]; } };
+    const me=userOf(myEmail); if(me) openPath(me.dept);
+    ACTIVE_LIST.forEach(r=>{ const u=userOf(r.email); if(u) openPath(u.dept); });
+    (TREE.kids[""]||[]).forEach(d=>OPEN.add(d.id));
+    OPEN_INIT=true;
+  }
+  const filtering = !!q || only;
+  const memberOk = u => (!only || activeOf(u.email)) && hit(q, u.name, u.dept, u.resp, u.position, u.email);
+  function countIn(d){ let n=(TREE.usersBy[d.name]||[]).filter(memberOk).length; (TREE.kids[d.id]||[]).forEach(k=>n+=countIn(k)); return n; }
+  function actIn(d){ let n=(TREE.usersBy[d.name]||[]).filter(u=>activeOf(u.email)).length; (TREE.kids[d.id]||[]).forEach(k=>n+=actIn(k)); return n; }
+  function member(u){
+    const em=String(u.email||"").toLowerCase(), a=activeOf(em), mine=em===myEmail;
+    const cls = mine ? "me" : (appr && a ? "click" : "");
+    const st = a ? a.status : "locked";
+    const info = a ? `<span title="${E(a.branch)}">🌿 ${E(a.branch)}</span>` : E([u.resp,u.position].filter(Boolean).join(" · "));
+    return `<div class="mb ${cls}${!em?" dim":""}" data-em="${E(em)}" ${mine?'title="눌러서 커밋 제한 해제를 요청합니다"':""}>
+      <span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
+      <span class="nm">${E(u.name)}${mine?'<span class="metag">나</span>':""}${isAppr(em)?' <small>🛡 권한자</small>':""}</span>
+      <span class="info">${info}</span>
+      ${badge(st)}</div>`;
+  }
+  function dept(d, depth){
+    const cnt=countIn(d); if(filtering && !cnt) return "";
+    const open = filtering || OPEN.has(d.id);
+    const act=actIn(d);
+    const mem=(TREE.usersBy[d.name]||[]).filter(memberOk);
+    const sub=(TREE.kids[d.id]||[]).map(k=>dept(k,depth+1)).join("");
+    return `<div class="dp" data-dp="${E(d.id)}"><span class="tw">${open?"▼":"▶"}</span>${E(d.name)} <span class="n">${cnt}</span>${act?`<span class="act">진행 ${act}</span>`:""}</div>`
+      + (open ? `<div class="kids">${mem.map(member).join("")}${sub}</div>` : "");
+  }
+  let html=(TREE.kids[""]||[]).map(d=>dept(d,0)).join("");
+  /* 명부의 부서 뼈대에 안 걸린 사람(새 부서) — 사라지지 않게 따로 */
+  const known=new Set((ORG.depts||[]).map(d=>d.name));
+  const orphan=(ORG.users||[]).filter(u=>!known.has(u.dept)).filter(memberOk);
+  if(orphan.length) html+=`<div class="dp"><span class="tw">▼</span>부서 미배치 <span class="n">${orphan.length}</span></div><div class="kids">${orphan.map(member).join("")}</div>`;
+  /* 명부에 아예 없는 사람의 진행 중 요청(새로 온 사람 등) */
+  const ghost=ACTIVE_LIST.filter(r=>!userOf(r.email)).filter(r=>hit(q,r.name,r.dept,r.email));
+  if(ghost.length) html+=`<div class="dp"><span class="tw">▼</span>명부에 없는 사람 <span class="n">${ghost.length}</span></div><div class="kids">${ghost.map(r=>member({name:r.name||r.email,email:r.email,dept:r.dept})).join("")}</div>`;
+  /* 나 자신이 명부에 없으면 맨 위에 내 줄을 따로 */
+  if(!userOf(myEmail) && !activeOf(myEmail)) html=`<div class="kids" style="border:0;margin:0 0 6px;padding:0">${member({name:ME.name||myEmail,email:myEmail,resp:"명부에 아직 없음"})}</div>`+html;
+  $("#tree").innerHTML = html || `<div class="empty">찾는 사람이 없습니다.</div>`;
+}
+function renderRight(){
+  const appr=isAppr(ME.email);
+  const todoFor = r => {
+    if(appr){ if(r.status==="requested") return "👉 확인 후 SVN 에서 제한을 풀어 주세요"; if(r.status==="reviewing") return "👉 SVN 에서 제한을 풀고 「해제 완료」"; if(r.status==="committed") return "👉 SVN 에서 다시 제한하고 「커밋 제한」"; }
+    if(r.email===String(ME.email).toLowerCase() && r.status==="approved") return "👉 커밋 후 「커밋 완료」를 눌러 주세요";
+    return "";
+  };
+  /* 권한자는 「내가 할 일」이 있는 것부터 */
+  const pri = r => appr ? ({requested:0,committed:1,reviewing:2,approved:3}[r.status]) : 0;
+  const list=[...ACTIVE_LIST].sort((a,b)=>pri(a)-pri(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  const cards=list.map(r=>{ const t=todoFor(r);
+    return `<div class="card" data-id="${E(r.id)}"><div class="r1">${badge(r.status)}<span class="nm">${E(r.name||nameOf(r.email))}</span><span class="dpn">${E(r.dept)}</span></div>
+      <div class="br">🌿 ${E(r.branch)}</div>${r.reason?`<div class="rs">${E(r.reason)}</div>`:""}
+      <div class="tm">신청 ${fmt(r.createdAt)} · 마지막 변경 ${ago(r.updatedAt)}</div>${t?`<div class="todo">${t}</div>`:""}</div>`; }).join("");
+  const recs=RECENT.map(r=>{ const last=r.ev[r.ev.length-1]||{};
+    return `<div class="rec" data-id="${E(r.id)}"><span class="k">${E(r.name||nameOf(r.email))}</span><span class="b">${E(r.branch)}</span><span class="t">${fmt(r.updatedAt)}</span>
+      <span class="e">${E(END_NAME[r.status]||r.status)}${last.byName?` · ${E(last.byName)}`:""}${last.note?` — ${E(last.note)}`:""}</span></div>`; }).join("");
+  $("#right").innerHTML = `<div class="sec"><h3>진행 중 <span class="n">${ACTIVE_LIST.length}건</span></h3>${cards||'<div class="empty">진행 중인 요청이 없습니다. 모두 커밋 제한 상태입니다.</div>'}</div>
+    <div class="sec"><h3>최근 기록 <span class="n">최근 ${RECENT.length}건</span></h3>${recs||'<div class="empty">아직 기록이 없습니다.</div>'}</div>`;
+}
+/* 팝업이 열려 있으면 **상태가 바뀌었을 때만** 다시 그린다 — 입력 중인 칸의 커서를 빼앗지 않게 */
+function popStatus(){ const r = POP.id ? (ACTIVE_LIST.find(x=>x.id===POP.id)||RECENT.find(x=>x.id===POP.id)) : activeOf(POP.email); return r ? r.status+"|"+r.id : "none"; }
+function renderAll(){ renderTop(); renderTree(); renderRight();
+  if($("#mask").classList.contains("show") && POP.email && popStatus()!==POP.sig) openPop(POP.email, POP.id || (activeOf(POP.email)||{}).id, true); }
+
+/* ───── 팝업 ───── */
+let POP={};
+function steps(status){
+  const cur=ACTIVE.has(status)?status:"locked", ci=ORDER.indexOf(cur);
+  /* 진행 중이 아니면(=커밋 제한) 아무 단계도 끝나지 않은 것으로 보인다 — 「커밋 제한」만 현재 */
+  return `<div class="steps">${ORDER.map((s,i)=>`<div class="s ${i===ci?"cur "+s:(ACTIVE.has(status)&&i<ci?"done":"")}">${ST[s].k}</div>`).join("")}</div>`;
+}
+function logHtml(r){
+  if(!r||!r.ev||!r.ev.length) return "";
+  return `<div class="log"><div class="h">진행 기록</div>${r.ev.map(e=>`<div class="ln"><span class="t">${fmt(e.at)}</span><span>${E(e.byName||e.by)} · <b>${E(ACT_NAME[e.act]||e.act)}</b>${e.note?` — ${E(e.note)}`:""}</span></div>`).join("")}</div>`;
+}
+function openPop(email, id, keep){
+  email=String(email||"").toLowerCase();
+  const r = id ? (ACTIVE_LIST.find(x=>x.id===id) || RECENT.find(x=>x.id===id)) : activeOf(email);
+  const u = userOf(email) || (r?{name:r.name,dept:r.dept,email}:{name:email===String(ME.email).toLowerCase()?ME.name:email,email});
+  const mine = email===String(ME.email).toLowerCase(), appr=isAppr(ME.email);
+  const status = r ? r.status : "locked";
+  const live = r && ACTIVE.has(r.status);
+  const keepVals = keep ? { br:($("#fBranch")||{}).value, rs:($("#fReason")||{}).value, nt:($("#fNote")||{}).value } : {};
+  POP={ email, id: r ? r.id : null, sig: r ? r.status+"|"+r.id : "none" };
+  let body="", acts="";
+  const kv = r ? `<div class="kv"><span class="k">브랜치</span><span class="v mono">${E(r.branch)}</span><span class="k">사유</span><span class="v">${E(r.reason)}</span><span class="k">신청</span><span class="v">${fmt(r.createdAt)}</span></div>` : "";
+  if(!live && mine){
+    /* 새 신청 */
+    body = `<div class="msg">지금 <b>커밋 제한</b> 상태입니다. 브랜치와 사유를 적어 요청하면 권한자(<b>${E(APPROVERS.map(nameOf).join(", "))}</b>)에게 카카오워크로 알림이 갑니다.</div>
+      <div class="frm"><label for="fBranch">브랜치</label><input id="fBranch" maxlength="200" placeholder="예: branches/M12 → trunk" value="${E(keepVals.br||"")}">
+      <label for="fReason">사유</label><textarea id="fReason" maxlength="500" placeholder="머지 내용·이유">${E(keepVals.rs||"")}</textarea></div>`
+      + (r && !ACTIVE.has(r.status) ? logHtml(r) : "");
+    acts = `<button class="btn ghost" data-a="close">닫기</button><button class="btn pri" data-a="request">🔓 승인 요청</button>`;
+  } else if(!live){
+    body = r ? `<div class="msg">${E(END_NAME[r.status]||"종료")}된 요청입니다.</div>${kv}${logHtml(r)}` : `<div class="msg">진행 중인 요청이 없습니다 — <b>커밋 제한</b> 상태입니다.</div>`;
+    acts = `<button class="btn ghost" data-a="close">닫기</button>`;
+  } else {
+    const who = mine ? "me" : (appr ? "appr" : "other");
+    const M = {
+      requested: { me:`<div class="msg wait">권한자에게 요청을 보냈습니다. 확인을 기다리는 중입니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 요청했습니다. SVN 에서 제한을 풀었으면 「해제 완료」를 누르세요.</div>` },
+      reviewing: { me:`<div class="msg wait">권한자가 확인했습니다. 제한 해제를 기다리는 중입니다.</div>`, appr:`<div class="msg wait">SVN 에서 제한을 풀고 「해제 완료」를 누르면 신청자에게 카카오워크가 갑니다.</div>` },
+      approved:  { me:`<div class="msg go">🔓 <b>커밋 제한이 풀렸습니다.</b> 커밋을 마치면 「커밋 완료」를 눌러 주세요 — 권한자에게 알림이 갑니다.</div>`, appr:`<div class="msg go">해제된 상태입니다. 신청자의 「커밋 완료」를 기다리는 중입니다.</div>` },
+      committed: { me:`<div class="msg">커밋 완료를 알렸습니다. 권한자가 다시 제한하면 끝납니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 커밋을 마쳤습니다. SVN 에서 다시 제한하고 「커밋 제한」을 누르세요.</div>` },
+    }[status];
+    body = (M[who] || `<div class="msg">${E(ST[status].k)} 단계입니다.</div>`) + kv + logHtml(r);
+    const b=[`<button class="btn ghost" data-a="close">닫기</button>`];
+    if(mine && (status==="requested"||status==="reviewing")) b.unshift(`<button class="btn warn" data-a="cancel" data-arm="1">요청 취소</button>`);
+    if(mine && status==="approved") b.push(`<button class="btn ok" data-a="commit">📦 커밋 완료</button>`);
+    if(appr){
+      if(status==="requested"||status==="reviewing") b.unshift(`<button class="btn warn" data-a="reject" data-arm="1">반려</button>`);
+      if(status==="requested") b.push(`<button class="btn" data-a="ack">⏳ 확인 (승인 중)</button>`);
+      if(status==="requested"||status==="reviewing") b.push(`<button class="btn ok" data-a="unlock">🔓 해제 완료</button>`);
+      if(status==="approved") b.unshift(`<button class="btn warn" data-a="relock" data-arm="1" title="신청자가 「커밋 완료」를 누르기 전에 다시 제한합니다 — 신청자에게 알림이 갑니다">🔒 지금 다시 제한</button>`);
+      if(status==="committed") b.push(`<button class="btn pri" data-a="relock">🔒 커밋 제한 완료</button>`);
+    }
+    const noteBox = `<div class="note"><textarea id="fNote" maxlength="300" placeholder="${appr&&(status==="requested"||status==="reviewing")?"메모 (선택 · 반려할 때는 사유를 꼭 적어 주세요) — 상대에게 카카오워크로 같이 갑니다":"메모 (선택) — 상대에게 카카오워크로 같이 갑니다"}">${E(keepVals.nt||"")}</textarea></div>`;
+    acts = (b.length>1 ? noteBox : "") + b.join("");
+  }
+  $("#pop").innerHTML = `<div class="hd"><span class="av" style="${u.avatar?`background-image:url('${E(u.avatar)}')`:""}"></span>
+    <div><h2>${E(u.name||email)}${mine?' <span class="metag">나</span>':""}</h2><div class="sub">${E([u.dept,u.resp].filter(Boolean).join(" · "))}</div></div>
+    ${badge(status)}<button class="btn ghost sm x" data-a="close">✕</button></div>
+    <div class="bd-wrap">${steps(status)}${body}</div><div class="acts">${acts}</div>`;
+  $("#mask").classList.add("show");
+  const f=$("#fBranch"); if(f && !keep) setTimeout(()=>f.focus(),30);
+}
+function closePop(){ $("#mask").classList.remove("show"); POP={}; }
+
+let BUSY=false;
+async function doAction(a, btn){
+  if(BUSY) return;
+  /* 되돌리기 어려운 버튼은 두 번 눌러야 한다(alert/confirm 대신) */
+  if(btn && btn.dataset.arm==="1" && !btn.classList.contains("arm")){
+    btn.classList.add("arm"); btn.dataset.txt=btn.textContent; btn.textContent="정말 "+btn.textContent.replace(/^[^\s가-힣]+\s*/,"")+"?";
+    setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove("arm"); btn.textContent=btn.dataset.txt; } },5000); return;
+  }
+  const body={ action:a };
+  if(a==="request"){
+    const br=$("#fBranch"), rs=$("#fReason"); br.classList.remove("err"); rs.classList.remove("err");
+    body.branch=br.value.trim(); body.reason=rs.value.trim();
+    if(!body.branch){ br.classList.add("err"); br.focus(); toast("브랜치를 적어 주세요",true); return; }
+    if(!body.reason){ rs.classList.add("err"); rs.focus(); toast("사유를 적어 주세요",true); return; }
+    const u=userOf(ME.email); body.dept = u ? u.dept : "";
+  } else {
+    body.id=POP.id; const nt=$("#fNote"); body.note = nt ? nt.value.trim() : "";
+    if(a==="reject" && !body.note){ if(nt){ nt.focus(); nt.style.borderColor="var(--bad)"; } toast("반려 사유를 메모 칸에 적어 주세요",true); if(btn){ btn.classList.remove("arm"); btn.textContent=btn.dataset.txt||btn.textContent; } return; }
+  }
+  BUSY=true; document.querySelectorAll("#pop .acts .btn").forEach(b=>b.disabled=true);
+  let r, j={};
+  try{ r=await fetch("/api/svn",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); j=await r.json().catch(()=>({})); }
+  catch(_){ BUSY=false; toast("서버에 닿지 않았습니다 — 아무것도 바뀌지 않았습니다. 다시 눌러 주세요",true); openPop(POP.email,POP.id,true); return; }
+  BUSY=false;
+  if(r.status===401){ loginWall(); return; }
+  if(!r.ok){
+    const why = j.reason==="active" ? "이미 진행 중인 요청이 있습니다"
+              : j.reason==="state"  ? "그 사이 상태가 바뀌었습니다 — 최신 상태로 다시 보여 드립니다"
+              : j.reason==="not-approver" ? "권한자만 할 수 있습니다"
+              : j.reason==="not-owner" ? "신청한 본인만 할 수 있습니다"
+              : (j.error||("오류 "+r.status));
+    toast(why,true); await loadState(true); renderAll(); return;
+  }
+  /* 카카오워크 결과를 그대로 보여 준다 — 조용히 실패하지 않게 */
+  const n=j.notify; let tail="";
+  if(n){ if(n.reason==="no-key") tail=" · ⚠ 카카오워크 봇 키가 없어 알림을 보내지 못했습니다";
+         else { if(n.sent&&n.sent.length) tail+=" · 카카오워크 → "+n.sent.join(", "); if(n.failed&&n.failed.length) tail+=" · ⚠ 전달 실패: "+n.failed.join(", "); } }
+  toast("✔ "+ACT_NAME[a]+tail, !!(n && (n.reason || (n.failed&&n.failed.length))));
+  await loadState(true);
+  const keepId = j.item && ACTIVE.has(j.item.status) ? j.item.id : null;
+  renderTop(); renderTree(); renderRight();
+  if(keepId) openPop(j.item.email, keepId); else closePop();
+}
+
+/* ───── 로그인 — 보드와 같은 회사 Google 로그인 ───── */
+function wall(html){ $("#main").innerHTML=`<div class="wall">${html}</div>`; $("#flow").style.display="none"; }
+function loginWall(msg){
+  wall(`${msg?`<div style="color:var(--bad)">${E(msg)}</div>`:""}<div>회사 Google 계정으로 로그인해 주세요.<br><span id="domHint"></span></div><div id="gbtn" style="min-height:44px"></div><a class="btn ghost sm" href="/">보드에서 로그인</a>`);
+  fetch("/api/config").then(r=>r.json()).then(cfg=>{
+    if(cfg.companyDomain) $("#domHint").innerHTML=`<b>@${E(cfg.companyDomain)}</b> 계정만 들어올 수 있습니다`;
+    const s=document.createElement("script"); s.src="https://accounts.google.com/gsi/client"; s.async=true;
+    s.onload=()=>{ google.accounts.id.initialize({ client_id:cfg.googleClientId, hd:cfg.companyDomain||undefined, auto_select:false,
+      callback: async resp=>{ const r=await fetch("/api/auth/google",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({credential:resp.credential})});
+        const j=await r.json().catch(()=>({})); if(r.ok) location.reload(); else loginWall(/domain/.test(j.detail||"")?"회사 계정만 로그인할 수 있습니다.":"로그인하지 못했습니다 — "+(j.detail||r.status)); } });
+      google.accounts.id.renderButton(document.getElementById("gbtn"),{theme:"filled_black",size:"large",shape:"pill",text:"signin_with",locale:"ko"}); };
+    document.head.appendChild(s);
+  }).catch(()=>{});
+}
+
+/* ───── 이벤트 ───── */
+function bind(){
+  $("#tree").addEventListener("click",e=>{
+    const dp=e.target.closest(".dp[data-dp]"); if(dp){ const id=dp.dataset.dp; OPEN.has(id)?OPEN.delete(id):OPEN.add(id); renderTree(); return; }
+    const mb=e.target.closest(".mb"); if(!mb) return;
+    const em=mb.dataset.em; if(!em) return;
+    if(em===String(ME.email).toLowerCase()) return openPop(em);
+    const a=activeOf(em); if(a && isAppr(ME.email)) return openPop(em,a.id);
+    if(a) return openPop(em,a.id);   // 다른 사람: 읽기만
+  });
+  $("#right").addEventListener("click",e=>{ const c=e.target.closest("[data-id]"); if(!c) return;
+    const r=ACTIVE_LIST.find(x=>x.id===c.dataset.id)||RECENT.find(x=>x.id===c.dataset.id); if(r) openPop(r.email,r.id); });
+  $("#pop").addEventListener("input",e=>{ e.target.classList.remove("err"); e.target.style.borderColor=""; });
+  $("#pop").addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a; if(a==="close") return closePop(); doAction(a,b); });
+  $("#mask").addEventListener("mousedown",e=>{ if(e.target.id==="mask") closePop(); });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePop(); });
+  let qt; $("#q").addEventListener("input",()=>{ clearTimeout(qt); qt=setTimeout(renderTree,120); });
+  $("#onlyAct").addEventListener("change",renderTree);
+  $("#meBtn").onclick=()=>{ $("#q").value=""; $("#onlyAct").checked=false; renderTree();
+    const el=document.querySelector(".mb.me"); if(el){ el.scrollIntoView({block:"center",behavior:"smooth"}); el.animate([{outlineWidth:"3px"},{outlineWidth:"1px"}],{duration:900}); } };
+  $("#refreshBtn").onclick=async()=>{ if(await loadState()) renderAll(); };
+  $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_svn_theme",l?"light":"dark"); }catch(_){} };
+}
+/* 갱신 — 보이는 동안 60초마다, 숨긴 탭 0회, 다시 보이면 바로 1회 (무료 한도: 사람당 최대 60회/시간) */
+const POLL_MS = 60000;
+let pollT=null;
+function schedule(){ clearTimeout(pollT); if(document.hidden) return; pollT=setTimeout(async()=>{ if(!document.hidden && !BUSY && await loadState(true)) renderAll(); schedule(); }, POLL_MS); }
+document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if(Date.now()-LOADED_AT>15000 && await loadState(true)) renderAll(); schedule(); } else clearTimeout(pollT); });
+
+(async function main(){
+  try{ if(localStorage.getItem("br_svn_theme")==="light") document.documentElement.classList.add("light"); }catch(_){}
+  const ok=await loadState(); if(!ok) return;
+  await loadOrg();
+  bind(); renderAll(); schedule();
+  /* 카카오워크 링크로 들어오면 내 요청(권한자는 할 일 첫 건)을 바로 연다 */
+  const mine=activeOf(ME.email);
+  if(mine) openPop(ME.email,mine.id);
+})();
+</script>
+</body>
+</html>
