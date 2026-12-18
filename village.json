@@ -9,5 +9,7 @@
   "leadExtra": { "시네마 Production Lab": ["samryudan@vicgamestudios.com"] },
   "_leadExtra": "명부에 Lab 직속으로 안 잡힌 Lab Lead(지시 쓰기 권한 + Lab 본부 집). 이메일",
   "viewAll": ["samryudan@vicgamestudios.com"],
-  "_viewAll": "소속과 무관하게 모든 마을을 보는 사람(권한 등급 무관). 이메일"
+  "_viewAll": "소속과 무관하게 모든 마을을 보는 사람(권한 등급 무관). 이메일",
+  "hideCells": ["BR 기획 콘텐츠 Cell"],
+  "_hideCells": "마을에서 빼는 Cell(명부 부서 이름 그대로). 없어질 부서 등. 그 Cell 사람은 마을에 안 나온다"
 }

@@ -10262,7 +10262,10 @@ function labRootId(){
   const want = flat(LAB_ROOT_NAME);
   return Object.keys(ORG.byId).find(id => flat(ORG.byId[id].name) === want) || "";
 }
-/* 명부 그대로 — Lab 직속 + 하위 Cell. 코드에 이름을 박지 않는다(조직이 바뀌면 명부 갱신만 하면 된다). */
+/* 명부 그대로 — Lab 직속 + 하위 Cell. 코드에 이름을 박지 않는다(조직이 바뀌면 명부 갱신만 하면 된다).
+   단, 없어질 Cell 은 뺀다 — [stated] 2026-12-18 "콘텐츠 셀은 제거해줘 없어질 부서야" → "넵 빼주세요"(Lab 일정에서도).
+   값은 village.json 의 hideCells(마을과 같은 목록). 아래는 파일을 아직 못 읽었을 때 쓰는 기본값 */
+var LAB_HIDE_CELLS = ["BR 기획 콘텐츠 Cell"];
 function labRoster(){
   const rid = labRootId(); if(!rid) return null;
   const nm = id => (ORG.users[id]||{}).name || "";
@@ -10270,7 +10273,7 @@ function labRoster(){
   /* [stated] "셀리드는 부서별로 상단에 표시되어야 합니다." → Cell 안에서 Lead 를 맨 위로 올리고 배지를 붙인다.
      명부의 `leaders` 는 비어 있어 **users[].resp** 로 판정한다(예: "Lead"). 안정 정렬이라 나머지 순서는 그대로. */
   const isLead = id => /lead|리드|셀장|팀장/i.test(String((ORG.users[id]||{}).resp||""));
-  const cells = (ORG.kids[rid]||[]).map(d=>{
+  const cells = (ORG.kids[rid]||[]).filter(d => !LAB_HIDE_CELLS.includes(String(d.name||"").trim())).map(d=>{
     const short = String(d.name||"").replace(/^BR\s*/,"").replace(/^기획\s*/,"").replace(/\s*Cell$/,"").trim();
     const ms = [...ORG.sub(d.id)].map(id=>({ name:nm(id), lead:isLead(id) })).filter(m=>m.name);
     ms.sort((a,b)=>(b.lead?1:0)-(a.lead?1:0));
@@ -10292,7 +10295,8 @@ let VILLAGE_ALL = ["samryudan@vicgamestudios.com"];
 async function vilCfgLoad(){
   try{ const r = await fetch("/village.json?v=" + (window.APP_VERSION||""), { credentials:"same-origin" }); if(!r.ok) return; const c = await r.json();
     if(c && Array.isArray(c.labs) && c.labs.length) VILLAGE_LABS = c.labs.map(String);
-    if(c && Array.isArray(c.viewAll)) VILLAGE_ALL = c.viewAll.map(e => String(e).toLowerCase()); }catch(_){}
+    if(c && Array.isArray(c.viewAll)) VILLAGE_ALL = c.viewAll.map(e => String(e).toLowerCase());
+    if(c && Array.isArray(c.hideCells)){ LAB_HIDE_CELLS = c.hideCells.map(String); labMineSet._v = null; } }catch(_){}
 }
 let vilSeen = null;
 function labSyncBtn(){

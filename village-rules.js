@@ -31,6 +31,8 @@ const isCineLab = () => LAB_ROOT_NAME === CINE_LAB;
 /* 모든 마을을 볼 수 있는 상위 직책자 — 역할(권한)과 무관하게 이메일로 연다. index.html 의 VILLAGE_ALL 과 같은 목록.
    [stated] 2026-12-16 "상위 직책자인 본부장님 이동준도 특별하게 모든 마을을 볼 수 있도록" */
 let VILLAGE_ALL = ["samryudan@vicgamestudios.com"];   // 이동준 (BR Studio 총괄PD)
+/* 마을에서 뺄 Cell(명부 부서 이름 그대로) — [stated] 2026-12-18 "기획 1 Lab 마을에서 콘텐츠 셀은 제거해줘 없어질 부서야" */
+let VILLAGE_HIDE_CELLS = ["BR 기획 콘텐츠 Cell"];
 async function loadVillageCfg(){
   try{
     const r = await fetch("/village.json?v=" + BUILD, { credentials:"same-origin" }); if(!r.ok) return;
@@ -40,6 +42,7 @@ async function loadVillageCfg(){
     if(c.planLab) PLAN_LAB = String(c.planLab);
     VILLAGE_LEAD_EXTRA = (c.leadExtra && typeof c.leadExtra === "object") ? c.leadExtra : {};
     VILLAGE_ALL = Array.isArray(c.viewAll) ? c.viewAll.map(e => String(e).toLowerCase()) : [];
+    if(Array.isArray(c.hideCells)) VILLAGE_HIDE_CELLS = c.hideCells.map(String);
   }catch(_){}
 }
 let LAB_ROOT_NAME = VILLAGE_LABS[0];
@@ -81,7 +84,7 @@ function roster(){
   const P = id => ({ name:(ORG.users[id] || {}).name || "", lead:isLead(id), email:(ORG.users[id] || {}).email || "" });
   const extraIds = (VILLAGE_LEAD_EXTRA[LAB_ROOT_NAME] || []).map(e => Object.keys(ORG.users).find(id => String(ORG.users[id].email || "").toLowerCase() === e)).filter(Boolean);
   const lead = Array.from(new Set((ORG.byId[rid].members || []).concat(extraIds))).map(P).filter(m => m.name).map(m => (m.lead = true, m));
-  const cells = (ORG.kids[rid] || []).map(d => {
+  const cells = (ORG.kids[rid] || []).filter(d => !VILLAGE_HIDE_CELLS.includes(String(d.name || "").trim())).map(d => {
     const short = String(d.name || "").replace(/^BR\s*/, "").replace(/^(기획|클라이언트|시네마)\s*/, "").replace(/\s*Cell$/, "").trim();
     const ms = [...ORG.sub(d.id)].map(P).filter(m => m.name);
     ms.sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
