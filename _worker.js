@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121801;
+const APP_BUILD = 2026121802;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -2530,6 +2530,17 @@ else fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.
       if(res.ok){ const h = new Headers(res.headers); h.set("cache-control", "public, max-age=31536000, immutable"); return new Response(res.body, { status:res.status, headers:h }); }
       return res;
     }
-    return env.ASSETS.fetch(request); // 정적 파일(index.html, cloud.js 등)
+    /* ⚠ 없는 주소의 무한 루프 막기 (2026-12-18) — [stated] "계속 접속하면 돌아오고 무한 루프에 빠져있어"
+       Pages 는 없는 주소(예: 아직 배포 안 된 /svn, 오타 주소)에 **index.html 을 그대로** 돌려준다(SPA 폴백).
+       그 HTML 은 __APP_BUILD__ 가 치환되지 않아 APP_VERSION=0 → /api/state 426 → 「새 버전」 안내 →
+       같은 주소로 다시 로드 → 또 0 … 이 끝없이 돈다. 정적 HTML 응답이면 여기서도 빌드 번호를 넣는다. */
+    const res = await env.ASSETS.fetch(request); // 정적 파일(index.html, cloud.js 등)
+    const ct0 = res.headers.get("content-type") || "";
+    if(res.ok && ct0.includes("text/html")){
+      const html = (await res.text()).replaceAll("__APP_BUILD__", String(APP_BUILD));
+      const h = new Headers(res.headers); h.set("cache-control", "no-cache, must-revalidate");
+      return new Response(html, { status: res.status, headers: h });
+    }
+    return res;
   }
 };
