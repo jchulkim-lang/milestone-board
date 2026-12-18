@@ -216,7 +216,7 @@ body.nohist .right{display:none}
   <span class="chip" id="meChip">확인 중…</span>
   <span class="chip rl" id="relayChip" style="display:none" title="권한자 PC 의 SVN 해제 중계기 — 누르면 다시 확인합니다">중계기 —</span>
   <span class="sp"></span>
-  <span class="chip" id="syncChip" title="보이는 동안 1분마다 새로 받습니다">—</span>
+  <span class="chip" id="syncChip" title="보이는 동안 자동으로 새로 받습니다 — 진행 중인 내 요청 · 처리할 요청이 있으면 8초, 없으면 1분마다 · 창으로 돌아오면 바로">—</span>
   <button class="btn ghost sm" id="refreshBtn" title="지금 새로 받기">⟳</button>
   <button class="btn ghost sm" id="themeBtn" title="밝은 화면 ↔ 어두운 화면">☀</button>
   <a class="btn ghost sm" href="/" title="마일스톤 보드">보드</a>
@@ -295,7 +295,7 @@ const ACT_NAME = { request:"승인 요청", delete:"기록 삭제", cancel:"요�
 const svnIdOf0 = em => String(em||"").toLowerCase().split("@")[0];   // SVN 아이디 = 회사 이메일 @ 앞부분
 const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
 
-let ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
+let MINE_ENDED = null, ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
 /* 기록(관리자만) — 날짜별로 담는다. RECENT = 폴링으로 받는 **오늘** 끝난 기록, DAYS = 날짜별 건수 목록,
    DAYREC[날짜] = 펼친 날짜의 기록(한 번 받으면 캐시), SRES = 검색 결과. [stated] "기록을 날짜별로 담기게" */
 let PREFILL = null, BRANCHES = [], CAN_HIST = false, TODAY = "";
@@ -334,7 +334,7 @@ async function loadState(quiet){
   if(r.status===403){ wall("회사 계정으로만 사용할 수 있습니다."); return false; }
   if(!r.ok){ if(!quiet) toast("불러오지 못했습니다: "+r.status,true); setSync(false); return false; }
   const j=await r.json();
-  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
+  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; MINE_ENDED=j.mineEnded||null; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
   if(j.today){ if(TODAY && TODAY!==j.today){ DAYS=null; } TODAY=j.today; DAYREC[TODAY]=RECENT; if(!OPEN_DAYS.size) OPEN_DAYS.add(TODAY); }
   /* 오늘 칸의 건수는 폴링으로 바로 맞춘다(날짜 목록을 다시 받지 않고) */
   if(DAYS && TODAY){ const t=DAYS.find(x=>x.d===TODAY); const add=RECENT.length-(t?t.n:0); if(t) t.n=RECENT.length; else if(RECENT.length) DAYS.unshift({d:TODAY,n:RECENT.length}); DAYS_TOTAL+=add; }
@@ -773,11 +773,39 @@ function bind(){
   $("#refreshBtn").onclick=async()=>{ if(await loadState()){ if(CAN_HIST){ await loadDays(); for(const d of OPEN_DAYS) if(d!==TODAY){ delete DAYREC[d]; loadDay(d); } } renderAll(); } };
   $("#themeBtn").onclick=()=>{ const l=document.documentElement.classList.toggle("light"); try{ localStorage.setItem("br_svn_theme",l?"light":"dark"); }catch(_){} };
 }
-/* 갱신 — 보이는 동안 60초마다, 숨긴 탭 0회, 다시 보이면 바로 1회 (무료 한도: 사람당 최대 60회/시간) */
-const POLL_MS = 60000;
-let pollT=null;
-function schedule(){ clearTimeout(pollT); if(document.hidden) return; pollT=setTimeout(async()=>{ if(!document.hidden && !BUSY && await loadState(true)) renderAll(); schedule(); }, POLL_MS); }
-document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if(Date.now()-LOADED_AT>15000 && await loadState(true)) renderAll(); schedule(); if(RELAY.st!=="ok") relayPing(); } else clearTimeout(pollT); });
+/* 갱신 — [stated] 2026-12-18 "정보를 받거나 보내면 자동 새로고침" (build 2026121813)
+   · 나와 관련된 진행 중 요청이 있으면 8초마다(보드 편집자 활성 간격과 같다), 없으면 60초마다, 숨긴 탭 0회
+   · 다른 창에 있다가 돌아오면(탭 전환 · 창 포커스) 바로 1회 — 새로고침 버튼을 누를 일이 없게
+   · 무료 한도: 관련 요청이 있는 동안만 사람당 450회/시간. 권한자가 하루 2시간 처리 + 신청자 10명이 각 30분 기다림 ≈ 3,150회/일(한도 10만의 3%)
+   · 상대가 무언가 하면(신청 · 확인 · 해제 · 커밋 완료 · 재제한 · 취소 · 반려) 토스트로 알리고, 창이 뒤에 있으면 탭 제목에 (N) */
+const POLL_SLOW = 60000, POLL_FAST = 8000;
+let pollT=null, UNSEEN=0;
+const BASE_TITLE = document.title;
+function involvesMe(){ const me=String((ME&&ME.email)||"").toLowerCase(), appr=isAppr(me);
+  return ACTIVE_LIST.some(r => appr || r.email===me); }
+function pollMs(){ return involvesMe() ? POLL_FAST : POLL_SLOW; }
+function snapshot(){ return new Map(ACTIVE_LIST.map(r=>[r.id, r.status])); }
+/* 갱신 전후를 비교해 「남이 한 일」만 알린다 — 내가 누른 것은 이미 토스트가 떴다 */
+function announce(prev){
+  const me=String((ME&&ME.email)||"").toLowerCase(), msgs=[];
+  const lastEv = r => (r.ev||[])[ (r.ev||[]).length-1 ] || {};
+  for(const r of ACTIVE_LIST){ if(prev.get(r.id)===r.status) continue; const e=lastEv(r); if(String(e.by||"").toLowerCase()===me) continue;
+    msgs.push(`${e.byName||nameOf(e.by)||r.name} · ${ACT_NAME[e.act]||ST[r.status].k}`); }
+  for(const [id] of prev){ if(ACTIVE_LIST.some(r=>r.id===id)) continue; const r=RECENT.find(x=>x.id===id) || (MINE_ENDED && MINE_ENDED.id===id ? MINE_ENDED : null); if(!r) continue; const e=lastEv(r);
+    if(String(e.by||"").toLowerCase()===me) continue; msgs.push(`${e.byName||nameOf(e.by)||r.name} · ${ACT_NAME[e.act]||END_NAME[r.status]||"종료"}`); }
+  if(!msgs.length) return;
+  toast("🔔 "+msgs.join(" / "));
+  if(!document.hasFocus()){ UNSEEN+=msgs.length; document.title=`(${UNSEEN}) ${BASE_TITLE}`; }
+}
+async function refreshQuiet(){
+  if(BUSY) return;
+  const prev=snapshot();
+  if(await loadState(true)){ renderAll(); announce(prev); }
+}
+function schedule(){ clearTimeout(pollT); if(document.hidden) return; pollT=setTimeout(async()=>{ if(!document.hidden) await refreshQuiet(); schedule(); }, pollMs()); }
+document.addEventListener("visibilitychange",async()=>{ if(!document.hidden){ if(Date.now()-LOADED_AT>10000) await refreshQuiet(); schedule(); if(RELAY.st!=="ok") relayPing(); } else clearTimeout(pollT); });
+window.addEventListener("focus",async()=>{ if(UNSEEN){ UNSEEN=0; document.title=BASE_TITLE; }
+  if(ME && !document.hidden && Date.now()-LOADED_AT>3000){ await refreshQuiet(); schedule(); } });
 
 (async function main(){
   try{ if(localStorage.getItem("br_svn_theme")==="light") document.documentElement.classList.add("light"); }catch(_){}

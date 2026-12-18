@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121812;
+const APP_BUILD = 2026121813;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1704,6 +1704,11 @@ async function handleApi(request, env, url, ctx){
     const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
     const out = { ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email), history: canHist }, approvers: SVN_APPROVERS, branches: SVN_BRANCHES, active: rows(act), at: new Date().toISOString() };
     if(canHist){ out.recent = recent; out.today = today; }
+    else {
+      /* 기록을 못 보는 사람도 「내 요청이 반려/재제한/취소됐다」는 알 수 있게 — 내 마지막 끝난 요청 1건만(목록에는 안 그린다) (build 2026121813) */
+      const m = await env.DB.prepare(`SELECT ${COLS} FROM svn_requests WHERE email=? AND ${END} ORDER BY updated_at DESC LIMIT 1`).bind(String(user.email).toLowerCase()).first();
+      if(m) out.mineEnded = svnRow(m);
+    }
     return json(out);
   }
   if(p === "/api/svn/card" && request.method === "GET"){
