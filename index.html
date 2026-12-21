@@ -677,6 +677,8 @@
   .lab-bar{ position:absolute; height:22px; display:flex; align-items:center; padding:0 8px; border-radius:6px; cursor:pointer;
      font-size:11px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border:1px solid; }
   .lab-bar{ pointer-events:auto; cursor:grab; touch-action:none; }
+  :root{ --lab-selr:rgba(165,180,252,.92); }
+  body.light{ --lab-selr:rgba(67,56,202,.85); }
   .lab-bar:active{ cursor:grabbing; }
   .lab-bar .h{ position:absolute; top:0; bottom:0; width:9px; cursor:ew-resize; }
   .lab-bar .h.l{ left:0; } .lab-bar .h.r{ right:0; }
@@ -690,6 +692,23 @@
   .lab-bar.ovl .del{ display:none; }        /* 겹쳐 잘린 막대에서는 글자 자리를 더 준다 */
   .lab-bar.ovl:hover .del{ display:block; }
   .lab-bar:hover{ filter:brightness(1.18); }
+  /* 고른 일감 찾기 — 스포트라이트 (2026-12-21, build 2026122105)
+     [stated] "타임라인에 노출된 일감을 선택하거나, 우측의 일감을 선택했을 경우 타임라인에 표시가 되었으면 합니다. 찾기가 힘드네요"
+     [stated] 시안 3안(A 테두리 / B 스포트라이트 / C 줄 강조) 중 **B안 채택** — "b가 좋은 것 같습니다"
+     ⚠ 색을 고정했으므로 body.light 짝이 반드시 같이 있어야 한다. */
+  .lab-bar.sel{ border-width:2px; outline:2px solid var(--lab-selr); outline-offset:1px;
+     filter:brightness(1.35) saturate(1.25); z-index:4; }
+  .lab-track.hassel .lab-bar:not(.sel){ opacity:.26; }
+  .lab-track.hassel .lab-ovz{ opacity:.34; }            /* 빗금도 같이 내린다 — 안 내리면 빨강이 더 튄다 */
+  /* Cell 접기 칩 (2026-12-21) — [stated] "셀 별로 접는 기능도 만들어주세요" · 시안 B안 채택 */
+  .lb-cells{ display:inline-flex; gap:5px; align-items:center; }
+  .lb-cells u{ text-decoration:none; cursor:pointer; font-size:11px; font-weight:800; padding:4px 10px;
+     border-radius:999px; border:1px solid var(--line); color:var(--text); background:var(--panel2);
+     display:inline-flex; gap:6px; align-items:center; }
+  .lb-cells u:hover{ border-color:var(--accent); }
+  .lb-cells u i{ width:7px; height:7px; border-radius:50%; font-style:normal; flex:0 0 auto; }
+  .lb-cells u.off{ color:var(--dim); background:transparent; text-decoration:line-through; }
+  .lb-cells u.off i{ opacity:.4; }
   .lab-bar.gone{ opacity:.5; font-style:italic; }
   .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
   .lab-head .lab-nm{ z-index:7; }
@@ -10424,6 +10443,54 @@ function labSetColWidth(v){
   if(inc) inc.className = (w>=LAB_CW_MAX) ? "off" : "";
   return w;
 }
+/* Cell 접기 (2026-12-21, build 2026122105) — [stated] "셀 별로 접는 기능도 만들어주세요"
+   [stated] 시안 2안(A 요약 줄 / B 상단 칩) 중 **B안 채택** — "b안으로 해주세요"
+   ⚠ 접은 Cell 은 **안 그린다**(display:none 이 아니다) — 멤버 0인 띠만 남는 사고가 있었다(labDfOnly 와 같은 이유).
+   ⚠ 접힘은 개인 화면 설정이라 localStorage 에 남긴다. 칩이 항상 끈 상태를 보여 주므로
+      "왜 안 보이지"가 되지 않는다 — 요약 줄 없는 B안이라 이 조건이 중요하다. [[local-view-state]] */
+const LAB_FOLD_KEY = "ms_lab_fold";
+let labFold = (()=>{ try{ const a = JSON.parse(localStorage.getItem(LAB_FOLD_KEY) || "[]"); const o = {};
+  (Array.isArray(a) ? a : []).forEach(k => { if(k) o[String(k)] = true; }); return o; }catch(_){ return {}; } })();
+function labFoldSave(){ try{ localStorage.setItem(LAB_FOLD_KEY, JSON.stringify(Object.keys(labFold))); }catch(_){} }
+/* 고른 일감이 **접힌 Cell 에만** 있으면 그 Cell 을 다시 켠다 — 안 그러면 "골랐는데 아무것도 안 보인다" */
+function labUnfoldForSel(){
+  if(!labPick.sel) return false;
+  const ros = labRoster(); if(!ros) return false;
+  const who = new Set((labState().items||[]).filter(x => x && x.taskId === labPick.sel).map(x => x.who));
+  if(!who.size) return false;
+  let shown = ros.lead.some(n => who.has(n));
+  const hidden = [];
+  ros.cells.forEach(c => { if(!c.members.some(m => who.has(m.name))) return;
+    if(labFold[c.short]) hidden.push(c.short); else shown = true; });
+  if(shown || !hidden.length) return false;
+  hidden.forEach(k => { delete labFold[k]; });
+  labFoldSave(); return true;
+}
+/* 선택이 바뀌면 왼쪽 그리드의 강조를 같이 갱신한다. ⚠ 가로 스크롤 위치를 지킬 것 */
+function labMarkSel(){
+  const m = document.getElementById("labModal"); if(!m || !m.classList.contains("show")) return;
+  const sc = m.querySelector(".lab-scroll");
+  const x = sc ? sc.scrollLeft : 0;
+  labUnfoldForSel();
+  renderLab();
+  if(sc && sc.scrollLeft !== x){ sc.scrollLeft = x; labSyncBand(); }
+  labScrollToSel();
+}
+/* 고른 일감의 막대가 **하나도 안 보이면** 첫 막대로 데려간다 (2026-12-21)
+   ⚠ 이름 칸(sticky)에 가린 자리는 "보이는 것"이 아니다 — LAB_NM_W 만큼 왼쪽을 잘라서 본다. */
+function labScrollToSel(){
+  const sc = document.querySelector("#labModal .lab-scroll"); if(!sc) return;
+  const bars = [].slice.call(sc.querySelectorAll(".lab-bar.sel")); if(!bars.length) return;
+  const sb = sc.getBoundingClientRect(), L = sb.left + LAB_NM_W;
+  const seen = bars.some(b => { const r = b.getBoundingClientRect();
+    return r.right > L + 4 && r.left < sb.right - 4 && r.bottom > sb.top + 4 && r.top < sb.bottom - 4; });
+  if(seen) return;
+  const r = bars[0].getBoundingClientRect();
+  sc.scrollLeft += (r.left - L) - 12;
+  if(r.top < sb.top) sc.scrollTop += r.top - sb.top - 8;
+  else if(r.bottom > sb.bottom) sc.scrollTop += r.bottom - sb.bottom + 8;
+  labSyncBand();
+}
 const LAB_NM_W = 224;          /* 이름 칸 폭 — CSS .lab-nm 의 flex-basis 와 **같은 값**이어야 한다 */
 const LAB_LANE_H = 27;         /* 펼쳤을 때 레인 한 줄 높이 */
 const LAB_YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -10605,7 +10672,7 @@ function labTrackHtml(who, R, ov, DF){
     /* 글자 폭을 겹치기 직전까지로 묶는다 → 뒤 막대에 가려 글자가 뭉개지지 않는다 */
     const cutPct = (x.cut / (e-s+1)) * 100;
     /* 펼치면 막대가 서로 다른 줄에 있으니 글자를 자를 이유가 없다(.ovl 해제) */
-    return '<div class="lab-bar'+(gone?' gone':'')+((!exp && x.cut < (e-s+1)) ? ' ovl':'')
+    return '<div class="lab-bar'+(gone?' gone':'')+((!exp && x.cut < (e-s+1)) ? ' ovl':'')+((labPick.sel && it.taskId===labPick.sel)?' sel':'')
       + ((df.kind!=="ok" && df.kind!=="gone") ? ' d-'+df.kind : '')+'" data-labitem="'+escapeHtml(it.id)+'"'
       + ' style="left:calc('+l+'% + 3px);width:calc('+w+'% - 6px);top:'+(3 + (exp ? (x.lane||0)*LAB_LANE_H : 0))+'px;--cut:'+cutPct.toFixed(2)+'%;background:'+c+'2e;border-color:'+c+'"'
       + ' title="'+escapeHtml(nm)+'\n'+escapeHtml(it.sd)+' ~ '+escapeHtml(it.ed)+escapeHtml(dfTip)
@@ -10616,7 +10683,7 @@ function labTrackHtml(who, R, ov, DF){
       + (labCanEdit()?'<b class="del" data-labdel="'+escapeHtml(it.id)+'" title="이 배치를 뺍니다">\u2715</b>':'')
       + (labCanEdit()?'<span class="h r"></span>':'')+'</div>';
   }).join("");
-  return '<div class="lab-track'+(exp?' exp':'')+'">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
+  return '<div class="lab-track'+(exp?' exp':'')+(labPick.sel?' hassel':'')+'">'+cells+zones+'<div class="lab-lane">'+bars+'</div></div>';
 }
 function labRowHtml(who, R, lead, cellLead, DF){
   const ov = labOverlap(who, R);
@@ -10666,6 +10733,7 @@ function renderLab(){
   ros.cells.forEach(c=>{
     const ms = c.members.filter(m=>keep(m.name));
     if(!ms.length) return;
+    if(labFold[c.short]) return;                        /* 접은 Cell — 칩이 켜질 때까지 그리지 않는다 */
     h += '<div class="lab-band"><div class="bd" style="background:'+c.color+'"></div>'
        + '<div class="bl" style="color:'+c.color+'">'+escapeHtml(c.short)+'</div>'
        + ms.map(m=>labRowHtml(m.name, R, false, m.lead, DF)).join("")
@@ -10689,6 +10757,11 @@ function renderLab(){
     + '<span class="lab-cw" title="하루 칸을 넓히면 일감 이름이 더 보입니다">'
       + '<b id="labCwD" data-labcw="-1">\u2212</b><i id="labCwVal">'+labColWidth()+'px</i>'
       + '<b id="labCwU" data-labcw="1">+</b></span>'
+    + '<span class="lb-cells">' + ros.cells.map(c=>
+        '<u data-labfold="'+escapeHtml(c.short)+'" class="'+(labFold[c.short]?'off':'')+'"'
+        + ' title="'+escapeHtml(c.name)+' \u00b7 '+c.members.length+'명 — 눌러서 '+(labFold[c.short]?'다시 봅니다':'접습니다')+'">'
+        + '<i style="background:'+c.color+'"></i>'+escapeHtml(c.short)+' '+c.members.length+'</u>').join("")
+      + '</span>'
     + ((DF.n || labDfOnly) ? '<span class="lab-dfg'+(labDfOnly?' on':'')+'" id="labDfTg" title="보드(마일스톤)에 등록된 그 사람의 마감일과 다른 배치만 봅니다">'
               + (labDfOnly?'☑':'☐')+' 보드와 다른 것만 <b>'+DF.n+'</b>건</span>'
             + '<span class="lab-dfl">'
@@ -10701,6 +10774,17 @@ function renderLab(){
                     : '<span class="dn-note">읽기 전용 — 배치 변경은 매니저 이상</span>');
   const tg = document.getElementById("labDfTg");
   if(tg) tg.onclick = ()=>{ labDfOnly = !labDfOnly; renderLab(); };
+  /* Cell 접기 칩 — 요소는 그대로고 innerHTML 만 갈리므로 **한 번만** 건다 (2026-12-21) */
+  const tb = document.getElementById("labTools");
+  if(tb && !tb.__foldBound){
+    tb.__foldBound = true;
+    tb.addEventListener("click", e=>{
+      const f = e.target.closest("[data-labfold]"); if(!f) return;
+      const k = f.dataset.labfold;
+      if(labFold[k]) delete labFold[k]; else labFold[k] = true;
+      labFoldSave(); renderLab();
+    });
+  }
   const sel = document.getElementById("labMsSel");
   if(sel) sel.onchange = ()=>{ labMs = sel.value; renderLab(); requestAnimationFrame(labScrollToMs); };
   /* 칸 폭 ± — 다시 그릴 필요 없다. 막대는 %라 폭만 바꾸면 따라온다 */
@@ -11257,6 +11341,7 @@ function labItemPick(id){
   labPickItem = it.id;                       /* 편집 상자에서 이 줄을 강조한다 */
   const q = document.getElementById("lpQ"); if(q) q.value = "";
   renderLabPick();
+  labMarkSel();                           /* 막대로 골라도 타임라인 강조를 켠다 (2026-12-21) */
   const row = document.querySelector('.pk-row.on');
   if(row) row.scrollIntoView({ block:"nearest" });
 }
@@ -11392,6 +11477,7 @@ document.querySelector("#labModal .lab-side").addEventListener("click", e=>{
     labPick.sel = (labPick.sel === pk.dataset.pkpick) ? null : pk.dataset.pkpick;
     labPickItem = null;
     renderLabPick();
+    labMarkSel();                         /* 고른 일감을 타임라인에서도 밝힌다 (2026-12-21) */
   }
 });
 (function(){ const q=document.getElementById("lpQ");
