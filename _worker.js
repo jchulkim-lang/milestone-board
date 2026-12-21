@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026121813;
+const APP_BUILD = 2026122102;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -713,15 +713,25 @@ async function trelloRealBoardId(env){
 }
 
 /* "[M10]" 과 "M10" 을 같은 것으로 본다 */
-const msKey = v => String(v||"").replace(/[\[\]()\s_·-]/g,"").toUpperCase();
+/* ⚠⚠ 이모지·기호를 먼저 지운다 (2026-12-21, build 2026122102).
+   [stated] "M11 폴리싱 혹은 M11 overdue 타겟으로 trello에서 일감 생성해도 마일스톤 웹뷰에 노출되도록"
+   리스트 이름이 **「🛠️[M11] 폴리싱」처럼 이모지로 시작**하면 첫 낱말이 `🛠️[M11]` 이 돼
+   `[M11]` 과 매칭되지 않았다 — 그래서 그 리스트 카드가 보드에 안 들어왔다.
+   ⚠ `⭕`·`🚧`·`✅`·`📌` 도 같이 지워진다. 「🚧QA 요청」→「QA」 같은 후보가 생기지만
+     마일스톤 이름이 `[M9]`~`[M15]` 라 오탐이 없다 — **마일스톤을 「QA」·「검증」 같은 이름으로 만들면 다시 볼 것.** */
+const msKey = v => String(v||"")
+  .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu,"")
+  .replace(/[\[\]()\s_·-]/g,"").toUpperCase();
 /* 리스트 이름에 메모가 붙어도 마일스톤을 찾아낸다. 위에서부터 순서대로 시도:
  *   1) 이름 전체        "M10"          → [M10]
  *   2) 괄호 안 제거      "M10 (9/18)"   → [M10]
+ *   4) 대괄호 안        "폴리싱 [M11]" → [M11]   (2026-12-21 추가)
  *   3) 첫 낱말만        "M10 - 9/18"   → [M10]
  * 마일스톤 이름 쪽도 같은 방식으로 정리해서 비교한다. */
 function msVariants(v){
   const raw = String(v||"");
-  const out = [msKey(raw), msKey(raw.replace(/\([^)]*\)/g," ")), msKey(raw.trim().split(/\s+/)[0]||"")];
+  const br = (raw.match(/\[([^\]]+)\]/)||[])[1] || "";            /* 4) 대괄호 안 — "폴리싱 [M11]" → [M11] */
+  const out = [msKey(raw), msKey(raw.replace(/\([^)]*\)/g," ")), msKey(raw.trim().split(/\s+/)[0]||""), msKey(br)];
   return out.filter((x,i)=>x && out.indexOf(x)===i);
 }
 function msIdForList(st, listName){

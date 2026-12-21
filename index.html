@@ -4683,6 +4683,66 @@ function migrate(){
     }
     state.spSheet1217 = true;
   }
+  /* ══ 「기획」 부서 소속을 조직도에 맞춘다 — 1회 (2026-12-21, build 2026122101) ═══════════
+     [stated] "분류 편집에 부서가 있습니다. 이 중에 기획 의 분류를 조직도에 맞춰서 갱신해주세요."
+     출처: deploy/org.json 의 **BR 기획 1 Lab · BR 기획 2 Lab**(2026-12-21 기준). 1 Lab → 2 Lab 순서.
+     [stated] 결정 4가지 — ① "안희현이 맞습니다"(보드에 「안의현」으로 오타) ② "유재우님은 금일 신규
+     입사자로, BM Cell 이 합류될 예정" ③ "QA Cell도 넣어주세요" ④ "넵 표기대로"(CHIBA ERISA→Chiba Erisa)
+     ⚠⚠ **이름 교정은 owners 만 바꾸면 안 된다.** Lab 일정·마을·「보드와 다름」 차이 표가 전부
+        **이름 문자열**로 조직도와 맞춰 보므로, 이미 배정된 자리까지 전부 바꿔야 한다.
+        한 군데만 바꾸면 그 사람 일감이 Lab 에서 통째로 사라진다(= 콘텐츠 Cell 제외 때와 같은 증상).
+        바꾸는 자리 7곳: seg.assignees · seg.lead · **seg.asgSched 의 키** · labPlan.items[].who ·
+        t.cineMembers · departments[].owners · **departments[].memberGroup 의 키**
+     ⚠ 「기획」만 subgroups/memberGroup 을 쓴다(다른 부서는 owners 평면 목록) — 그래서 이 블록도 기획만 만진다.
+     ⚠ 조직도에 없는 이름은 **지우지 않는다.** 소속만 풀고 담당자 후보로는 남긴다 —
+        후보에서 사라지면 이미 배정된 것을 고칠 길이 없어진다.
+     ⚠ 바꾸기 전 「기획」 부서를 state.orgPlanBak 에 통째로 남긴다. */
+  if(!state.orgPlan1221){
+    const REN = { "안의현":"안희현", "CHIBA ERISA":"Chiba Erisa" };
+    const rn = n => REN[n] || n;
+    const rnKeys = o => { if(!o || typeof o!=="object") return o;
+      const out = {}; Object.keys(o).forEach(k=>{ out[rn(k)] = o[k]; }); return out; };
+    (state.tasks||[]).forEach(t=>{
+      if(!t) return;
+      if(Array.isArray(t.cineMembers)) t.cineMembers = t.cineMembers.map(rn);
+      const D = t.depts || {};
+      Object.keys(D).forEach(k=>{ const sg = D[k]; if(!sg) return;
+        if(Array.isArray(sg.assignees)) sg.assignees = sg.assignees.map(rn);
+        if(sg.lead) sg.lead = rn(sg.lead);
+        if(sg.asgSched && typeof sg.asgSched === "object") sg.asgSched = rnKeys(sg.asgSched);
+      });
+    });
+    if(state.labPlan && Array.isArray(state.labPlan.items))
+      state.labPlan.items.forEach(it=>{ if(it && it.who) it.who = rn(it.who); });
+    (state.departments||[]).forEach(d=>{
+      if(!d) return;
+      if(Array.isArray(d.owners)) d.owners = d.owners.map(rn);
+      if(d.memberGroup) d.memberGroup = rnKeys(d.memberGroup);
+    });
+    /* 조직도 순서: BR 기획 1 Lab(전투·시스템·콘텐츠·QA) → BR 기획 2 Lab(내러티브·BM·레벨) */
+    const PLAN_CELLS = [
+      ["전투",    ["김혜수","전문구","김준","이재홍","배상준","김유경","육기환"]],
+      ["시스템",  ["강현우","이지연","이동관","조동욱","김현근","최기호"]],
+      ["콘텐츠",  ["유강희"]],
+      ["QA",      ["유영호","김익현","김정룡"]],
+      ["내러티브",["Chiba Erisa","안희현","김하민","성연수"]],
+      ["BM",      ["신아현","유재우"]],
+      ["레벨",    ["차지웅","김병규","장우훈"]],
+    ];
+    const PLAN_LEADS = ["김재철","김정남"];        /* Lab Lead 둘 — 소속 없음으로 둔다 */
+    const _pd = (state.departments||[]).find(d => d && d.key === "기획");
+    if(_pd){
+      state.orgPlanBak = JSON.stringify(_pd);
+      const mg = {}, own = [];
+      PLAN_CELLS.forEach(([g, ns]) => ns.forEach(n => { mg[n] = g; if(own.indexOf(n)<0) own.push(n); }));
+      PLAN_LEADS.forEach(n => { if(own.indexOf(n)<0) own.push(n); });
+      (_pd.owners||[]).forEach(n => { if(own.indexOf(n)<0) own.push(n); });   /* 조직도에 없는 사람도 남긴다 */
+      _pd.subgroups = PLAN_CELLS.map(c => c[0]);
+      _pd.owners = own;
+      _pd.memberGroup = mg;
+    }
+    state.orgPlan1221 = true;
+  }
   reconcileMirrors("init");
 }
 
