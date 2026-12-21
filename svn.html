@@ -575,10 +575,12 @@ function openPop(email, id, keep){
     acts = (r && CAN_HIST ? `<button class="btn warn" data-a="delete" data-arm="1" title="이 기록을 완전히 지웁니다 — 되돌릴 수 없습니다">🗑 기록 삭제</button>` : "") + `<button class="btn ghost" data-a="close">닫기</button>` + (r && mine && !activeOf(ME.email) ? `<button class="btn" data-a="reuse" title="이 기록의 브랜치·트렐로·사유를 채운 새 신청 창을 엽니다">↻ 이 내용으로 다시 신청</button>` : "");
   } else {
     const who = mine ? "me" : (appr ? "appr" : "other");
+    /* 커밋 완료 리마인드(카카오워크) 보낸 횟수 — 서버가 평일 근무 시간 2시간마다 신청자에게 보낸다 (build 2026122104) */
+    const remindTxt = (r && r.remind) ? `<br><span style="opacity:.75">⏰ 커밋 완료 알림 ${r.remind.n}회 보냄 · 마지막 ${E(ago(r.remind.at))}</span>` : "";
     const M = {
       requested: { me:`<div class="msg wait">권한자에게 요청을 보냈습니다. 확인을 기다리는 중입니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 요청했습니다. 「해제 완료」를 누르면 SVN 화이트리스트에 넣고 신청자에게 알립니다.</div>` },
       reviewing: { me:`<div class="msg wait">권한자가 확인했습니다. 제한 해제를 기다리는 중입니다.</div>`, appr:`<div class="msg wait">「해제 완료」를 누르면 SVN 화이트리스트에 넣고 신청자에게 카카오워크가 갑니다.</div>` },
-      approved:  { me:`<div class="msg go">🔓 <b>커밋 제한이 풀렸습니다.</b> 커밋을 마치면 「커밋 완료」를 눌러 주세요 — 권한자에게 알림이 갑니다.</div>`, appr:`<div class="msg go">해제된 상태입니다. 신청자의 「커밋 완료」를 기다리는 중입니다.</div>` },
+      approved:  { me:`<div class="msg go">🔓 <b>커밋 제한이 풀렸습니다.</b> 커밋을 마치면 「커밋 완료」를 눌러 주세요 — 권한자에게 알림이 갑니다.${remindTxt}</div>`, appr:`<div class="msg go">해제된 상태입니다. 신청자의 「커밋 완료」를 기다리는 중입니다.${remindTxt}</div>` },
       committed: { me:`<div class="msg">커밋 완료를 알렸습니다. 권한자가 다시 제한하면 끝납니다.</div>`, appr:`<div class="msg wait"><b>${E(u.name)}</b> 님이 커밋을 마쳤습니다. 「커밋 제한 완료」를 누르면 SVN 화이트리스트에서 빼고 끝납니다.</div>` },
     }[status];
     body = (M[who] || `<div class="msg">${E(ST[status].k)} 단계입니다.</div>`) + kv + logHtml(r);

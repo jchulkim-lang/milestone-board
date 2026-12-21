@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026122102;
+const APP_BUILD = 2026122104;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -817,6 +817,18 @@ function applyCardToTask(st, t, card, listName){
   return ch;
 }
 
+/* 「🗄 보관됨」 표시를 **카드의 지금 값**으로 맞춘다 (2026-12-21, build 2026122103)
+   웹훅은 순서를 보장하지 않는다. 담당자가 보관했다가 몇 초 만에 되돌리면 해제 웹훅이 먼저 처리되어
+   (플래그가 아직 없으니) 공회전하고, 뒤이어 도착한 보관 웹훅이 플래그를 박아 **낡은 값으로 영구히 남는다.**
+   실제 사고: 카드 6af17703… 12/21 13:44:19 보관 → 13:44:21 해제 → 보드에만 「보관됨」 이 남았다.
+   Task 단위 동기화는 카드를 직접 읽어 오므로 card.closed 가 진실이다 — 리스트 범위와 무관하게 고친다.
+   바뀌었으면 "set"/"clear", 그대로면 "" 를 돌려준다. */
+function syncArchFlag(t, card){
+  if(card && card.closed){ if(!t.trelloClosed){ t.trelloClosed = true; return "set"; } return ""; }
+  if(t.trelloClosed){ delete t.trelloClosed; return "clear"; }
+  return "";
+}
+
 /* 상태를 읽어 고치고 저장(낙관적 잠금 재시도). fn(st) 이 true 를 돌려주면 저장한다. */
 async function mutateState(env, who, fn){
   for(let i=0;i<4;i++){
@@ -1323,7 +1335,7 @@ async function svnSaveNotify(env, id, d, notify){
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
-  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], createdAt:r.created_at, updatedAt:r.updated_at };
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], remind:d.remindAt?{ at:d.remindAt, n:Number(d.remindN)||1 }:null, createdAt:r.created_at, updatedAt:r.updated_at };
 }
 /* SVN 아이디 = 회사 이메일 @ 앞부분 ([stated] 2026-12-18 사용자 확인) */
 function svnIdOf(email){ return String(email||"").toLowerCase().split("@")[0]; }
@@ -1351,6 +1363,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
     reject:      { to:"owner",     head:`⛔ 【요청 반려】 ${actorName} 님이 커밋 제한 해제 요청을 반려했습니다` },
     commit:      { to:"approvers", head:`📦 【커밋 완료】 ${row.name} 님이 커밋을 마쳤습니다 — 다시 커밋 제한을 걸어 주세요` },
     relockEarly: { to:"owner",     head:`🔒 【커밋 제한】 ${actorName} 님이 커밋 제한을 다시 걸었습니다` },
+    remind:      { to:"owner",     head:`⏰ 【커밋 완료 확인】 커밋 제한이 풀린 지 ${svnElapsed(row.updatedAt)} 지났습니다` },
   };
   const S = SPEC[kind];
   if(!S) return null;
@@ -1363,6 +1376,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
   if(note) segs.push({ text:"💬 " + note + "\n", italic:true });
   if(kind === "commit" && row.revisions && row.revisions.length){ segs.push({ text:"🔢 리비전  " }); segs.push({ text: row.revisions.map(n=>"r"+n).join(", ") + "\n", bold:true }); }
   if(kind === "unlock") segs.push({ text:"커밋을 마치면 웹에서 「커밋 완료」를 눌러 주세요.\n" });
+  if(kind === "remind") segs.push({ text:"커밋을 마쳤다면 아래 바로가기에서 「📦 커밋 완료」(리비전 입력)를 눌러 주세요. 눌러야 권한자가 다시 제한을 걸 수 있습니다.\n아직 작업 중이면 이 알림은 넘기셔도 됩니다 — 커밋 완료를 누를 때까지 근무 시간에 2시간마다 다시 알려 드립니다.\n", bold:false });
   if(origin){ segs.push({ text:"🔗 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/svn` }); }
   const text = segs.map(x=>x.text).join("");
   const sent = [], failed = [];
@@ -1371,6 +1385,47 @@ async function svnNotify(env, kind, row, actorName, origin, note){
     (r && r.ok ? sent : failed).push(r && r.name ? r.name : email);
   }
   return { sent, failed };
+}
+
+/* ══ 커밋 완료 리마인드 (2026-12-21, build 2026122104) ══════════════════════════════════════
+   [stated] "요청 해두고, 작업 담당자가 커밋 완료된 것을 놓치는 경우가 있습니다. 주기적으로 카카오워크로 보내서 눌르게"
+   · 대상: status='approved' — 제한이 풀렸는데 신청자가 아직 「커밋 완료」를 안 누른 요청. 받는 사람은 신청자 본인.
+   · 해제 후 SVN_REMIND_FIRST(1시간) 뒤 첫 알림, 그 뒤 SVN_REMIND_EVERY(2시간)마다. 평일 10~19시(한국)에만.
+   · Pages 워커에는 크론이 없다 → 로그인한 /api 요청이 들어올 때 곁가지(waitUntil)로 검사한다.
+     근무 시간에는 보드·/svn 폴링이 늘 있으니 사실상 몇 분 안에 돈다. 아무도 접속 안 하면 그동안은 안 간다.
+   · 무료 한도: isolate 마다 5분에 한 번 D1 읽기(approved 행만). 보낼 때만 쓰기 1건. 하루 수백 건 수준.
+   · 중복 방지: 「읽은 data 그대로일 때만」 바꾸는 조건부 UPDATE 로 먼저 차지한 쪽만 보낸다(여러 isolate 동시 실행 대비).
+   · 기록(ev)에는 남기지 않는다 — data.remindAt / remindN 만 둔다(팝업에 「⏰ 알림 N회」로 보인다). updated_at 은 건드리지 않는다. */
+const SVN_REMIND_FIRST = 60*60*1000, SVN_REMIND_EVERY = 2*60*60*1000, SVN_REMIND_TICK = 5*60*1000;
+let SVN_REMIND_AT = 0;
+function svnWorkHour(ms){ const k = new Date(ms + 9*3600000); const d = k.getUTCDay(), h = k.getUTCHours(); return d >= 1 && d <= 5 && h >= 10 && h < 19; }
+function svnElapsed(iso){ const m = Math.max(0, Math.round((Date.now() - (Date.parse(iso) || Date.now()))/60000)); if(m < 60) return m + "분"; const h = Math.floor(m/60); if(h < 24) return h + "시간"; return Math.floor(h/24) + "일 " + (h%24) + "시간"; }
+function svnRemindDue(raw, d, now){
+  const since = Date.parse(raw.updated_at) || 0;          /* 해제 시각 — updated_at 은 상태가 바뀔 때만 바뀐다 */
+  const last = Date.parse(d.remindAt || "") || 0;
+  return now >= (last >= since ? last + SVN_REMIND_EVERY : since + SVN_REMIND_FIRST);
+}
+function svnRemindTick(env, url, ctx){
+  const now = Date.now();
+  if(now - SVN_REMIND_AT < SVN_REMIND_TICK) return;
+  SVN_REMIND_AT = now;
+  if(!env.KAKAO_BOT_KEY || !env.DB || !svnWorkHour(now)) return;   /* 봇 키 없으면 안 보낸다(단톡방 웹훅으로 퍼지지 않게) */
+  const job = svnRemindRun(env, url, now).catch(()=>{});
+  if(ctx && ctx.waitUntil) ctx.waitUntil(job);
+}
+async function svnRemindRun(env, url, now){
+  let r; try{ r = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status='approved' LIMIT 50").all(); }catch(_){ return 0; }
+  let n = 0;
+  for(const raw of (r && r.results) || []){
+    let d; try{ d = JSON.parse(raw.data) || {}; }catch(_){ continue; }
+    if(!svnRemindDue(raw, d, now)) continue;
+    const nd = Object.assign({}, d, { remindAt: new Date(now).toISOString(), remindN: (Number(d.remindN) || 0) + 1 });
+    const up = await env.DB.prepare("UPDATE svn_requests SET data=? WHERE id=? AND status='approved' AND data=?").bind(JSON.stringify(nd), raw.id, raw.data).run();
+    if(!up || !up.meta || !up.meta.changes) continue;      /* 다른 isolate 가 먼저 보냈거나 그 사이 상태가 바뀌었다 */
+    await svnNotify(env, "remind", svnRow(Object.assign({}, raw, { data: JSON.stringify(nd) })), "", url.origin);
+    n++;
+  }
+  return n;
 }
 
 async function handleApi(request, env, url, ctx){
@@ -1440,6 +1495,7 @@ async function handleApi(request, env, url, ctx){
   // 여기부터는 로그인 필요
   const user = await verifySession(request, env);
   if(!user) return json({ error:"unauthorized" }, 401);
+  svnRemindTick(env, url, ctx);   /* 커밋 완료 리마인드 — 5분에 한 번, 평일 근무 시간만 (build 2026122104) */
   /* 🐾 펫 토큰은 읽기 전용 — 마을이 읽는 GET 만 (쓰기·관리·다른 기능 전부 403) */
   if(user.pet && !(request.method === "GET" && (p === "/api/me" || p === "/api/state" || p === "/api/avatars" || p.startsWith("/api/village/"))))
     return json({ error:"pet token: read only" }, 403);
@@ -2502,7 +2558,7 @@ async function trelloAudit(env){
     let listName="";
     try{ const l = await trelloFetch(env, `/lists/${card.idList}?fields=name`); listName = (l&&l.name)||""; }catch(_){}
 
-    let dup=false, found=false, applied=null;
+    let dup=false, found=false, applied=null, archFix="";
     const r = await mutateState(env, "trello-link:"+user.email, st=>{
       const t=(st.tasks||[]).find(x=>x&&x.id===taskId); if(!t) return false;
       found=true;
@@ -2512,12 +2568,13 @@ async function trelloAudit(env){
         st.trelloIgnored = st.trelloIgnored.filter(x=>x!==card.id);   // 직접 연결했으면 제외 해제
       }
       const ch = applyCardToTask(st, t, card, listName);
+      archFix = syncArchFlag(t, card);                     /* 보관 표시도 카드 기준으로 (2026-12-21) */
       applied = { name:t.name, list:t.trelloList, url:(t.links&&t.links.trello)||"" };
-      return ch || true;
+      return ch || !!archFix || true;
     });
     if(!found) return json({ error:"Task 를 찾을 수 없습니다" }, 404);
     if(dup) return json({ error:"이 카드는 이미 다른 Task 에 연결돼 있습니다" }, 409);
-    return json({ ok:true, action, card:{ id:card.id, name:card.name, list:listName, closed:!!card.closed }, applied, ...r });
+    return json({ ok:true, action, card:{ id:card.id, name:card.name, list:listName, closed:!!card.closed }, applied, archFix, ...r });
   }
 
   /* 체크리스트 점검 스캔 — 편집 권한이면 누구나. 보드 단위 호출 2회. */
