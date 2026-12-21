@@ -709,6 +709,11 @@
   .lb-cells u i{ width:7px; height:7px; border-radius:50%; font-style:normal; flex:0 0 auto; }
   .lb-cells u.off{ color:var(--dim); background:transparent; text-decoration:line-through; }
   .lb-cells u.off i{ opacity:.4; }
+  /* 고르는 중 안내 + 선택 해제 (2026-12-21, build 2026122106)
+     [stated] "타임라인 선택하고 나서 확인 같은 것이 없어서 무조건 닫기를 해야합니다" → ㉠(선택을 끝낼 길이 없다) */
+  #labSelClr{ display:flex; align-items:center; gap:9px; font-size:11.5px; font-weight:700; color:var(--muted); min-height:1px; }
+  #labSelClr b{ color:var(--text); max-width:360px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #labSelClr .btn{ flex:0 0 auto; }
   .lab-bar.gone{ opacity:.5; font-style:italic; }
   .lab-head{ position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); height:46px; }
   .lab-head .lab-nm{ z-index:7; }
@@ -4031,7 +4036,7 @@ body.noassign #planModal [data-spitem],
           <div class="pk-body" id="lpBody"></div>
         </div>
       </div>
-      <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
+      <div class="modal-actions"><span id="labSelClr"></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
   </div>
   <div class="modal-bg" id="labDiff">
     <div class="modal lab-diff"><h3>📐 Lab 일정 ↔ 보드 일정 차이</h3>
@@ -10466,6 +10471,33 @@ function labUnfoldForSel(){
   hidden.forEach(k => { delete labFold[k]; });
   labFoldSave(); return true;
 }
+/* 푸터 왼쪽 — "지금 뭘 고르는 중인지" + 선택 해제 (2026-12-21, build 2026122106)
+   [stated] "타임라인 선택하고 나서 확인 같은 것이 없어서 무조건 닫기를 해야합니다"
+   → 같은 줄을 한 번 더 누르는 것 말고는 빠져나올 길이 없었다. 버튼과 Esc 를 준다.
+   ⚠ renderLab · renderLabPick **둘 다**에서 불러야 한다 — 한쪽만 고치면 버튼이 남거나 안 뜬다. */
+function labSelBtn(){
+  const el = document.getElementById("labSelClr"); if(!el) return;
+  const t = labPick.sel ? findTask(labPick.sel) : null;
+  el.innerHTML = t
+    ? '고르는 중 <b>' + escapeHtml(t.name) + '</b>'
+      + '<button class="btn ghost sm" data-labselclr title="고른 일감의 강조를 끕니다 (Esc)">\u2713 선택 해제</button>'
+    : '';
+  if(!el.__bound){ el.__bound = true;
+    el.addEventListener("click", e=>{ if(e.target.closest("[data-labselclr]")) labClearSel(); }); }
+}
+/* 선택만 푼다 — 창은 그대로 둔다 */
+function labClearSel(){
+  if(!labPick.sel) return false;
+  labPick.sel = null; labPickItem = null;
+  renderLabPick(); labMarkSel(); return true;
+}
+/* Esc — 고르는 중이면 **선택만** 푼다. 이 창은 Esc 로 닫히지 않으므로 다른 동작을 뺏지 않는다. */
+document.addEventListener("keydown", e=>{
+  if(e.key !== "Escape") return;
+  const m = document.getElementById("labModal");
+  if(!m || !m.classList.contains("show")) return;
+  if(labClearSel()){ e.preventDefault(); e.stopPropagation(); }
+});
 /* 선택이 바뀌면 왼쪽 그리드의 강조를 같이 갱신한다. ⚠ 가로 스크롤 위치를 지킬 것 */
 function labMarkSel(){
   const m = document.getElementById("labModal"); if(!m || !m.classList.contains("show")) return;
@@ -10745,6 +10777,7 @@ function renderLab(){
   grid.style.setProperty("--lab-cw", cw+"px");
   grid.style.minWidth = (LAB_NM_W + (R.e-R.s+1)*cw) + "px";
   labSyncBand();
+  labSelBtn();
 
   const list = labMsList();
   document.getElementById("labTools").innerHTML =
@@ -11310,6 +11343,7 @@ function renderLabPick(){
     }).join("")
     : '<div class="lab-empty">보여 줄 일감이 없습니다.<br>QA·완료된 일감은 목록에서 빠집니다.</div>';
   renderLabEdit();
+  labSelBtn();                           /* ⚠ 여기서도 부른다 — renderLab 없이 선택만 바뀌는 길이 있다 */
 }
 /* 빈 칸을 눌렀을 때 — 고른 일감이 있으면 바로 넣는다 */
 function labPlace(who, i){
