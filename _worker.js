@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026122201;
+const APP_BUILD = 2026122202;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1335,7 +1335,7 @@ async function svnSaveNotify(env, id, d, notify){
 function svnRow(r){
   if(!r) return null;
   let d = {}; try{ d = JSON.parse(r.data) || {}; }catch(_){}
-  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], remind:d.remindAt?{ at:d.remindAt, n:Number(d.remindN)||1 }:null, createdAt:r.created_at, updatedAt:r.updated_at };
+  return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], remind:d.remindAt?{ at:d.remindAt, n:Number(d.remindN)||1 }:null, nudge:d.nudgeAt?{ at:d.nudgeAt, by:d.nudgeBy||"" }:null, createdAt:r.created_at, updatedAt:r.updated_at };
 }
 /* SVN 아이디 = 회사 이메일 @ 앞부분 ([stated] 2026-12-18 사용자 확인) */
 function svnIdOf(email){ return String(email||"").toLowerCase().split("@")[0]; }
@@ -1363,6 +1363,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
     reject:      { to:"owner",     head:`⛔ 【요청 반려】 ${actorName} 님이 커밋 제한 해제 요청을 반려했습니다` },
     commit:      { to:"approvers", head:`📦 【커밋 완료】 ${row.name} 님이 커밋을 마쳤습니다 — 다시 커밋 제한을 걸어 주세요` },
     relockEarly: { to:"owner",     head:`🔒 【커밋 제한】 ${actorName} 님이 커밋 제한을 다시 걸었습니다` },
+    nudge:       { to:"owner",     head:`📣 【커밋 완료 요청】 ${actorName} 님이 「커밋 완료」를 눌러 달라고 요청했습니다` },
     remind:      { to:"owner",     head:`⏰ 【커밋 완료 확인】 커밋 제한이 풀린 지 ${svnElapsed(row.updatedAt)} 지났습니다` },
   };
   const S = SPEC[kind];
@@ -1376,6 +1377,7 @@ async function svnNotify(env, kind, row, actorName, origin, note){
   if(note) segs.push({ text:"💬 " + note + "\n", italic:true });
   if(kind === "commit" && row.revisions && row.revisions.length){ segs.push({ text:"🔢 리비전  " }); segs.push({ text: row.revisions.map(n=>"r"+n).join(", ") + "\n", bold:true }); }
   if(kind === "unlock") segs.push({ text:"커밋을 마치면 웹에서 「커밋 완료」를 눌러 주세요.\n" });
+  if(kind === "nudge") segs.push({ text:`커밋 제한이 풀린 지 ${svnElapsed(row.updatedAt)} 지났습니다. 커밋을 마쳤다면 아래 바로가기에서 「📦 커밋 완료」(리비전 입력)를 눌러 주세요 — 눌러야 권한자가 다시 제한을 걸 수 있습니다.\n` });
   if(kind === "remind") segs.push({ text:"커밋을 마쳤다면 아래 바로가기에서 「📦 커밋 완료」(리비전 입력)를 눌러 주세요. 눌러야 권한자가 다시 제한을 걸 수 있습니다.\n아직 작업 중이면 이 알림은 넘기셔도 됩니다 — 커밋 완료를 누를 때까지 근무 시간에 2시간마다 다시 알려 드립니다.\n", bold:false });
   if(origin){ segs.push({ text:"🔗 ", italic:true, color:"grey" }); segs.push({ text:"[바로가기]", url:`${origin}/svn` }); }
   const text = segs.map(x=>x.text).join("");
@@ -1825,6 +1827,23 @@ async function handleApi(request, env, url, ctx){
       const r = await env.DB.prepare("DELETE FROM svn_requests WHERE id=? AND status IN ('locked','cancelled','rejected')").bind(id).run();
       if(!(r && r.meta && r.meta.changes)) return json({ error:"conflict", reason:"state" }, 409);
       return json({ ok:true, deleted:id });
+    }
+    /* 커밋 완료 재촉 — [stated] 2026-12-22 "커밋하고 나서 유저가 체크를 안해서 커밋 해제를 못하고 있습니다. 이때 유저한테 푸시를 직접 보내서 체크하라고"
+       권한자가 「승인 완료」 상태 요청의 신청자에게 카카오워크를 바로 보낸다. 상태는 바꾸지 않는다(updated_at 그대로).
+       remindAt/remindN 을 같이 올려 자동 리마인드(2시간 주기)가 바로 겹쳐 가지 않게 한다. 같은 요청에 1분 안에 다시 누르면 거절(연타 방지). (build 2026122202) */
+    if(action === "nudge"){
+      if(!appr) return json({ error:"forbidden", reason:"not-approver" }, 403);
+      if(cur.status !== "approved") return json({ error:"conflict", reason:"state" }, 409);
+      if(!env.KAKAO_BOT_KEY) return json({ error:"no-key", reason:"no-key" }, 400);
+      let d = {}; try{ d = JSON.parse(cur.data) || {}; }catch(_){}
+      const nowMs = Date.now();
+      if(nowMs - (Date.parse(d.nudgeAt || "") || 0) < 60*1000) return json({ error:"too-soon", reason:"too-soon" }, 429);
+      const nd = Object.assign({}, d, { nudgeAt:new Date(nowMs).toISOString(), nudgeBy:myName, remindAt:new Date(nowMs).toISOString(), remindN:(Number(d.remindN)||0) + 1 });
+      const up = await env.DB.prepare("UPDATE svn_requests SET data=? WHERE id=? AND status='approved' AND data=?").bind(JSON.stringify(nd), id, cur.data).run();
+      if(!(up && up.meta && up.meta.changes)) return json({ error:"conflict", reason:"state" }, 409);
+      const row = svnRow(Object.assign({}, cur, { data: JSON.stringify(nd) }));
+      const notify = await svnNotify(env, "nudge", row, myName, url.origin, clip(b && b.note, 300));
+      return json({ ok:true, item:row, notify });
     }
     const owner = String(cur.email).toLowerCase() === me;
     /* 행동별: 누가 · 어느 상태에서 · 어느 상태로 · 누구에게 알리나 */
