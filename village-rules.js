@@ -147,6 +147,19 @@ function myPartDone(t, who){
   const D = t.depts || {}, mine = Object.keys(D).filter(k => D[k] && D[k].on && (D[k].assignees || []).includes(who));
   return mine.length > 0 && mine.every(k => asgDone(D[k], who));
 }
+/* 🧪 Lab 배치(labPlan)가 끝났는가 — Lab 일정은 **기획 1 Lab 의 기획 배치**다.
+   [stated] 2026-12-22 "이동관 일감 중에 무기 각성 필요 재료는 기획 완료 체크했는데도 아직도 오늘 마감이 노출"
+   ⚠ 예전엔 myPartDone(담당 부서 칸 **전부** ✓)만 봐서, 기획은 ✓ 했어도 같은 사람이 조립 등 다른 칸에도
+     담당으로 있으면 Lab 배치가 계속 「오늘 마감」으로 떴다. 이제 기획 칸 기준으로 본다(labDiffOf 와 같은 칸).
+   - 기획 칸이 부서 완료(✓)면 끝 — 그 사람이 기획 담당 명단에 없어도
+   - 그 사람이 기획 담당이면 그 사람의 기획 완료(부서 또는 개별 ✓)로 판단
+   - 기획 칸에 이름이 없으면 예전처럼 담당 칸 전부로 판단 */
+function labPartDone(t, who){
+  const P = (t && t.depts || {})["기획"];
+  if(P && P.on && P.done) return true;
+  if(P && P.on && (P.assignees || []).includes(who)) return asgDone(P, who);
+  return myPartDone(t, who);
+}
 const isAsm = k => /^조립/.test(k), isPlan = k => k === "기획";
 function handoff(t, today){                  // 내가 기획한 일감의 개발 현황 + 조립 인계
   const D = t.depts || {};
@@ -193,7 +206,7 @@ function model(){
     /* ② 🧪 Lab 일정 — **보드에 없는 배치만** 보충한다(기획 1 Lab 전용).
        Lab 에만 있는 배치를 잃지 않으면서, 겹치는 일감은 보드 값을 쓴다. */
     lab.filter(it => it.who === name && it.sd <= wkSun && wkMon <= it.ed).forEach(it => {
-      const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id) || myPartDone(t, name)) return; seen.add(t.id);
+      const t = tasks.get(it.taskId); if(!visible(t) || seen.has(t.id) || labPartDone(t, name)) return; seen.add(t.id);
       const diff = labDiffOf(t, name, it.ed);
       items.push({ t, src:"lab", sd:it.sd, ed:it.ed, diff });
     });
