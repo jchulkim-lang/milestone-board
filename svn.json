@@ -5,6 +5,10 @@
     "jchulkim@vicgamestudios.com",
     "samryudan@vicgamestudios.com"
   ],
+  "svnIds": {
+    "_설명": "SVN 아이디가 회사 이메일 @ 앞부분과 다른 사람만 「이메일: SVN 아이디」로 적는다. 화면 표시와 중계기(화이트리스트 추가·제거)가 이 아이디를 쓴다.",
+    "rlaalstmd0606@vicgamestudios.com": "rla0606"
+  },
   "branches": [
     "svn://10.10.0.253/Project_R/tags/0.0.1375.280732_M11"
   ]

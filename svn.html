@@ -365,7 +365,8 @@ function svnParseRevisions(s){
 const ORDER = ["requested","reviewing","approved","committed","locked"];
 const ACTIVE = new Set(["requested","reviewing","approved","committed"]);
 const ACT_NAME = { nudge:"커밋 완료 알림", request:"승인 요청", delete:"기록 삭제", cancel:"요청 취소", ack:"확인 (승인 중)", unlock:"제한 해제 (승인 완료)", reject:"반려", commit:"커밋 완료", relock:"커밋 제한" };
-const svnIdOf0 = em => String(em||"").toLowerCase().split("@")[0];   // SVN 아이디 = 회사 이메일 @ 앞부분
+let SVN_IDS = {};   // svn.json svnIds — 이메일 앞부분과 다른 SVN 아이디 (build 2026122310)
+const svnIdOf0 = em => { const e=String(em||"").toLowerCase(); return SVN_IDS[e] || e.split("@")[0]; };   // SVN 아이디 = 회사 이메일 @ 앞부분 (예외는 svnIds)
 const END_NAME = { locked:"커밋 제한 (완료)", cancelled:"신청자 취소", rejected:"반려" };
 
 let MINE_ENDED = null, ME = null, APPROVERS = [], ACTIVE_LIST = [], RECENT = [], ORG = null, LOADED_AT = 0;
@@ -407,7 +408,7 @@ async function loadState(quiet){
   if(r.status===403){ wall("회사 계정으로만 사용할 수 있습니다."); return false; }
   if(!r.ok){ if(!quiet) toast("불러오지 못했습니다: "+r.status,true); setSync(false); return false; }
   const j=await r.json();
-  ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; MINE_ENDED=j.mineEnded||null; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
+  SVN_IDS=(j.svnIds&&typeof j.svnIds==="object")?j.svnIds:{}; ME=j.me; APPROVERS=(j.approvers||[]).map(x=>String(x).toLowerCase()); ACTIVE_LIST=j.active||[]; RECENT=j.recent||[]; MINE_ENDED=j.mineEnded||null; BRANCHES=j.branches||[]; CAN_HIST=!!(j.me&&j.me.history);
   if(j.today){ if(TODAY && TODAY!==j.today){ DAYS=null; } TODAY=j.today; DAYREC[TODAY]=RECENT; if(!OPEN_DAYS.size) OPEN_DAYS.add(TODAY); }
   /* 오늘 칸의 건수는 폴링으로 바로 맞춘다(날짜 목록을 다시 받지 않고) */
   if(DAYS && TODAY){ const t=DAYS.find(x=>x.d===TODAY); const add=RECENT.length-(t?t.n:0); if(t) t.n=RECENT.length; else if(RECENT.length) DAYS.unshift({d:TODAY,n:RECENT.length}); DAYS_TOTAL+=add; }
@@ -546,7 +547,7 @@ function steps(status){
    ⚠ 원래 화이트리스트에 있던 사람(already)은 재제한 때도 빼지 않는다 — 상시 멤버가 이 도구 때문에 빠지는 일 방지. */
 const RELAY_URL = "http://127.0.0.1:8789", RELAY_MIN = "2026121801";
 let RELAY = { st:"unknown" };      // unknown · checking · off · login · viewer · old · ok
-const svnIdOf = em => String(em||"").toLowerCase().split("@")[0];
+const svnIdOf = em => svnIdOf0(em);
 async function relayFetch(path, opt, ms){
   const ac = new AbortController(); const t = setTimeout(()=>ac.abort(), ms||3000);
   try{ const r = await fetch(RELAY_URL+path, Object.assign({ signal:ac.signal, cache:"no-store" }, opt||{})); const j = await r.json().catch(()=>({})); return { r, j }; }

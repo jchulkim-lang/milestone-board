@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026122309;
+const APP_BUILD = 2026122310;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1315,6 +1315,7 @@ async function svnCfg(env, url){
     const c = r.ok ? await r.json() : null;
     if(c && Array.isArray(c.approvers) && c.approvers.length) SVN_APPROVERS = c.approvers.map(x=>String(x).trim().toLowerCase()).filter(Boolean);
     if(c && Array.isArray(c.branches) && c.branches.length) SVN_BRANCHES = c.branches.map(x=>String(x).trim()).filter(Boolean);
+    if(c && c.svnIds && typeof c.svnIds === "object"){ const m = {}; for(const [k,v] of Object.entries(c.svnIds)){ const id = String(v||"").trim().toLowerCase(); if(k && !k.startsWith("_") && /^[a-z0-9._-]{2,64}$/.test(id)) m[String(k).trim().toLowerCase()] = id; } SVN_IDS = m; }
   }catch(_){}
 }
 /* [stated] 2026-12-18 "신청 사유에 명확한 사유를 입력하지 않으면 승인 요청이 진행되지 않도록" — 서버(_worker.js)와 화면(svn.html)에 같은 규칙.
@@ -1396,7 +1397,10 @@ function svnRow(r){
   return { id:r.id, email:String(r.email||"").toLowerCase(), status:r.status, name:d.name||"", dept:d.dept||"", branch:d.branch||"", reason:d.reason||"", trello:d.trello||null, revisions:Array.isArray(d.revisions)?d.revisions:[], svn:(d.svn&&typeof d.svn==="object")?d.svn:null, ev:Array.isArray(d.ev)?d.ev:[], remind:d.remindAt?{ at:d.remindAt, n:Number(d.remindN)||1 }:null, nudge:d.nudgeAt?{ at:d.nudgeAt, by:d.nudgeBy||"" }:null, createdAt:r.created_at, updatedAt:r.updated_at };
 }
 /* SVN 아이디 = 회사 이메일 @ 앞부분 ([stated] 2026-12-18 사용자 확인) */
-function svnIdOf(email){ return String(email||"").toLowerCase().split("@")[0]; }
+/* 예외 — [stated] 2026-12-23 "김민승 님의 svn id가 rla0606" → 이메일 앞부분과 다른 사람은 svn.json 의 svnIds 에 「이메일: 아이디」로 적는다 (build 2026122310)
+   화면도 /api/svn 응답의 svnIds 로 같은 규칙을 쓴다 — 중계기에 보내는 아이디와 서버 대조가 어긋나지 않게 */
+let SVN_IDS = {};
+function svnIdOf(email){ const e = String(email||"").toLowerCase(); return SVN_IDS[e] || e.split("@")[0]; }
 /* 「해제 완료」「커밋 제한」에 붙어 오는 중계기 결과(권한자 PC 의 svnhelper → SVN Authz Manager 화이트리스트)를 정리한다 (build 2026121810).
    mode auto   = 중계기가 화이트리스트에 넣거나 뺐다 (ok 여야 한다. already = 원래 명단에 있어 손대지 않음 · absent = 이미 없음)
    mode manual = 중계기 없이 권한자가 Authz Manager 에서 직접 처리했다고 확인
@@ -1844,7 +1848,7 @@ async function handleApi(request, env, url, ctx){
       recent = rows(r);
     }
     const act = await env.DB.prepare("SELECT id,email,status,data,created_at,updated_at FROM svn_requests WHERE status IN ('requested','reviewing','approved','committed') ORDER BY created_at ASC LIMIT 300").all();
-    const out = { ok:true, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email), history: canHist }, approvers: SVN_APPROVERS, branches: SVN_BRANCHES, active: rows(act), at: new Date().toISOString() };
+    const out = { ok:true, svnIds: SVN_IDS, me:{ email:user.email, name:user.name||"", approver: svnIsApprover(user.email), history: canHist }, approvers: SVN_APPROVERS, branches: SVN_BRANCHES, active: rows(act), at: new Date().toISOString() };
     if(canHist){ out.recent = recent; out.today = today; }
     else {
       /* 기록을 못 보는 사람도 「내 요청이 반려/재제한/취소됐다」는 알 수 있게 — 내 마지막 끝난 요청 1건만(목록에는 안 그린다) (build 2026121813) */
