@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026122301;
+const APP_BUILD = 2026122302;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -1800,6 +1800,22 @@ async function handleApi(request, env, url, ctx){
     if(!SVN_IDX){ try{ await env.DB.prepare("CREATE INDEX IF NOT EXISTS svn_req_st_upd ON svn_requests(status, updated_at)").run(); }catch(_){} SVN_IDX = true; }
     const END = "status IN ('locked','cancelled','rejected')";
     const COLS = "id,email,status,data,created_at,updated_at";
+    /* 통계 — [stated] 2026-12-23 "수정 기록(=커밋 해제 요청 기록)을 일자별 주간별 월별 마일스톤별 기록해서 비쥬얼로 보고 싶어" (build 2026122302)
+       기록과 같은 사람만(권한자 · 보드 관리자). 진행 중 + 끝난 요청을 **신청일 기준**으로 기간 안의 것만 가볍게 추려 보낸다.
+       집계(일·주·월·마일스톤)는 화면에서 한다. 📊 를 열 때·기간을 바꿀 때만 부른다(폴링 아님) → 읽기 = 기간 안의 행 수. */
+    if(hist === "stats"){
+      const days = Math.max(7, Math.min(3660, Number(url.searchParams.get("days")) || 180));
+      const since = new Date(Date.now() - days*86400000).toISOString();
+      const r = await env.DB.prepare(`SELECT ${COLS} FROM svn_requests WHERE created_at >= ? ORDER BY created_at ASC LIMIT 20000`).bind(since).all();
+      const evAt = (ev, act) => { for(let i = ev.length - 1; i >= 0; i--) if(ev[i] && ev[i].act === act) return ev[i].at || ""; return ""; };
+      const out = ((r && r.results) || []).map(x => {
+        let d = {}; try{ d = JSON.parse(x.data) || {}; }catch(_){}
+        const ev = Array.isArray(d.ev) ? d.ev : [];
+        return { c:x.created_at, s:x.status, e:String(x.email||"").toLowerCase(), n:d.name||"", dp:d.dept||"", b:d.branch||"",
+                 rv:Array.isArray(d.revisions) ? d.revisions.length : 0, ua:evAt(ev,"unlock"), ca:evAt(ev,"commit"), la:evAt(ev,"relock"), rn:Number(d.remindN)||0 };
+      });
+      return json({ ok:true, days, since, rows:out, at:new Date().toISOString() });
+    }
     if(hist === "days"){
       const since = new Date(Date.now() - 366*86400000).toISOString();
       const r = await env.DB.prepare(`SELECT substr(datetime(updated_at,'+9 hours'),1,10) AS d, COUNT(*) AS n FROM svn_requests WHERE ${END} AND updated_at >= ? GROUP BY d ORDER BY d DESC`).bind(since).all();

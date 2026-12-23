@@ -206,6 +206,37 @@ body.nohist .right{display:none}
 .toast.show{display:block}
 .toast.bad{border-color:var(--bad)}
 .wall{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted);text-align:center;padding:40px}
+/* ===== 📊 통계 (build 2026122302) ===== */
+.stp{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1180px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.stp .sh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.stp .sh h2{margin:0;font-size:16px}
+.stp .sb{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);padding:5px 11px;cursor:pointer;font:inherit;font-size:12.5px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.stp select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font:inherit;font-size:12.5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+.kpi .k{font-size:11.5px;color:var(--muted)} .kpi .v{font-size:22px;font-weight:700;margin-top:2px} .kpi .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px}
+.chartbox{border:1px solid var(--line);border-radius:10px;padding:10px 10px 4px;background:var(--panel2)}
+.chartbox .ct{font-size:12.5px;color:var(--muted);margin:0 4px 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chartbox svg{display:block;width:100%;height:auto}
+.chartbox .lg{display:inline-flex;align-items:center;gap:5px;color:var(--text)} .chartbox .lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.sttbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.sttbl th,.sttbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.sttbl th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+.sttbl td:first-child,.sttbl th:first-child{text-align:left}
+.sttbl tr.sel td{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.sttbl tbody tr{cursor:pointer} .sttbl tbody tr:hover td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.stcols{display:grid;grid-template-columns:2fr 1fr;gap:14px} @media (max-width:900px){ .stcols{grid-template-columns:1fr} }
+.stside{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:12.5px}
+.stside h4{margin:0 0 8px;font-size:13px}
+.hb{display:grid;grid-template-columns:minmax(70px,1fr) 2fr 32px;gap:6px;align-items:center;margin:4px 0}
+.hb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .hb .tr{height:8px;border-radius:4px;background:var(--line);overflow:hidden} .hb .tr i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.hb .ct2{text-align:right;color:var(--muted)}
+.sttip{position:fixed;z-index:90;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none;line-height:1.55}
+.sttip b{font-size:12.5px}
 @media (max-width:900px){ .main{grid-template-columns:1fr} .right{border-top:1px solid var(--line)} .left{border-right:0} }
 </style>
 </head>
@@ -217,6 +248,7 @@ body.nohist .right{display:none}
   <span class="chip rl" id="relayChip" style="display:none" title="권한자 PC 의 SVN 해제 중계기 — 누르면 다시 확인합니다">중계기 —</span>
   <span class="sp"></span>
   <span class="chip" id="syncChip" title="보이는 동안 자동으로 새로 받습니다 — 진행 중인 내 요청 · 처리할 요청이 있으면 8초, 없으면 1분마다 · 창으로 돌아오면 바로">—</span>
+  <button class="btn ghost sm" id="statBtn" style="display:none" title="해제 요청 기록을 일자별·주간별·월별·마일스톤별로 봅니다 (권한자 · 관리자)">📊 통계</button>
   <button class="btn ghost sm" id="refreshBtn" title="지금 새로 받기">⟳</button>
   <button class="btn ghost sm" id="themeBtn" title="밝은 화면 ↔ 어두운 화면">☀</button>
   <a class="btn ghost sm" href="/" title="마일스톤 보드">보드</a>
@@ -236,6 +268,8 @@ body.nohist .right{display:none}
 </div>
 
 <div class="mask" id="mask"><div class="pop" id="pop"></div></div>
+<div class="mask" id="statMask"><div class="stp" id="statPop"></div></div>
+<div class="sttip" id="stTip"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -431,6 +465,7 @@ function recHtml(r){ const notes=(r.ev||[]).filter(e=>e.note);
   </div>`; }
 function renderRight(){
   document.body.classList.toggle("nohist", !CAN_HIST);
+  { const sb=$("#statBtn"); if(sb) sb.style.display = CAN_HIST ? "" : "none"; }
   if(!CAN_HIST){ $("#right").innerHTML=""; return; }
   const hqEl=$("#hq"), hqFocus=document.activeElement===hqEl, pos=hqFocus?hqEl.selectionStart:0, hq=hqEl?hqEl.value:SQ;
   let body;
@@ -679,6 +714,134 @@ async function sendNudge(id, note, btn){
   await loadState(true); renderTop(); renderCards(); renderRight();
   if(POP && POP.id===id){ const rec=recById(id); if(rec) openPop(rec.email, id); }
 }
+/* ===================== 📊 통계 (build 2026122302) =====================
+   [stated] 2026-12-23 "수정 기록(=커밋 해제 요청 기록)을 일자별 주간별 월별 마일스톤별 기록해서 비쥬얼로 보고 싶어"
+   · 신청일(한국 시간) 기준으로 묶는다. 마일스톤 = 브랜치 이름 끝의 _M숫자 (없으면 브랜치 마지막 조각).
+   · 막대 = 요청 건수(한 계열 → 범례 없음). 결과(완료·반려·취소·진행 중)는 표와 툴팁에.
+   · 대기 = 신청 → 해제 완료 · 해제 유지 = 해제 완료 → 커밋 제한 (둘 다 중앙값 — 밤새 열린 한 건이 평균을 끌지 않게) */
+const STAT = { by:"day", days:90, rows:null, loading:false, sel:null };
+const ST_BY = { day:"일자별", week:"주간별", month:"월별", ms:"마일스톤별" };
+function kst(iso){ return new Date(Date.parse(iso) + 9*3600000); }
+function msOf(branch){ const s=String(branch||""); const m=s.match(/_(M\d+)(?:[^0-9]|$)/i); if(m) return m[1].toUpperCase(); const t=s.replace(/\/+$/,"").split("/").pop(); return t || "(브랜치 없음)"; }
+function weekKey(iso){ const d=kst(iso); const wd=(d.getUTCDay()+6)%7; const m=new Date(d.getTime()-wd*86400000); return m.toISOString().slice(0,10); }
+function bucketOf(r, by){ if(by==="day") return kstDay(r.c); if(by==="week") return weekKey(r.c); if(by==="month") return kstDay(r.c).slice(0,7); return msOf(r.b); }
+function bucketLabel(k, by){
+  if(by==="day"){ const d=new Date(k+"T00:00:00Z"); return (d.getUTCMonth()+1)+"/"+d.getUTCDate()+" ("+"일월화수목금토"[d.getUTCDay()]+")"; }
+  if(by==="week"){ const a=new Date(k+"T00:00:00Z"), b=new Date(a.getTime()+6*86400000); return (a.getUTCMonth()+1)+"/"+a.getUTCDate()+" ~ "+(b.getUTCMonth()+1)+"/"+b.getUTCDate(); }
+  if(by==="month"){ const [y,m]=k.split("-"); return y+"년 "+Number(m)+"월"; }
+  return k;
+}
+function bucketShort(k, by){ if(by==="day"){ const d=new Date(k+"T00:00:00Z"); return (d.getUTCMonth()+1)+"/"+d.getUTCDate(); } if(by==="week"){ const d=new Date(k+"T00:00:00Z"); return (d.getUTCMonth()+1)+"/"+d.getUTCDate()+"주"; } if(by==="month") return Number(k.slice(5))+"월"; return k; }
+/* 빈 날·주·달도 0 으로 채운다 — 막대가 듬성듬성 붙어 「매일 있었다」로 읽히지 않게 */
+function fillKeys(keys, by){
+  if(by==="ms" || !keys.length) return keys;
+  const out=[], last=keys[keys.length-1]; let k=keys[0], guard=0;
+  while(k<=last && guard++<4000){ out.push(k);
+    if(by==="day"){ const d=new Date(k+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); k=d.toISOString().slice(0,10); }
+    else if(by==="week"){ const d=new Date(k+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+7); k=d.toISOString().slice(0,10); }
+    else { let [y,m]=k.split("-").map(Number); m++; if(m>12){ m=1; y++; } k=y+"-"+String(m).padStart(2,"0"); } }
+  return out;
+}
+function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+function durTxt(ms){ if(ms==null) return "—"; const m=Math.round(ms/60000); if(m<60) return m+"분"; const h=m/60; if(h<24) return (h<10?h.toFixed(1):Math.round(h))+"시간"; return (h/24).toFixed(1)+"일"; }
+function aggStats(rows, by){
+  const map=new Map();
+  for(const r of rows){ const k=bucketOf(r,by); let g=map.get(k);
+    if(!g){ g={k,n:0,done:0,rej:0,can:0,live:0,ppl:new Set(),wait:[],hold:[],rv:0,rn:0,rows:[]}; map.set(k,g); }
+    g.n++; g.rows.push(r); g.ppl.add(r.e); g.rv+=r.rv||0; g.rn+=r.rn||0;
+    if(r.s==="locked") g.done++; else if(r.s==="rejected") g.rej++; else if(r.s==="cancelled") g.can++; else g.live++;
+    if(r.ua){ const w=Date.parse(r.ua)-Date.parse(r.c); if(w>=0) g.wait.push(w); }
+    if(r.ua && r.la){ const hd=Date.parse(r.la)-Date.parse(r.ua); if(hd>=0) g.hold.push(hd); } }
+  let keys=[...map.keys()];
+  if(by==="ms") keys.sort((a,b)=>{ const na=+(a.match(/^M(\d+)$/)||[])[1], nb=+(b.match(/^M(\d+)$/)||[])[1]; return (isNaN(na)||isNaN(nb)) ? String(a).localeCompare(String(b)) : na-nb; });
+  else keys=fillKeys(keys.sort(), by);
+  return keys.map(k => map.get(k) || {k,n:0,done:0,rej:0,can:0,live:0,ppl:new Set(),wait:[],hold:[],rv:0,rn:0,rows:[]});
+}
+async function openStats(){
+  $("#statMask").classList.add("show"); renderStats();
+  if(!STAT.rows) await loadStats();
+}
+function closeStats(){ $("#statMask").classList.remove("show"); $("#stTip").style.display="none"; }
+async function loadStats(){
+  STAT.loading=true; renderStats();
+  try{ const j=await histGet("stats&days="+STAT.days); STAT.rows=j.rows||[]; STAT.sel=null; }
+  catch(e){ toast("통계를 불러오지 못했습니다: "+e.message,true); STAT.rows=STAT.rows||[]; }
+  STAT.loading=false; renderStats();
+}
+function renderStats(){
+  const by=STAT.by, rows=STAT.rows||[];
+  const groups = STAT.rows ? aggStats(rows, by) : [];
+  const all = { n:rows.length, done:rows.filter(r=>r.s==="locked").length, ppl:new Set(rows.map(r=>r.e)).size,
+    wait:median(rows.filter(r=>r.ua).map(r=>Date.parse(r.ua)-Date.parse(r.c)).filter(x=>x>=0)),
+    hold:median(rows.filter(r=>r.ua&&r.la).map(r=>Date.parse(r.la)-Date.parse(r.ua)).filter(x=>x>=0)),
+    rv:rows.reduce((a,r)=>a+(r.rv||0),0) };
+  const sel = STAT.sel!=null ? groups.find(g=>g.k===STAT.sel) : null;
+  const RANGES=[[30,"최근 30일"],[90,"최근 90일"],[180,"최근 180일"],[365,"최근 1년"],[3650,"전체"]];
+  $("#statPop").innerHTML = `<div class="sh"><h2>📊 해제 요청 통계</h2>
+      <div class="seg" id="stBy">${Object.entries(ST_BY).map(([k,v])=>`<button data-by="${k}" class="${k===by?"on":""}">${v}</button>`).join("")}</div>
+      <select id="stDays">${RANGES.map(([d,t])=>`<option value="${d}"${d===STAT.days?" selected":""}>${t}</option>`).join("")}</select>
+      <span style="flex:1"></span><span class="chip">신청일 기준 · 한국 시간</span>
+      <button class="btn ghost sm" id="stReload" title="다시 받기">⟳</button><button class="btn ghost sm" id="stClose">✕</button></div>
+    <div class="sb">${STAT.loading && !STAT.rows ? `<div class="empty">불러오는 중…</div>` : !rows.length ? `<div class="empty">이 기간에는 해제 요청이 없습니다.</div>` : `
+      <div class="kpis">
+        <div class="kpi"><div class="k">해제 요청</div><div class="v">${all.n}<small>건</small></div></div>
+        <div class="kpi"><div class="k">커밋 제한까지 끝남</div><div class="v">${all.done}<small>건 · ${all.n?Math.round(all.done/all.n*100):0}%</small></div></div>
+        <div class="kpi"><div class="k">신청한 사람</div><div class="v">${all.ppl}<small>명</small></div></div>
+        <div class="kpi"><div class="k">대기 (신청→해제) 중앙값</div><div class="v">${durTxt(all.wait)}</div></div>
+        <div class="kpi"><div class="k">해제 유지 (해제→재제한) 중앙값</div><div class="v">${durTxt(all.hold)}</div></div>
+        <div class="kpi"><div class="k">커밋 리비전</div><div class="v">${all.rv}<small>개</small></div></div>
+      </div>
+      <div class="chartbox"><div class="ct">${ST_BY[by]} 해제 요청 건수 <span style="color:var(--muted)">· 막대를 누르면 그 ${by==="ms"?"마일스톤":"구간"}의 신청자·부서가 오른쪽에 나옵니다</span></div>${statChart(groups, by)}</div>
+      <div class="stcols">
+        <div style="overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px">
+          <table class="sttbl"><thead><tr><th>${by==="ms"?"마일스톤":by==="day"?"날짜":by==="week"?"주 (월~일)":"월"}</th><th>요청</th><th>완료</th><th>반려</th><th>취소</th><th>진행 중</th><th>신청자</th><th>대기</th><th>해제 유지</th><th>리비전</th></tr></thead>
+          <tbody>${[...groups].reverse().filter(g=>g.n).map(g=>`<tr data-k="${E(g.k)}" class="${g.k===STAT.sel?"sel":""}"><td>${E(bucketLabel(g.k,by))}</td><td><b>${g.n}</b></td><td>${g.done||""}</td><td>${g.rej||""}</td><td>${g.can||""}</td><td>${g.live||""}</td><td>${g.ppl.size}</td><td>${durTxt(median(g.wait))}</td><td>${durTxt(median(g.hold))}</td><td>${g.rv||""}</td></tr>`).join("")}</tbody></table>
+        </div>
+        <div class="stside">${statSide(sel || {k:null, rows, n:rows.length}, by)}</div>
+      </div>`}
+    </div>`;
+  const P=$("#statPop");
+  P.querySelectorAll("#stBy [data-by]").forEach(b=>b.onclick=()=>{ STAT.by=b.dataset.by; STAT.sel=null; renderStats(); });
+  $("#stDays").onchange=e=>{ STAT.days=Number(e.target.value)||90; loadStats(); };
+  $("#stReload").onclick=()=>loadStats(); $("#stClose").onclick=closeStats;
+  P.querySelectorAll(".sttbl tbody tr[data-k]").forEach(tr=>tr.onclick=()=>{ STAT.sel = STAT.sel===tr.dataset.k ? null : tr.dataset.k; renderStats(); });
+  const tip=$("#stTip");
+  P.querySelectorAll("svg [data-k]").forEach(el=>{
+    el.onmouseenter=el.onmousemove=e=>{ const g=groups.find(x=>x.k===el.dataset.k); if(!g) return;
+      tip.innerHTML=`<b>${E(bucketLabel(g.k,by))}</b><br>요청 <b>${g.n}</b>건${g.n?` · 완료 ${g.done} · 반려 ${g.rej} · 취소 ${g.can}${g.live?` · 진행 중 ${g.live}`:""}<br>신청자 ${g.ppl.size}명 · 대기 ${durTxt(median(g.wait))} · 해제 유지 ${durTxt(median(g.hold))}`:""}`;
+      tip.style.display="block"; const w=tip.offsetWidth; tip.style.left=Math.min(e.clientX+14, innerWidth-w-8)+"px"; tip.style.top=(e.clientY+14)+"px"; };
+    el.onmouseleave=()=>{ tip.style.display="none"; };
+    el.onclick=()=>{ STAT.sel = STAT.sel===el.dataset.k ? null : el.dataset.k; tip.style.display="none"; renderStats(); };
+  });
+}
+function statChart(groups, by){
+  const W=1100, H=230, L=34, R=8, T=12, B=by==="ms"?30:34;
+  const n=Math.max(1,groups.length), max=Math.max(1,...groups.map(g=>g.n));
+  const step=Math.ceil(max/4)||1, top=step*4;
+  const pw=W-L-R, ph=H-T-B, slot=pw/n, bw=Math.max(2,Math.min(42,slot-2));
+  const y=v=>T+ph-(v/top)*ph;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ST_BY[by]} 해제 요청 건수">`;
+  for(let i=0;i<=4;i++){ const v=step*i, yy=y(v); s+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"${i?' stroke-dasharray="2 4"':""}/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`; }
+  const every=Math.max(1,Math.ceil(n/(by==="ms"?20:16)));
+  groups.forEach((g,i)=>{ const x=L+slot*i+(slot-bw)/2, yy=y(g.n), h=T+ph-yy, on=STAT.sel===g.k, dim=STAT.sel!=null&&!on;
+    s+=`<rect data-k="${E(g.k)}" x="${L+slot*i}" y="${T}" width="${slot}" height="${ph}" fill="transparent" style="cursor:pointer"/>`;
+    if(g.n){ const rr=Math.min(4,bw/2,h); s+=`<path pointer-events="none" d="M${x},${T+ph} V${yy+rr} Q${x},${yy} ${x+rr},${yy} H${x+bw-rr} Q${x+bw},${yy} ${x+bw},${yy+rr} V${T+ph} Z" fill="var(--accent)" opacity="${dim?0.35:1}"/>`;
+      if(n<=40 || on) s+=`<text pointer-events="none" x="${x+bw/2}" y="${yy-4}" text-anchor="middle" font-size="10.5" fill="var(--text)">${g.n}</text>`; }
+    if(i%every===0 || on) s+=`<text pointer-events="none" x="${L+slot*i+slot/2}" y="${H-B+15}" text-anchor="middle" font-size="10.5" fill="${on?"var(--text)":"var(--muted)"}">${E(bucketShort(g.k,by))}</text>`;
+  });
+  return s+`</svg>`;
+}
+function statSide(g, by){
+  const rows=g.rows||[];
+  const cnt=(f)=>{ const m=new Map(); rows.forEach(r=>{ const k=f(r)||"(없음)"; m.set(k,(m.get(k)||0)+1); }); return [...m.entries()].sort((a,b)=>b[1]-a[1]); };
+  const bars=(list,lim)=>{ const mx=Math.max(1,...list.map(x=>x[1])); return list.slice(0,lim).map(([k,v])=>`<div class="hb"><span class="nm" title="${E(k)}">${E(k)}</span><span class="tr"><i style="width:${v/mx*100}%"></i></span><span class="ct2">${v}</span></div>`).join("") + (list.length>lim?`<div style="color:var(--muted);margin-top:4px">외 ${list.length-lim}개</div>`:""); };
+  const ppl=cnt(r=>r.n||nameOf(r.e)), dep=cnt(r=>r.dp), ms=cnt(r=>msOf(r.b));
+  return `<h4>${g.k==null?"기간 전체":E(bucketLabel(g.k,by))} · ${rows.length}건${g.k!=null?` <button class="btn ghost sm" onclick="STAT.sel=null;renderStats()">전체 보기</button>`:""}</h4>
+    <div style="color:var(--muted);margin:8px 0 4px">신청자</div>${bars(ppl,8)}
+    <div style="color:var(--muted);margin:10px 0 4px">부서</div>${bars(dep,6)}
+    ${by!=="ms"?`<div style="color:var(--muted);margin:10px 0 4px">마일스톤</div>${bars(ms,5)}`:""}`;
+}
+
 async function doAction(a, btn){
   if(BUSY) return;
   /* 되돌리기 어려운 버튼은 두 번 눌러야 한다(alert/confirm 대신) */
@@ -776,6 +939,9 @@ function loginWall(msg){
 
 /* ───── 이벤트 ───── */
 function bind(){
+  $("#statBtn").onclick=openStats;
+  $("#statMask").addEventListener("click",e=>{ if(e.target.id==="statMask") closeStats(); });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && $("#statMask").classList.contains("show")) closeStats(); });
   $("#cards").addEventListener("click",e=>{
     if(e.target.closest("a")) return;
     { const nb=e.target.closest("[data-nudge]"); if(nb){ e.stopPropagation(); sendNudge(nb.dataset.nudge, "", nb); return; } }
