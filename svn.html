@@ -206,7 +206,7 @@ body.nohist .right{display:none}
 .toast.show{display:block}
 .toast.bad{border-color:var(--bad)}
 .wall{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted);text-align:center;padding:40px}
-/* ===== 📊 통계 (build 2026122302) ===== */
+/* ===== 📊 통계 (build 2026122302 · 인원 중심 2026122305) ===== */
 .stp{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1180px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 .stp .sh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .stp .sh h2{margin:0;font-size:16px}
@@ -232,9 +232,28 @@ body.nohist .right{display:none}
 .stcols{display:grid;grid-template-columns:2fr 1fr;gap:14px} @media (max-width:900px){ .stcols{grid-template-columns:1fr} }
 .stside{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:12.5px}
 .stside h4{margin:0 0 8px;font-size:13px}
-.hb{display:grid;grid-template-columns:minmax(70px,1fr) 2fr 32px;gap:6px;align-items:center;margin:4px 0}
+.hb{display:grid;grid-template-columns:minmax(110px,1.6fr) 1fr auto;gap:6px;align-items:center;margin:4px 0}
 .hb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .hb .tr{height:8px;border-radius:4px;background:var(--line);overflow:hidden} .hb .tr i{display:block;height:100%;background:var(--accent);border-radius:4px}
 .hb .ct2{text-align:right;color:var(--muted)}
+.seg.sm button{padding:3px 9px;font-size:12px}
+.kpi.hero{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel2))} .kpi.hero .v{font-size:28px}
+.stsel{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--accent);border-radius:9px;font-size:12.5px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.stmain{border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.ct2h{display:flex;align-items:center;gap:10px;margin:0 2px 8px;flex-wrap:wrap} .mut{color:var(--muted);font-size:12px;font-weight:400}
+.pmwrap{overflow:auto;max-height:440px}
+.pm{border-collapse:separate;border-spacing:2px;font-size:12px}
+.pm th,.pm td{padding:4px 6px;text-align:center;white-space:nowrap;border-radius:4px}
+.pm thead th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;z-index:2}
+.pm th.c{cursor:pointer;min-width:34px} .pm th.c:hover{color:var(--text)} .pm th.c.on{color:var(--text);background:color-mix(in srgb,var(--accent) 25%,var(--panel))}
+.pm td.c{min-width:34px;height:24px;background:color-mix(in srgb,var(--line) 35%,transparent)} .pm td.c.on{outline:1px solid var(--accent)}
+.pm .nm{position:sticky;left:0;background:var(--panel);text-align:left;z-index:1;box-sizing:border-box;width:170px;min-width:170px;max-width:170px;overflow:hidden} .pm thead .nm,.pm thead .tot{z-index:3}
+.pm td.nm b{display:block;font-size:12.5px} .pm td.nm span{display:block;color:var(--muted);font-size:11px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.pm .tot{position:sticky;left:172px;background:var(--panel);z-index:1;box-sizing:border-box;width:48px;min-width:48px}
+.pm tfoot td{position:sticky;bottom:0;background:var(--panel2);font-weight:700;color:var(--text)} .pm tfoot td.c{background:var(--panel2)} .pm thead th.c{background:var(--panel)}
+.pm .nm,.pm .tot{box-shadow:3px 0 0 var(--panel)} .pm tfoot .nm,.pm tfoot .tot{box-shadow:3px 0 0 var(--panel2)} .pm tfoot td.nm,.pm tfoot td.tot{z-index:2;background:var(--panel2)}
+.hb .ct2{min-width:70px;white-space:nowrap}
+.hb2{display:grid;grid-template-columns:20px 1fr auto;gap:6px;align-items:center;margin:5px 0} .hb2 .rk{color:var(--muted);text-align:right} .hb2 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sttbl tbody tr[data-pick]{cursor:pointer}
 .sttip{position:fixed;z-index:90;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none;line-height:1.55}
 .sttip b{font-size:12.5px}
 @media (max-width:900px){ .main{grid-template-columns:1fr} .right{border-top:1px solid var(--line)} .left{border-right:0} }
@@ -714,12 +733,16 @@ async function sendNudge(id, note, btn){
   await loadState(true); renderTop(); renderCards(); renderRight();
   if(POP && POP.id===id){ const rec=recById(id); if(rec) openPop(rec.email, id); }
 }
-/* ===================== 📊 통계 (build 2026122302) =====================
+/* ===================== 📊 통계 (build 2026122305 — 인원 중심) =====================
    [stated] 2026-12-23 "수정 기록(=커밋 해제 요청 기록)을 일자별 주간별 월별 마일스톤별 기록해서 비쥬얼로 보고 싶어"
-   · 신청일(한국 시간) 기준으로 묶는다. 마일스톤 = 브랜치 이름 끝의 _M숫자 (없으면 브랜치 마지막 조각).
-   · 막대 = 요청 건수(한 계열 → 범례 없음). 결과(완료·반려·취소·진행 중)는 표와 툴팁에.
-   · 대기 = 신청 → 해제 완료 · 해제 유지 = 해제 완료 → 커밋 제한 (둘 다 중앙값 — 밤새 열린 한 건이 평균을 끌지 않게) */
-const STAT = { by:"day", days:90, rows:null, loading:false, sel:null };
+   [stated] 2026-12-23 "인원 카운팅이 중요합니다. UX 다시 고민해주세요"
+   → 기본 단위를 **인원(명, 이메일 기준 중복 제거)** 으로. 건수는 보조로.
+   · 막대 = 구간별 신청 인원 (「건수」로 바꿀 수 있다)
+   · 아래 = 사람 × 구간 표 — 누가 언제 몇 번 신청했는지 한눈에. 「구간별」 표로 바꿀 수 있다.
+   · 오른쪽 = 부서별 인원. 막대·열을 누르면 그 구간만.
+   · 신청일(한국 시간) 기준. 마일스톤 = 브랜치 끝의 _M숫자 (없으면 브랜치 마지막 조각).
+   · 대기 = 신청 → 해제 · 해제 유지 = 해제 → 커밋 제한 (중앙값) */
+const STAT = { by:"week", days:90, rows:null, loading:false, sel:null, unit:"ppl", view:"ppl" };
 const ST_BY = { day:"일자별", week:"주간별", month:"월별", ms:"마일스톤별" };
 function kst(iso){ return new Date(Date.parse(iso) + 9*3600000); }
 function msOf(branch){ const s=String(branch||""); const m=s.match(/_(M\d+)(?:[^0-9]|$)/i); if(m) return m[1].toUpperCase(); const t=s.replace(/\/+$/,"").split("/").pop(); return t || "(브랜치 없음)"; }
@@ -732,7 +755,6 @@ function bucketLabel(k, by){
   return k;
 }
 function bucketShort(k, by){ if(by==="day"){ const d=new Date(k+"T00:00:00Z"); return (d.getUTCMonth()+1)+"/"+d.getUTCDate(); } if(by==="week"){ const d=new Date(k+"T00:00:00Z"); return (d.getUTCMonth()+1)+"/"+d.getUTCDate()+"주"; } if(by==="month") return Number(k.slice(5))+"월"; return k; }
-/* 빈 날·주·달도 0 으로 채운다 — 막대가 듬성듬성 붙어 「매일 있었다」로 읽히지 않게 */
 function fillKeys(keys, by){
   if(by==="ms" || !keys.length) return keys;
   const out=[], last=keys[keys.length-1]; let k=keys[0], guard=0;
@@ -744,23 +766,29 @@ function fillKeys(keys, by){
 }
 function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
 function durTxt(ms){ if(ms==null) return "—"; const m=Math.round(ms/60000); if(m<60) return m+"분"; const h=m/60; if(h<24) return (h<10?h.toFixed(1):Math.round(h))+"시간"; return (h/24).toFixed(1)+"일"; }
+const newG = k => ({k,n:0,done:0,rej:0,can:0,live:0,ppl:new Map(),wait:[],hold:[],rv:0,rows:[]});
 function aggStats(rows, by){
   const map=new Map();
-  for(const r of rows){ const k=bucketOf(r,by); let g=map.get(k);
-    if(!g){ g={k,n:0,done:0,rej:0,can:0,live:0,ppl:new Set(),wait:[],hold:[],rv:0,rn:0,rows:[]}; map.set(k,g); }
-    g.n++; g.rows.push(r); g.ppl.add(r.e); g.rv+=r.rv||0; g.rn+=r.rn||0;
+  for(const r of rows){ const k=bucketOf(r,by); let g=map.get(k); if(!g){ g=newG(k); map.set(k,g); }
+    g.n++; g.rows.push(r); g.ppl.set(r.e,(g.ppl.get(r.e)||0)+1); g.rv+=r.rv||0;
     if(r.s==="locked") g.done++; else if(r.s==="rejected") g.rej++; else if(r.s==="cancelled") g.can++; else g.live++;
     if(r.ua){ const w=Date.parse(r.ua)-Date.parse(r.c); if(w>=0) g.wait.push(w); }
     if(r.ua && r.la){ const hd=Date.parse(r.la)-Date.parse(r.ua); if(hd>=0) g.hold.push(hd); } }
   let keys=[...map.keys()];
   if(by==="ms") keys.sort((a,b)=>{ const na=+(a.match(/^M(\d+)$/)||[])[1], nb=+(b.match(/^M(\d+)$/)||[])[1]; return (isNaN(na)||isNaN(nb)) ? String(a).localeCompare(String(b)) : na-nb; });
   else keys=fillKeys(keys.sort(), by);
-  return keys.map(k => map.get(k) || {k,n:0,done:0,rej:0,can:0,live:0,ppl:new Set(),wait:[],hold:[],rv:0,rn:0,rows:[]});
+  return keys.map(k => map.get(k) || newG(k));
 }
-async function openStats(){
-  $("#statMask").classList.add("show"); renderStats();
-  if(!STAT.rows) await loadStats();
+/* 사람별 — 이메일 기준. 이름·부서는 조직도 우선, 없으면 신청 때 적힌 값 */
+function aggPeople(rows){
+  const m=new Map();
+  for(const r of rows){ let p=m.get(r.e);
+    if(!p){ const u=userOf(r.e)||{}; p={e:r.e,name:u.name||r.n||nameOf(r.e),dept:u.dept||r.dp||"",n:0,done:0,rej:0,can:0,rv:0,first:r.c,last:r.c}; m.set(r.e,p); }
+    p.n++; p.rv+=r.rv||0; if(r.s==="locked") p.done++; else if(r.s==="rejected") p.rej++; else if(r.s==="cancelled") p.can++;
+    if(r.c<p.first) p.first=r.c; if(r.c>p.last) p.last=r.c; }
+  return [...m.values()].sort((a,b)=>b.n-a.n || a.name.localeCompare(b.name));
 }
+async function openStats(){ $("#statMask").classList.add("show"); renderStats(); if(!STAT.rows) await loadStats(); }
 function closeStats(){ $("#statMask").classList.remove("show"); $("#stTip").style.display="none"; }
 async function loadStats(){
   STAT.loading=true; renderStats();
@@ -771,75 +799,100 @@ async function loadStats(){
 function renderStats(){
   const by=STAT.by, rows=STAT.rows||[];
   const groups = STAT.rows ? aggStats(rows, by) : [];
-  const all = { n:rows.length, done:rows.filter(r=>r.s==="locked").length, ppl:new Set(rows.map(r=>r.e)).size,
-    wait:median(rows.filter(r=>r.ua).map(r=>Date.parse(r.ua)-Date.parse(r.c)).filter(x=>x>=0)),
-    hold:median(rows.filter(r=>r.ua&&r.la).map(r=>Date.parse(r.la)-Date.parse(r.ua)).filter(x=>x>=0)),
-    rv:rows.reduce((a,r)=>a+(r.rv||0),0) };
+  const people = aggPeople(rows);
   const sel = STAT.sel!=null ? groups.find(g=>g.k===STAT.sel) : null;
+  const scope = sel ? sel.rows : rows, scopePeople = sel ? aggPeople(scope) : people;
+  const repeat = scopePeople.filter(p=>p.n>=2).length;
+  const wait = median(scope.filter(r=>r.ua).map(r=>Date.parse(r.ua)-Date.parse(r.c)).filter(x=>x>=0));
+  const hold = median(scope.filter(r=>r.ua&&r.la).map(r=>Date.parse(r.la)-Date.parse(r.ua)).filter(x=>x>=0));
   const RANGES=[[30,"최근 30일"],[90,"최근 90일"],[180,"최근 180일"],[365,"최근 1년"],[3650,"전체"]];
+  const unitN = g => STAT.unit==="ppl" ? g.ppl.size : g.n;
   $("#statPop").innerHTML = `<div class="sh"><h2>📊 해제 요청 통계</h2>
       <div class="seg" id="stBy">${Object.entries(ST_BY).map(([k,v])=>`<button data-by="${k}" class="${k===by?"on":""}">${v}</button>`).join("")}</div>
       <select id="stDays">${RANGES.map(([d,t])=>`<option value="${d}"${d===STAT.days?" selected":""}>${t}</option>`).join("")}</select>
-      <span style="flex:1"></span><span class="chip">신청일 기준 · 한국 시간</span>
+      <span style="flex:1"></span><span class="chip">신청일 기준 · 한국 시간 · 인원은 같은 사람 1명</span>
       <button class="btn ghost sm" id="stReload" title="다시 받기">⟳</button><button class="btn ghost sm" id="stClose">✕</button></div>
     <div class="sb">${STAT.loading && !STAT.rows ? `<div class="empty">불러오는 중…</div>` : !rows.length ? `<div class="empty">이 기간에는 해제 요청이 없습니다.</div>` : `
+      ${sel?`<div class="stsel">🔎 <b>${E(bucketLabel(sel.k,by))}</b> 만 보는 중 <button class="btn ghost sm" id="stUnsel">✕ 기간 전체로</button></div>`:""}
       <div class="kpis">
-        <div class="kpi"><div class="k">해제 요청</div><div class="v">${all.n}<small>건</small></div></div>
-        <div class="kpi"><div class="k">커밋 제한까지 끝남</div><div class="v">${all.done}<small>건 · ${all.n?Math.round(all.done/all.n*100):0}%</small></div></div>
-        <div class="kpi"><div class="k">신청한 사람</div><div class="v">${all.ppl}<small>명</small></div></div>
-        <div class="kpi"><div class="k">대기 (신청→해제) 중앙값</div><div class="v">${durTxt(all.wait)}</div></div>
-        <div class="kpi"><div class="k">해제 유지 (해제→재제한) 중앙값</div><div class="v">${durTxt(all.hold)}</div></div>
-        <div class="kpi"><div class="k">커밋 리비전</div><div class="v">${all.rv}<small>개</small></div></div>
+        <div class="kpi hero"><div class="k">신청 인원</div><div class="v">${scopePeople.length}<small>명</small></div></div>
+        <div class="kpi"><div class="k">해제 요청</div><div class="v">${scope.length}<small>건 · 1인당 ${scopePeople.length?(scope.length/scopePeople.length).toFixed(1):0}건</small></div></div>
+        <div class="kpi"><div class="k">2번 이상 신청한 사람</div><div class="v">${repeat}<small>명</small></div></div>
+        <div class="kpi"><div class="k">대기 (신청→해제) 중앙값</div><div class="v">${durTxt(wait)}</div></div>
+        <div class="kpi"><div class="k">해제 유지 (해제→재제한) 중앙값</div><div class="v">${durTxt(hold)}</div></div>
       </div>
-      <div class="chartbox"><div class="ct">${ST_BY[by]} 해제 요청 건수 <span style="color:var(--muted)">· 막대를 누르면 그 ${by==="ms"?"마일스톤":"구간"}의 신청자·부서가 오른쪽에 나옵니다</span></div>${statChart(groups, by)}</div>
+      <div class="chartbox"><div class="ct">${ST_BY[by]} <b style="color:var(--text)">${STAT.unit==="ppl"?"신청 인원":"요청 건수"}</b>
+        <div class="seg sm" id="stUnit"><button data-u="ppl" class="${STAT.unit==="ppl"?"on":""}">인원</button><button data-u="n" class="${STAT.unit==="n"?"on":""}">건수</button></div>
+        <span>· 막대를 누르면 그 ${by==="ms"?"마일스톤":"구간"}만 봅니다</span></div>${statChart(groups, by, unitN)}</div>
       <div class="stcols">
-        <div style="overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px">
-          <table class="sttbl"><thead><tr><th>${by==="ms"?"마일스톤":by==="day"?"날짜":by==="week"?"주 (월~일)":"월"}</th><th>요청</th><th>완료</th><th>반려</th><th>취소</th><th>진행 중</th><th>신청자</th><th>대기</th><th>해제 유지</th><th>리비전</th></tr></thead>
-          <tbody>${[...groups].reverse().filter(g=>g.n).map(g=>`<tr data-k="${E(g.k)}" class="${g.k===STAT.sel?"sel":""}"><td>${E(bucketLabel(g.k,by))}</td><td><b>${g.n}</b></td><td>${g.done||""}</td><td>${g.rej||""}</td><td>${g.can||""}</td><td>${g.live||""}</td><td>${g.ppl.size}</td><td>${durTxt(median(g.wait))}</td><td>${durTxt(median(g.hold))}</td><td>${g.rv||""}</td></tr>`).join("")}</tbody></table>
+        <div class="stmain">
+          <div class="ct2h"><div class="seg sm" id="stView"><button data-v="ppl" class="${STAT.view==="ppl"?"on":""}">👤 사람별</button><button data-v="bk" class="${STAT.view==="bk"?"on":""}">📅 ${by==="ms"?"마일스톤별":"구간별"}</button></div>
+            <span class="mut">${STAT.view==="ppl"?`칸 숫자 = 그 ${by==="ms"?"마일스톤":"구간"}에 신청한 횟수 · 진할수록 많음`:"구간마다 인원·건수·결과"}</span></div>
+          ${STAT.view==="ppl" ? peopleMatrix(people, groups, by) : bucketTable(groups, by)}
         </div>
-        <div class="stside">${statSide(sel || {k:null, rows, n:rows.length}, by)}</div>
+        <div class="stside">${deptSide(scopePeople, sel, by)}</div>
       </div>`}
     </div>`;
   const P=$("#statPop");
   P.querySelectorAll("#stBy [data-by]").forEach(b=>b.onclick=()=>{ STAT.by=b.dataset.by; STAT.sel=null; renderStats(); });
+  P.querySelectorAll("#stUnit [data-u]").forEach(b=>b.onclick=()=>{ STAT.unit=b.dataset.u; renderStats(); });
+  P.querySelectorAll("#stView [data-v]").forEach(b=>b.onclick=()=>{ STAT.view=b.dataset.v; renderStats(); });
   $("#stDays").onchange=e=>{ STAT.days=Number(e.target.value)||90; loadStats(); };
   $("#stReload").onclick=()=>loadStats(); $("#stClose").onclick=closeStats;
-  P.querySelectorAll(".sttbl tbody tr[data-k]").forEach(tr=>tr.onclick=()=>{ STAT.sel = STAT.sel===tr.dataset.k ? null : tr.dataset.k; renderStats(); });
+  { const u=$("#stUnsel"); if(u) u.onclick=()=>{ STAT.sel=null; renderStats(); }; }
+  const pick=k=>{ STAT.sel = STAT.sel===k ? null : k; $("#stTip").style.display="none"; renderStats(); };
+  P.querySelectorAll("[data-pick]").forEach(el=>el.onclick=()=>pick(el.dataset.pick));
   const tip=$("#stTip");
+  const showTip=(e,html)=>{ tip.innerHTML=html; tip.style.display="block"; const w=tip.offsetWidth, h=tip.offsetHeight; tip.style.left=Math.min(e.clientX+14, innerWidth-w-8)+"px"; tip.style.top=Math.min(e.clientY+14, innerHeight-h-8)+"px"; };
   P.querySelectorAll("svg [data-k]").forEach(el=>{
     el.onmouseenter=el.onmousemove=e=>{ const g=groups.find(x=>x.k===el.dataset.k); if(!g) return;
-      tip.innerHTML=`<b>${E(bucketLabel(g.k,by))}</b><br>요청 <b>${g.n}</b>건${g.n?` · 완료 ${g.done} · 반려 ${g.rej} · 취소 ${g.can}${g.live?` · 진행 중 ${g.live}`:""}<br>신청자 ${g.ppl.size}명 · 대기 ${durTxt(median(g.wait))} · 해제 유지 ${durTxt(median(g.hold))}`:""}`;
-      tip.style.display="block"; const w=tip.offsetWidth; tip.style.left=Math.min(e.clientX+14, innerWidth-w-8)+"px"; tip.style.top=(e.clientY+14)+"px"; };
+      const names=[...g.ppl.entries()].sort((a,b)=>b[1]-a[1]).map(([em,c])=>E((userOf(em)||{}).name||nameOf(em))+(c>1?` ×${c}`:""));
+      showTip(e,`<b>${E(bucketLabel(g.k,by))}</b><br>신청 인원 <b>${g.ppl.size}</b>명 · 요청 ${g.n}건${g.n?`<br>완료 ${g.done} · 반려 ${g.rej} · 취소 ${g.can}${g.live?` · 진행 중 ${g.live}`:""}<br><span style="color:var(--muted)">${names.slice(0,12).join(", ")}${names.length>12?` 외 ${names.length-12}명`:""}</span>`:""}`); };
     el.onmouseleave=()=>{ tip.style.display="none"; };
-    el.onclick=()=>{ STAT.sel = STAT.sel===el.dataset.k ? null : el.dataset.k; tip.style.display="none"; renderStats(); };
+    el.onclick=()=>pick(el.dataset.k);
   });
+  P.querySelectorAll(".pm td[data-t]").forEach(td=>{ td.onmouseenter=td.onmousemove=e=>showTip(e,td.dataset.t); td.onmouseleave=()=>{ tip.style.display="none"; }; });
+  /* 사람별 표는 최근 구간이 오른쪽 — 처음 열면 오른쪽 끝으로 */
+  { const sc=P.querySelector(".pmwrap"); if(sc) sc.scrollLeft=sc.scrollWidth; }
 }
-function statChart(groups, by){
-  const W=1100, H=230, L=34, R=8, T=12, B=by==="ms"?30:34;
-  const n=Math.max(1,groups.length), max=Math.max(1,...groups.map(g=>g.n));
-  const step=Math.ceil(max/4)||1, top=step*4;
-  const pw=W-L-R, ph=H-T-B, slot=pw/n, bw=Math.max(2,Math.min(42,slot-2));
+function statChart(groups, by, val){
+  const W=1100, H=210, L=34, R=8, T=14, B=30;
+  const n=Math.max(1,groups.length), max=Math.max(1,...groups.map(val));
+  const step=Math.max(1,Math.ceil(max/4)), top=step*4;
+  const pw=W-L-R, ph=H-T-B, slot=pw/n, bw=Math.max(2,Math.min(42,slot-3));
   const y=v=>T+ph-(v/top)*ph;
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ST_BY[by]} 해제 요청 건수">`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ST_BY[by]} ${STAT.unit==="ppl"?"신청 인원":"요청 건수"}">`;
   for(let i=0;i<=4;i++){ const v=step*i, yy=y(v); s+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"${i?' stroke-dasharray="2 4"':""}/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`; }
   const every=Math.max(1,Math.ceil(n/(by==="ms"?20:16)));
-  groups.forEach((g,i)=>{ const x=L+slot*i+(slot-bw)/2, yy=y(g.n), h=T+ph-yy, on=STAT.sel===g.k, dim=STAT.sel!=null&&!on;
+  groups.forEach((g,i)=>{ const v=val(g), x=L+slot*i+(slot-bw)/2, yy=y(v), h=T+ph-yy, on=STAT.sel===g.k, dim=STAT.sel!=null&&!on;
     s+=`<rect data-k="${E(g.k)}" x="${L+slot*i}" y="${T}" width="${slot}" height="${ph}" fill="transparent" style="cursor:pointer"/>`;
-    if(g.n){ const rr=Math.min(4,bw/2,h); s+=`<path pointer-events="none" d="M${x},${T+ph} V${yy+rr} Q${x},${yy} ${x+rr},${yy} H${x+bw-rr} Q${x+bw},${yy} ${x+bw},${yy+rr} V${T+ph} Z" fill="var(--accent)" opacity="${dim?0.35:1}"/>`;
-      if(n<=40 || on) s+=`<text pointer-events="none" x="${x+bw/2}" y="${yy-4}" text-anchor="middle" font-size="10.5" fill="var(--text)">${g.n}</text>`; }
-    if(i%every===0 || on) s+=`<text pointer-events="none" x="${L+slot*i+slot/2}" y="${H-B+15}" text-anchor="middle" font-size="10.5" fill="${on?"var(--text)":"var(--muted)"}">${E(bucketShort(g.k,by))}</text>`;
+    if(v){ const rr=Math.min(4,bw/2,h); s+=`<path pointer-events="none" d="M${x},${T+ph} V${yy+rr} Q${x},${yy} ${x+rr},${yy} H${x+bw-rr} Q${x+bw},${yy} ${x+bw},${yy+rr} V${T+ph} Z" fill="var(--accent)" opacity="${dim?0.3:1}"/>`;
+      if(n<=40 || on) s+=`<text pointer-events="none" x="${x+bw/2}" y="${yy-4}" text-anchor="middle" font-size="10.5" fill="var(--text)">${v}</text>`; }
+    if(i%every===0 || on) s+=`<text pointer-events="none" x="${L+slot*i+slot/2}" y="${H-B+15}" text-anchor="middle" font-size="10.5" fill="${on?"var(--text)":"var(--muted)"}" font-weight="${on?700:400}">${E(bucketShort(g.k,by))}</text>`;
   });
   return s+`</svg>`;
 }
-function statSide(g, by){
-  const rows=g.rows||[];
-  const cnt=(f)=>{ const m=new Map(); rows.forEach(r=>{ const k=f(r)||"(없음)"; m.set(k,(m.get(k)||0)+1); }); return [...m.entries()].sort((a,b)=>b[1]-a[1]); };
-  const bars=(list,lim)=>{ const mx=Math.max(1,...list.map(x=>x[1])); return list.slice(0,lim).map(([k,v])=>`<div class="hb"><span class="nm" title="${E(k)}">${E(k)}</span><span class="tr"><i style="width:${v/mx*100}%"></i></span><span class="ct2">${v}</span></div>`).join("") + (list.length>lim?`<div style="color:var(--muted);margin-top:4px">외 ${list.length-lim}개</div>`:""); };
-  const ppl=cnt(r=>r.n||nameOf(r.e)), dep=cnt(r=>r.dp), ms=cnt(r=>msOf(r.b));
-  return `<h4>${g.k==null?"기간 전체":E(bucketLabel(g.k,by))} · ${rows.length}건${g.k!=null?` <button class="btn ghost sm" onclick="STAT.sel=null;renderStats()">전체 보기</button>`:""}</h4>
-    <div style="color:var(--muted);margin:8px 0 4px">신청자</div>${bars(ppl,8)}
-    <div style="color:var(--muted);margin:10px 0 4px">부서</div>${bars(dep,6)}
-    ${by!=="ms"?`<div style="color:var(--muted);margin:10px 0 4px">마일스톤</div>${bars(ms,5)}`:""}`;
+/* 사람 × 구간 — 행 = 사람(많이 신청한 순), 열 = 구간(오래된 → 최근). 빈 구간 열은 뺀다(일자별 주말 등) */
+function peopleMatrix(people, groups, by){
+  const cols=groups.filter(g=>g.n);
+  const mx=Math.max(1,...cols.map(g=>Math.max(0,...g.ppl.values())));
+  const head=cols.map(g=>`<th class="c${STAT.sel===g.k?" on":""}" data-pick="${E(g.k)}" title="${E(bucketLabel(g.k,by))} · ${g.ppl.size}명 — 누르면 이 구간만">${E(bucketShort(g.k,by))}</th>`).join("");
+  const body=people.map(p=>`<tr><td class="nm"><b>${E(p.name)}</b><span>${E(p.dept)}</span></td><td class="tot"><b>${p.n}</b></td>${cols.map(g=>{ const c=g.ppl.get(p.e)||0;
+      return `<td class="c${STAT.sel===g.k?" on":""}"${c?` data-t="<b>${E(p.name)}</b> · ${E(bucketLabel(g.k,by))}<br>${c}번 신청"`:""} style="${c?`background:color-mix(in srgb,var(--accent) ${Math.round(18+c/mx*70)}%,transparent);color:${c/mx>0.5?"#fff":"var(--text)"}`:""}">${c||""}</td>`; }).join("")}</tr>`).join("");
+  const foot=`<tr class="sum"><td class="nm">신청 인원</td><td class="tot">${people.length}명</td>${cols.map(g=>`<td class="c${STAT.sel===g.k?" on":""}">${g.ppl.size}</td>`).join("")}</tr>`;
+  return `<div class="pmwrap"><table class="pm"><thead><tr><th class="nm">이름</th><th class="tot">합계</th>${head}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`;
+}
+function bucketTable(groups, by){
+  return `<div class="pmwrap"><table class="sttbl"><thead><tr><th>${by==="ms"?"마일스톤":by==="day"?"날짜":by==="week"?"주 (월~일)":"월"}</th><th>인원</th><th>요청</th><th>완료</th><th>반려</th><th>취소</th><th>진행 중</th><th>대기</th><th>해제 유지</th><th>리비전</th></tr></thead>
+    <tbody>${[...groups].reverse().filter(g=>g.n).map(g=>`<tr data-pick="${E(g.k)}" class="${g.k===STAT.sel?"sel":""}"><td>${E(bucketLabel(g.k,by))}</td><td><b>${g.ppl.size}명</b></td><td>${g.n}</td><td>${g.done||""}</td><td>${g.rej||""}</td><td>${g.can||""}</td><td>${g.live||""}</td><td>${durTxt(median(g.wait))}</td><td>${durTxt(median(g.hold))}</td><td>${g.rv||""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function deptSide(people, sel, by){
+  const m=new Map(); people.forEach(p=>{ const d=p.dept||"(부서 없음)"; const x=m.get(d)||{ppl:0,n:0}; x.ppl++; x.n+=p.n; m.set(d,x); });
+  const list=[...m.entries()].sort((a,b)=>b[1].ppl-a[1].ppl || b[1].n-a[1].n), mx=Math.max(1,...list.map(x=>x[1].ppl));
+  return `<h4>부서별 신청 인원${sel?` <span class="mut">· ${E(bucketLabel(sel.k,by))}</span>`:""}</h4>
+    ${list.map(([d,x])=>`<div class="hb"><span class="nm" title="${E(d)}">${E(d)}</span><span class="tr"><i style="width:${x.ppl/mx*100}%"></i></span><span class="ct2"><b>${x.ppl}명</b> · ${x.n}건</span></div>`).join("")}
+    <h4 style="margin-top:14px">많이 신청한 사람</h4>
+    ${people.slice(0,8).map((p,i)=>`<div class="hb2"><span class="rk">${i+1}</span><span class="nm"><b>${E(p.name)}</b> <span class="mut">${E(p.dept)}</span></span><span class="ct2">${p.n}번</span></div>`).join("")}`;
 }
 
 async function doAction(a, btn){

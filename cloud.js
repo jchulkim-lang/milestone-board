@@ -832,10 +832,13 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
     });
     m.querySelector("#accessResults").addEventListener("click", async e=>{
       const tg=e.target.closest("#viewersToggle"); if(tg){ viewersOpen=!viewersOpen; drawAccess(); return; }
-      /* 승인 — 「편집 가능」으로. 매니저로 바로 올리려면 옆 드롭다운을 쓴다 (2026-12-23) */
+      /* 승인 — 버튼은 **그냥 「승인」**이다 (2026-12-23, build 2026122304)
+         [stated] "등급 이동만 있으면 되고, 승인은 그냥 승인입니다"
+         → 등급 이름을 버튼에 쓰지 않는다. 등급을 옮기는 일은 옆 드롭다운이 맡는다.
+         ⚠ 매니저 이상은 canEdit 에 포함돼 **편집 권한이 따라온다** — 매니저에게 따로 승인할 일이 없다. */
       const ap=e.target.closest("[data-approve]");
       if(ap){ ap.disabled=true; acMsg("승인하는 중…");
-        await acGrant(ap.dataset.approve, "editor", `${ap.dataset.who} 님에게 편집 권한을 주었습니다`); return; }
+        await acGrant(ap.dataset.approve, "editor", `${ap.dataset.who} 님의 요청을 승인했습니다`); return; }
       /* 거절 — 읽기 전용 그대로 두고 요청 표시만 지운다. ⚠ 제외(명단에서 빼기)와 다른 것이다. */
       const dn=e.target.closest("[data-deny]");
       if(dn){ dn.disabled=true; acMsg("처리하는 중…");
@@ -910,7 +913,7 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
       const opts = grantable.map(r=>`<option value="${r}"${u.role===r?" selected":""}>${ROLE_NM[r]}</option>`).join("");
       /* 승인 대기 줄에만 — 드롭다운을 바꾸는 게 승인이라는 걸 화면이 말해 주지 않았다 */
       const act = (pend && canApprove)
-        ? `<button class="ac-ok" data-approve="${em}" data-who="${nm}" title="「편집 가능」으로 올리고 요청 표시를 지웁니다">\u2713 편집 승인</button>`
+        ? `<button class="ac-ok" data-approve="${em}" data-who="${nm}" title="요청을 승인합니다 — 등급은 옆 드롭다운으로 따로 옮깁니다">\u2713 승인</button>`
           + `<button class="ac-no" data-deny="${em}" data-who="${nm}" title="읽기 전용 그대로 두고 요청 표시만 지웁니다 — 명단에서 빼지 않습니다">거절</button>`
         : "";
       return `<div class="ac-row${pend?" pend":""}"><span class="ac-nm">${nm}</span><span class="ac-em">${em}</span>${act}`
