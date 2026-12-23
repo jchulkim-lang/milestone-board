@@ -785,6 +785,20 @@
 .ac-rm:hover:not([disabled]){ background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.5); }
 .ac-rm[disabled]{ opacity:.25; cursor:not-allowed; }
 .ac-rm.arm{ background:#ef4444; border-color:#ef4444; color:#fff; }
+/* 승인 대기 줄 — 「승인」이라는 행동이 화면에 없어서 뭘 눌러야 할지 몰랐다 (2026-12-23, build 2026122303)
+   [stated] "이 화면에서 승인을 할 수가 없습니다" · [stated] "부관리자 이상만 할 수 있도록 해주세요"
+   ⚠ 거절은 아예 안 됐다 — 드롭다운에 이미 「읽기 전용」이 선택돼 있어 같은 값을 다시 골라도
+     change 가 안 난다. 그래서 편집 권한을 주거나 명단에서 빼는 수밖에 없었다. */
+.ac-row.pend{ background:rgba(251,191,36,.07); border-left:3px solid #fbbf24; padding-left:7px; }
+.ac-ok{ flex:0 0 auto; font-size:11px; font-weight:800; padding:5px 11px; border-radius:8px;
+  border:1px solid rgba(52,211,153,.55); background:rgba(52,211,153,.14); color:#6ee7b7; cursor:pointer; font-family:inherit; }
+.ac-ok:hover:not([disabled]){ background:rgba(52,211,153,.26); }
+.ac-no{ flex:0 0 auto; font-size:11px; font-weight:700; padding:5px 10px; border-radius:8px;
+  border:1px solid var(--line); background:none; color:var(--muted); cursor:pointer; font-family:inherit; }
+.ac-no:hover:not([disabled]){ border-color:var(--accent); color:var(--text); }
+.ac-ok[disabled], .ac-no[disabled]{ opacity:.4; cursor:not-allowed; }
+body.light .ac-row.pend{ background:rgba(245,158,11,.1); }
+body.light .ac-ok{ color:#047857; border-color:rgba(5,150,105,.5); background:rgba(5,150,105,.12); }
 .ac-empty{ font-size:11.5px; color:var(--dim); padding:8px 4px; }
 .ac-msg{ font-size:11.5px; font-weight:700; margin-top:9px; min-height:1px; }
 .ac-msg.err{ color:#f87171; } .ac-msg.ok{ color:#34d399; }
@@ -818,6 +832,14 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
     });
     m.querySelector("#accessResults").addEventListener("click", async e=>{
       const tg=e.target.closest("#viewersToggle"); if(tg){ viewersOpen=!viewersOpen; drawAccess(); return; }
+      /* 승인 — 「편집 가능」으로. 매니저로 바로 올리려면 옆 드롭다운을 쓴다 (2026-12-23) */
+      const ap=e.target.closest("[data-approve]");
+      if(ap){ ap.disabled=true; acMsg("승인하는 중…");
+        await acGrant(ap.dataset.approve, "editor", `${ap.dataset.who} 님에게 편집 권한을 주었습니다`); return; }
+      /* 거절 — 읽기 전용 그대로 두고 요청 표시만 지운다. ⚠ 제외(명단에서 빼기)와 다른 것이다. */
+      const dn=e.target.closest("[data-deny]");
+      if(dn){ dn.disabled=true; acMsg("처리하는 중…");
+        await acGrant(dn.dataset.deny, "viewer", `${dn.dataset.who} 님의 요청을 거절했습니다 — 읽기 전용 그대로입니다`); return; }
       const rm=e.target.closest("[data-remove]"); if(!rm) return;
       /* 두 번 눌러야 나간다 — 한 번은 확인, 두 번째가 실행. (alert/confirm 은 쓰지 않는다) */
       if(rm.dataset.arm !== "1"){
@@ -875,7 +897,9 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
       + `<span class="ac-lg hint">← 올려 보면 무엇을 할 수 있는지 나옵니다</span>`;
     /* 내가 줄 수 있는 등급만. 부관리자는 admin 을 주지도 뺏지도 못한다(서버도 동일). */
     const grantable = iAmMaster ? ["admin","manager","editor","viewer"] : ["manager","editor","viewer"];
-    const row = u => {
+    /* 승인·거절은 **부관리자 이상**만 (2026-12-23). 서버도 /api/access · /api/grant 를 isAdmin 으로 막는다. */
+    const canApprove = iAmMaster || ACCESS_ME === "admin";
+    const row = (u, pend) => {
       const nm = esc(u.name||u.email), em = esc(u.email);
       if(u.role === "master") return `<div class="ac-row"><span class="ac-nm">${nm}</span>`
         + `<span class="ac-em">${em}</span>`
@@ -884,7 +908,12 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
       /* 부관리자인 내가 상대 부관리자를 건드리는 건 서버가 막는다 — 화면에서도 잠근다 */
       const locked = !iAmMaster && u.role === "admin";
       const opts = grantable.map(r=>`<option value="${r}"${u.role===r?" selected":""}>${ROLE_NM[r]}</option>`).join("");
-      return `<div class="ac-row"><span class="ac-nm">${nm}</span><span class="ac-em">${em}</span>`
+      /* 승인 대기 줄에만 — 드롭다운을 바꾸는 게 승인이라는 걸 화면이 말해 주지 않았다 */
+      const act = (pend && canApprove)
+        ? `<button class="ac-ok" data-approve="${em}" data-who="${nm}" title="「편집 가능」으로 올리고 요청 표시를 지웁니다">\u2713 편집 승인</button>`
+          + `<button class="ac-no" data-deny="${em}" data-who="${nm}" title="읽기 전용 그대로 두고 요청 표시만 지웁니다 — 명단에서 빼지 않습니다">거절</button>`
+        : "";
+      return `<div class="ac-row${pend?" pend":""}"><span class="ac-nm">${nm}</span><span class="ac-em">${em}</span>${act}`
         + (locked
             ? `<span class="ac-fix" title="${esc(ROLE_DESC.admin)}">부관리자 (마스터만)</span>`
             : `<select class="ac-sel" data-grant-sel="${em}" data-who="${nm}" title="${esc(ROLE_DESC[u.role]||"")}">${opts}</select>`)
@@ -899,7 +928,8 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
     const editors  = us.filter(u=>u.role==="editor");
     const viewers  = us.filter(u=>u.role==="viewer" && !u.requested);
     let h = "";
-    h += head("🔔 승인 대기", pending.length, "편집 권한을 요청한 사람") + (pending.map(row).join("") || empty);
+    h += head("🔔 승인 대기", pending.length, "편집 권한을 요청한 사람")
+       + (pending.map(u=>row(u, true)).join("") || empty);
     h += head("👑 마스터 관리자", masters.length) + (masters.map(row).join("") || empty);
     h += head("부관리자", admins.length) + (admins.map(row).join("") || empty);
     h += head("🗂 매니저", managers.length, "담당자 배정·일정 변경 가능") + (managers.map(row).join("") || empty);
