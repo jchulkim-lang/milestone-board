@@ -4062,6 +4062,12 @@ body.noassign #planModal [data-spitem],
       <div id="notifyList" class="dm-members" style="padding-left:0"></div>
       <div class="dm-add"><input type="text" id="newNotifyEmail" list="askMemberList" placeholder="이름 또는 이메일 (예: 홍길동)"><button class="meta-btn" id="notifyAddBtn">＋ 추가</button><button class="meta-btn" id="notifyOrgBtn" title="회사 조직도에서 골라 넣습니다">📇 조직도</button></div>
       <div class="dm-empty" id="notifyWarn" style="display:none"></div>
+      <h3 style="margin-top:22px;padding-top:16px;border-top:1px solid var(--line)">🐞 QA 티켓 Closed 알림</h3>
+      <div class="msub">트렐로 QA 보드의 티켓이 <b>Closed</b> 리스트로 옮겨지면 여기 등록된 사람에게 카카오워크 DM이 갑니다. 위 명단과는 따로 관리됩니다.</div>
+      <div id="qaClosedList" class="dm-members" style="padding-left:0"></div>
+      <div class="dm-add"><input type="text" id="newQaClosed" list="askMemberList" placeholder="이름 또는 이메일 (예: 홍길동)"><button class="meta-btn" id="qaClosedAddBtn">＋ 추가</button><button class="meta-btn" id="qaClosedOrgBtn" title="회사 조직도에서 골라 넣습니다">📇 조직도</button></div>
+      <div class="dm-empty" id="qaClosedWarn" style="display:none"></div>
+      <div class="msub" id="qaClosedHook" style="margin:10px 0 0"></div>
       <div class="modal-actions"><span></span><div class="right"><button class="btn" data-close>닫기</button></div></div></div>
   </div>
   <div class="modal-bg" id="noticePopup">
@@ -7120,8 +7126,8 @@ function showNoticeWithRetry(){ let tries=0; (function a(){ if(evalNotice()) ret
    사용자 지시 "알림 받을 멤버가 현재 이메일로 표시되고 있는데 이름으로 변경해주고").
    ⚠ 카카오워크 DM 은 이메일로 사람을 찾으므로 state.notifyEmails 는 건드리면 안 된다.
    이름↔이메일 변환은 「기획 문의」가 쓰던 askMembers(/api/members) 를 그대로 재사용한다. */
-function openNotify(){ renderNotify(); notifyModal.classList.add("show");
-  loadAskMembers().then(()=>{ if(notifyModal.classList.contains("show")) renderNotify(); }); }
+function openNotify(){ renderNotify(); notifyModal.classList.add("show"); loadQaClosed();
+  loadAskMembers().then(()=>{ if(notifyModal.classList.contains("show")){ renderNotify(); renderQaClosed(); } }); }
 /* 이름 찾는 순서: ① /api/members(보드에 들어온 적 있는 사람) ② 이미 받아 둔 조직도 ③ 못 찾으면 이메일 그대로.
    ②는 **이미 메모리에 있을 때만** 쓴다 — 여기서 org.json 을 새로 받지는 않는다(요청 아끼기, [[org-directory]]). */
 function notifyDisp(e){
@@ -7158,6 +7164,54 @@ function addNotifyEmail(){
 document.getElementById("notifyAddBtn").onclick=addNotifyEmail;
 document.getElementById("newNotifyEmail").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addNotifyEmail(); } });
 document.getElementById("notifyList").addEventListener("click",e=>{ const rm=e.target.closest("[data-rmnotify]"); if(rm){ state.notifyEmails=(state.notifyEmails||[]).filter(x=>x!==rm.dataset.rmnotify); save(); renderNotify(); } });
+
+/* ===== QA 티켓 Closed 알림 받는 사람 (2026-12-23, build 2026122301) =====
+   명단은 보드 state 가 아니라 서버의 별도 행에 있다(/api/qa-closed) — save() 를 부르지 않는다. */
+const qaC = { emails:null, hook:null, kakao:true, master:false };
+function qaClosedWarn(msg){ const el=document.getElementById("qaClosedWarn"); el.textContent=msg||""; el.style.display=msg?"block":"none"; }
+function renderQaClosed(){
+  const el=document.getElementById("qaClosedList"), hk=document.getElementById("qaClosedHook");
+  if(!qaC.emails){ el.innerHTML='<span class="dm-empty">불러오는 중…</span>'; hk.innerHTML=""; return; }
+  el.innerHTML = qaC.emails.length
+    ? qaC.emails.map(e=>`<span class="mchip" title="${escapeHtml(e)}">${escapeHtml(notifyDisp(e))}<b data-rmqac="${escapeHtml(e)}" title="제거">×</b></span>`).join("")
+    : '<span class="dm-empty">아직 등록된 멤버가 없습니다.</span>';
+  hk.innerHTML = !qaC.kakao ? "⚠ 카카오워크 봇 키가 없어 알림을 보낼 수 없습니다."
+    : qaC.hook===true ? "🟢 QA 보드와 연결되어 있습니다."+(qaC.master?' <button class="meta-btn" data-qachook="DELETE">연결 해제</button>':"")
+    : qaC.hook===null ? "⚠ QA 보드 연결 상태를 확인하지 못했습니다."
+    : "⚠ 아직 QA 보드와 연결되지 않아 알림이 가지 않습니다. "+(qaC.master?'<button class="meta-btn" data-qachook="POST">QA 보드 연결</button>':"마스터 관리자가 이 창에서 한 번 연결해야 합니다.");
+}
+async function qaClosedCall(path, method, body){
+  const r=await fetch(path,{ method, credentials:"same-origin", headers:body?{ "content-type":"application/json" }:{}, body:body?JSON.stringify(body):undefined });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok || j.error) throw new Error(j.error==="too-many" ? `최대 ${j.max}명까지 넣을 수 있습니다.` : j.error==="bad-email" ? "이메일 형식이 올바르지 않습니다." : "저장하지 못했습니다 ("+(j.error||r.status)+")");
+  return j;
+}
+async function loadQaClosed(){
+  qaClosedWarn(""); renderQaClosed();
+  try{ Object.assign(qaC, await qaClosedCall("/api/qa-closed","GET")); renderQaClosed(); }
+  catch(_){ if(!qaC.emails) document.getElementById("qaClosedList").innerHTML='<span class="dm-empty">명단을 불러오지 못했습니다. 창을 다시 열어 주세요.</span>'; }
+}
+async function qaClosedEdit(add, remove, note){
+  if(!add.length && !remove.length){ qaClosedWarn(note); return true; }
+  try{ qaC.emails=(await qaClosedCall("/api/qa-closed","POST",{ add, remove })).emails; renderQaClosed(); qaClosedWarn(note); return true; }
+  catch(e){ qaClosedWarn(e.message); return false; }
+}
+async function addQaClosed(){
+  const inp=document.getElementById("newQaClosed"), v=(inp.value||"").trim();
+  if(!v){ qaClosedWarn(""); return; }
+  const r=askMemberByName(v); if(r.err){ qaClosedWarn(r.err); return; }
+  if(await qaClosedEdit([String(r.email||"").trim().toLowerCase()], [])) inp.value="";
+}
+document.getElementById("qaClosedAddBtn").onclick=addQaClosed;
+document.getElementById("newQaClosed").addEventListener("keydown",e=>{ if(e.key==="Enter" && !e.isComposing){ e.preventDefault(); addQaClosed(); } });
+document.getElementById("qaClosedList").addEventListener("click",e=>{ const rm=e.target.closest("[data-rmqac]"); if(rm) qaClosedEdit([], [rm.dataset.rmqac]); });
+document.getElementById("qaClosedHook").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-qachook]"); if(!b) return;
+  if(b.dataset.qachook==="DELETE" && !confirm("QA 티켓 Closed 알림을 끕니다. 계속할까요?")) return;
+  b.disabled=true; b.textContent="처리 중…";
+  try{ await qaClosedCall("/api/trello/qa/hook", b.dataset.qachook); }catch(err){ qaClosedWarn(err.message); renderQaClosed(); return; }
+  loadQaClosed();
+});
 
 /* ===== 히스토리 / 롤백 (클라우드 전용) ===== */
 document.getElementById("historyBtn").onclick=openHistory;
@@ -7516,6 +7570,7 @@ function pkSetDept(id, on){
 }
 /* 확인 — 고른 사람을 이 부서 담당자로 넣고, 부서 명단(owners)에 없으면 같이 넣는다 */
 function pkApply(){
+  if(pk.mode==="qaclosed"){ pkApplyQaClosed(); return; } /* QA Closed 알림 (2026-12-23) */
   if(pk.mode==="notify"){ pkApplyNotify(); return; }     /* 알림 멤버 고르기 (2026-12-02) */
   if(pk.mode==="dayn"){ pkApplyDayn(); return; }         /* 날짜별 알림 받는 사람 (2026-12-09) */
   if(!asgCanEdit()){ noticeAsgLock(); return; }
@@ -7569,24 +7624,24 @@ function pkApplyDayn(){
   pickModal.classList.remove("show");
   renderDn();
 }
-function openPickNotify(){
-  pk={ tid:"", dep:"", node:"", q:"", sel:new Set(), exp:new Set(), mode:"notify" };
+function openPickNotify(qa){
+  pk={ tid:"", dep:"", node:"", q:"", sel:new Set(), exp:new Set(), mode: qa===true ? "qaclosed" : "notify" };
   const q=document.getElementById("pkQ"); if(q) q.value="";
-  const h=pickModal.querySelector(".pk-h b"); if(h) h.textContent="알림 받을 멤버 선택";
+  const h=pickModal.querySelector(".pk-h b"); if(h) h.textContent= qa===true ? "QA Closed 알림 받을 멤버 선택" : "알림 받을 멤버 선택";
   pickModal.classList.add("show");
   renderPick();
   orgLoad().then(()=>{
     const byMail={};
     Object.keys(ORG.users).forEach(k=>{ const u=ORG.users[k];
       const e=String(u.email||"").toLowerCase(); if(e) byMail[e]=u; });
-    (state.notifyEmails||[]).forEach(e=>{ const u=byMail[String(e).toLowerCase()];
+    ((qa===true ? qaC.emails : state.notifyEmails)||[]).forEach(e=>{ const u=byMail[String(e).toLowerCase()];
       if(u) pk.sel.add(ORG.disp(u)); });                 /* 이미 등록된 사람은 체크해 둔다 */
     pk.node=ORG.root; pk.exp=new Set([ORG.root]);
     (ORG.kids[ORG.root]||[]).forEach(k=>pk.exp.add(k.id));
     renderPick(); if(q) q.focus();
   }).catch(()=>renderPick());
 }
-function pkApplyNotify(){
+function pkPickedMails(){
   const byDisp={}, inOrg=new Set();
   if(ORG) Object.keys(ORG.users).forEach(k=>{ const u=ORG.users[k];
     byDisp[ORG.disp(u)]=u;
@@ -7596,13 +7651,26 @@ function pkApplyNotify(){
     const u=byDisp[n]; const e=u ? String(u.email||"").trim() : "";
     if(!e){ noMail.push(n); return; }
     if(!mails.some(x=>x.toLowerCase()===e.toLowerCase())) mails.push(e); });
+  return { mails, noMail, inOrg };
+}
+function pkApplyNotify(){
+  const { mails, noMail, inOrg } = pkPickedMails();
   const kept=(state.notifyEmails||[]).filter(e=>!inOrg.has(String(e).toLowerCase()));
   state.notifyEmails = kept.concat(mails);
   pickModal.classList.remove("show");
   save(); renderNotify();
   notifyWarn(noMail.length ? `명부에 이메일이 없어 넣지 못했습니다: ${noMail.join(", ")}` : "");
 }
-document.getElementById("notifyOrgBtn").onclick=openPickNotify;
+/* QA Closed — 조직도에 없는 사람(이메일로 직접 넣은 사람)은 그대로 두고 달라진 것만 보낸다 */
+function pkApplyQaClosed(){
+  if(!ORG || !qaC.emails){ pickModal.classList.remove("show"); return; }
+  const { mails, noMail, inOrg } = pkPickedMails(), want=mails.map(e=>e.toLowerCase());
+  pickModal.classList.remove("show");
+  qaClosedEdit(want.filter(e=>!qaC.emails.includes(e)), qaC.emails.filter(e=>inOrg.has(e) && !want.includes(e)),
+    noMail.length ? `명부에 이메일이 없어 넣지 못했습니다: ${noMail.join(", ")}` : "");
+}
+document.getElementById("notifyOrgBtn").onclick=()=>openPickNotify();
+document.getElementById("qaClosedOrgBtn").onclick=()=>{ if(qaC.emails) openPickNotify(true); };
 
 (function pkWire(){
   if(!pickModal) return;

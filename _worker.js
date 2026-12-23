@@ -15,7 +15,7 @@ const SNAPSHOT_MIN_GAP_MS = 10 * 60 * 1000;   // 히스토리 스냅샷 최소 �
  * 형식: YYYYMMDDNN (날짜 8자리 + 그날의 배포 순번 2자리). 자릿수를 줄이면 대소 비교가 깨지니
  *       앞으로도 반드시 10자리로 쓸 것. 예: 2026-08-19 세 번째 배포 → 2026081903
  * 기능이 추가/변경될 때마다 올린다. */
-const APP_BUILD = 2026122202;
+const APP_BUILD = 2026122301;
 /* ===== 호환 분기점 (2026-12-02, build 2026120215) =====================================
    [stated] "기능이 추가될 경우에는 db랑 상관 없기 때문에 작업 중인 데이터가 소실될 수 있습니다.
             그러므로, 새로고침을 해야한다고 유저들에게 알려주고 유저에게 선택권을 주었으면 합니다.
@@ -856,9 +856,67 @@ async function trelloSigOk(request, env, bodyText, callbackUrl){
 }
 const trelloCallbackUrl = (env, url) => String(env.TRELLO_CALLBACK || (url.origin + "/api/trello/webhook"));
 
+/* ===== QA 보드 Closed 알림 (2026-12-23, build 2026122301) =====
+   [stated] "QA Board에 티켓이 Closed되면 특정 인원에게 카카오 알람이 갔으면 합니다." · 받는 사람은 "추가할 수 있도록"
+   · 판정: QA 보드 카드가 **「Closed」 리스트로 옮겨진 순간**(updateCard + listAfter). 카드 보관(archive)·Resolved·이슈 아님은 아니다.
+   · 받는 사람은 app_state 의 **별도 행**(id='qa_closed', data={emails:[…]})에 둔다 — 보드 state 에 필드를 더하면
+     APP_MIN_BUILD 를 올려 전원을 강제 새로고침시켜야 하고, 웹훅마다 큰 state 를 읽게 된다.
+   · 봇 키(개인 DM)가 있을 때만 보낸다 — 단톡방 웹훅으로 퍼지지 않게(svnNotify 와 같은 규칙).
+   · 상한 12명: 웹훅 1건이 한 사람당 외부 요청 3~4건을 쓴다(무료 플랜은 요청당 50건). */
+const QA_REAL_FALLBACK = "61014a91912af68de47648fb";            // NqVTDdgX 의 실제 id (2026-12-23 확인)
+const QA_CLOSED_MAX = 12;
+async function qaRealBoardId(env){
+  const raw = trelloQaBoardId(env);
+  if(/^[0-9a-f]{24}$/i.test(raw)) return raw;
+  if(raw === "NqVTDdgX") return QA_REAL_FALLBACK;
+  if(TRELLO_ID_CACHE[raw]) return TRELLO_ID_CACHE[raw];
+  try{ const b = await trelloFetch(env, `/boards/${raw}?fields=id`); if(b && b.id) return (TRELLO_ID_CACHE[raw] = b.id); }catch(_){}
+  return raw;
+}
+const qaIsClosedList = n => String(n||"").replace(/[^A-Za-z가-힣]/g,"").toLowerCase() === "closed";
+async function qaClosedRow(env){
+  const r = await env.DB.prepare("SELECT data, version FROM app_state WHERE id='qa_closed'").first();
+  let emails = []; try{ const j = JSON.parse(r.data); if(Array.isArray(j.emails)) emails = j.emails; }catch(_){}
+  return { emails, version: r ? r.version : null };
+}
+/* 넣고 빼기 — 통째 덮어쓰기가 아니라 **더할 것·뺄 것**만 받는다(둘이 동시에 고쳐도 서로 지우지 않게) */
+async function qaClosedEdit(env, who, add, remove){
+  for(let i=0;i<4;i++){
+    const cur = await qaClosedRow(env);
+    const rm = new Set(remove);
+    const next = cur.emails.filter(e => !rm.has(e));
+    add.forEach(e => { if(!next.includes(e)) next.push(e); });
+    if(next.length > QA_CLOSED_MAX && next.length > cur.emails.length) return { err:"too-many", emails:cur.emails };
+    const data = JSON.stringify({ emails: next });
+    const res = cur.version === null
+      ? await env.DB.prepare("INSERT OR IGNORE INTO app_state (id,data,version,updated_at,updated_by) VALUES ('qa_closed',?,1,datetime('now'),?)").bind(data, who).run()
+      : await env.DB.prepare("UPDATE app_state SET data=?, version=version+1, updated_at=datetime('now'), updated_by=? WHERE id='qa_closed' AND version=?").bind(data, who, cur.version).run();
+    if(res && res.meta && res.meta.changes) return { emails: next };
+  }
+  return { err:"conflict" };
+}
+async function applyQaAction(env, act){
+  const d = (act && act.data) || {}, card = d.card || {};
+  if(!act || act.type !== "updateCard" || !d.listAfter || !card.id) return false;
+  if(!qaIsClosedList(d.listAfter.name) || qaIsClosedList(d.listBefore && d.listBefore.name)) return false;
+  if(!env.KAKAO_BOT_KEY) return false;
+  const { emails } = await qaClosedRow(env);
+  if(!emails.length) return false;
+  const mc = act.memberCreator || {}, who = mc.fullName || mc.username || "";
+  const segs = [{ text:`✅ 【QA Closed】${who ? " " + who : ""}\n`, bold:true }, { text:`${(card.name||"").trim() || "(제목 없음)"}\n`, bold:true }];
+  if(d.listBefore && d.listBefore.name) segs.push({ text:`${d.listBefore.name} → ${d.listAfter.name}\n`, color:"grey" });
+  segs.push({ text:"📋 Trello ", italic:true, color:"grey" }, { text:"[LINK]", url:`https://trello.com/c/${card.shortLink || card.id}` });
+  const text = segs.map(x=>x.text).join("");
+  let n = 0;
+  for(const email of emails){ const r = await dmKakaoOne(env, email, () => ({ text, blocks:[textBlock(segs)] })); if(r && r.ok) n++; }
+  return n > 0;
+}
+
 /* 웹훅 액션 1건 반영 */
 async function applyTrelloAction(env, act, origin){
   const type = act && act.type, d = (act && act.data) || {};
+  /* QA 보드는 Closed 알림만 — 아래 Task 동기화로 절대 흘려보내지 않는다 (2026-12-23) */
+  if(d.board && d.board.id && d.board.id === await qaRealBoardId(env)) return applyQaAction(env, act);
   /* 시네마 보드 이벤트는 따로 처리한다 — 개발 보드 규칙(리스트=마일스톤)과 섞이면 안 된다 */
   if(d.board && d.board.id && d.board.id === await cineRealBoardId(env)) return applyCineAction(env, act);
   const card = d.card || {}; if(!card.id) return false;
@@ -2611,6 +2669,29 @@ async function trelloAudit(env){
     return json({ ok:true, audit:res });
   }
 
+  /* QA Closed 알림 받는 사람 — 알림 멤버와 같은 기준(편집 권한). 웹훅 등록은 아래 마스터 전용에 있다 */
+  if(p === "/api/qa-closed" && (request.method === "GET" || request.method === "POST")){
+    const role = await effectiveRole(env, user.email);
+    if(!canEdit(role)) return json({ error:"forbidden" }, 403);
+    if(request.method === "POST"){
+      let b; try{ b = await request.clone().json(); }catch(_){ b = null; }
+      const norm = a => [...new Set((Array.isArray(a) ? a : []).map(e => String(e||"").trim().toLowerCase()).filter(Boolean))];
+      const add = norm(b && b.add), remove = norm(b && b.remove);
+      if(add.some(e => e.length > 200 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e))) return json({ error:"bad-email" }, 400);
+      const r = await qaClosedEdit(env, user.email, add, remove);
+      if(r.err) return json({ error:r.err, max:QA_CLOSED_MAX }, r.err === "too-many" ? 400 : 409);
+      return json({ ok:true, emails:r.emails });
+    }
+    /* hook: true 연결됨 / false 아직 / null 확인 못 함 */
+    let hook = null;
+    if(trelloReady(env)) try{
+      const qaId = await qaRealBoardId(env), cb = trelloCallbackUrl(env, url);
+      const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
+      hook = (hooks||[]).some(h => h && h.callbackURL === cb && h.idModel === qaId && h.active !== false);
+    }catch(_){}
+    return json({ emails:(await qaClosedRow(env)).emails, hook, kakao:!!env.KAKAO_BOT_KEY, master:isMaster(role) });
+  }
+
   /* ===== 트렐로 관리(마스터 전용) — 일괄 가져오기·웹훅은 되돌리기 어려워 부관리자에게 주지 않는다 ===== */
   if(p.startsWith("/api/trello/")){
     const role = await effectiveRole(env, user.email);
@@ -2634,7 +2715,8 @@ async function trelloAudit(env){
         out.linked = ((st.tasks)||[]).filter(t => t && t.trelloCardId).length;
         const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
         const cineId = await cineRealBoardId(env);
-        out.hooks = (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel !== cineId).map(h => ({ id:h.id, active:h.active }));
+        const qaId = await qaRealBoardId(env);
+        out.hooks = (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel !== cineId && h.idModel !== qaId).map(h => ({ id:h.id, active:h.active }));
         out.cine = { board: cineBoardId(env), hooks: (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel === cineId).map(h => ({ id:h.id, active:h.active })),
                      tasks: ((st.tasks)||[]).filter(t => t && t.track === CINE_TRACK).length };
       }catch(e){ out.error = String(e && e.message || e); }
@@ -2680,11 +2762,27 @@ async function trelloAudit(env){
         return json({ ok:true, id: made && made.id, idModel });
       }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
     }
+    /* QA 보드 — Closed 알림용 웹훅 걸기/떼기 (2026-12-23) */
+    if(p === "/api/trello/qa/hook" && (request.method === "POST" || request.method === "DELETE")){
+      if(!trelloReady(env)) return json({ error:"trello not configured" }, 400);
+      try{
+        const idModel = await qaRealBoardId(env);
+        const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
+        const mine = (hooks||[]).filter(h => h && h.callbackURL === cb && h.idModel === idModel);
+        if(request.method === "DELETE"){ for(const h of mine) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" }); return json({ ok:true, removed:mine.length }); }
+        if(mine.some(h => h.active !== false)) return json({ ok:true, already:true });
+        for(const h of mine) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" });   // 꺼진 것은 지우고 새로 건다
+        const made = await trelloFetch(env, `/webhooks/`, { method:"POST", headers:{ "content-type":"application/json" },
+          body: JSON.stringify({ description:"마일스톤 보드 · QA Closed 알림", callbackURL: cb, idModel }) });
+        return json({ ok:true, id: made && made.id, idModel });
+      }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
+    }
     if(p === "/api/trello/hook" && request.method === "DELETE"){
       try{
         const hooks = await trelloFetch(env, `/tokens/${encodeURIComponent(env.TRELLO_TOKEN)}/webhooks`);
         const cineId = await cineRealBoardId(env);             // 시네마 웹훅은 남긴다(아래 /api/trello/cine/hook 으로 따로 관리)
-        for(const h of (hooks||[])) if(h && h.callbackURL === cb && h.idModel !== cineId) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" });
+        const qaId = await qaRealBoardId(env);                 // QA Closed 알림 웹훅도 남긴다
+        for(const h of (hooks||[])) if(h && h.callbackURL === cb && h.idModel !== cineId && h.idModel !== qaId) await trelloFetch(env, `/webhooks/${h.id}`, { method:"DELETE" });
         return json({ ok:true });
       }catch(e){ return json({ error:String(e && e.message || e) }, 502); }
     }
