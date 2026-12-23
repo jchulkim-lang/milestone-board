@@ -787,15 +787,18 @@
 .ac-rm.arm{ background:#ef4444; border-color:#ef4444; color:#fff; }
 /* 승인 대기 줄 — 「승인」이라는 행동이 화면에 없어서 뭘 눌러야 할지 몰랐다 (2026-12-23, build 2026122303)
    [stated] "이 화면에서 승인을 할 수가 없습니다" · [stated] "부관리자 이상만 할 수 있도록 해주세요"
-   [stated] 2026-12-23 "요청자가 요청하면 제가 승인하는 것만 남기겠습니다" → **승인 버튼 하나만** 둔다.
-   ⚠ 「거절」은 일부러 뺐다(build 2026122307). 그래서 **요청을 지우는 길은 등급을 주는 것뿐이다** —
-     읽기 전용으로 남겨 두면 그 사람은 계속 「승인 대기」에 뜬다(드롭다운은 이미 「읽기 전용」이라
-     같은 값을 다시 골라도 change 가 안 난다). 쌓이면 그때 거절을 되살릴 것. */
+   ⚠⚠ **거절은 반드시 버튼이어야 한다** — 드롭다운에 이미 「읽기 전용」이 선택돼 있어 같은 값을 다시 골라도
+     change 가 안 난다. 버튼이 없으면 요청을 지우는 길이 **등급을 주는 것뿐**이 된다.
+     ⓘ 2026122307 에 거절을 뺐다가 **2026122308 에 되돌렸다** — [stated] "승인이랑 거절 2개가 필요한건데".
+       다시 빼지 말 것. */
 .ac-row.pend{ background:rgba(251,191,36,.07); border-left:3px solid #fbbf24; padding-left:7px; }
 .ac-ok{ flex:0 0 auto; font-size:11px; font-weight:800; padding:5px 11px; border-radius:8px;
   border:1px solid rgba(52,211,153,.55); background:rgba(52,211,153,.14); color:#6ee7b7; cursor:pointer; font-family:inherit; }
 .ac-ok:hover:not([disabled]){ background:rgba(52,211,153,.26); }
-.ac-ok[disabled]{ opacity:.4; cursor:not-allowed; }
+.ac-no{ flex:0 0 auto; font-size:11px; font-weight:700; padding:5px 10px; border-radius:8px;
+  border:1px solid var(--line); background:none; color:var(--muted); cursor:pointer; font-family:inherit; }
+.ac-no:hover:not([disabled]){ border-color:var(--accent); color:var(--text); }
+.ac-ok[disabled], .ac-no[disabled]{ opacity:.4; cursor:not-allowed; }
 body.light .ac-row.pend{ background:rgba(245,158,11,.1); }
 body.light .ac-ok{ color:#047857; border-color:rgba(5,150,105,.5); background:rgba(5,150,105,.12); }
 .ac-empty{ font-size:11.5px; color:var(--dim); padding:8px 4px; }
@@ -838,6 +841,10 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
       const ap=e.target.closest("[data-approve]");
       if(ap){ ap.disabled=true; acMsg("승인하는 중…");
         await acGrant(ap.dataset.approve, "editor", `${ap.dataset.who} 님의 요청을 승인했습니다`); return; }
+      /* 거절 — 읽기 전용 그대로 두고 요청 표시만 지운다. ⚠ 제외(명단에서 빼기)와 다른 것이다. */
+      const dn=e.target.closest("[data-deny]");
+      if(dn){ dn.disabled=true; acMsg("처리하는 중…");
+        await acGrant(dn.dataset.deny, "viewer", `${dn.dataset.who} 님의 요청을 거절했습니다 — 읽기 전용 그대로입니다`); return; }
       const rm=e.target.closest("[data-remove]"); if(!rm) return;
       /* 두 번 눌러야 나간다 — 한 번은 확인, 두 번째가 실행. (alert/confirm 은 쓰지 않는다) */
       if(rm.dataset.arm !== "1"){
@@ -909,6 +916,7 @@ body.light .ac-rm{ color:#b91c1c; } body.light .ac-msg.err{ color:#b91c1c; } bod
       /* 승인 대기 줄에만 — 드롭다운을 바꾸는 게 승인이라는 걸 화면이 말해 주지 않았다 */
       const act = (pend && canApprove)
         ? `<button class="ac-ok" data-approve="${em}" data-who="${nm}" title="요청을 승인합니다 — 등급은 옆 드롭다운으로 따로 옮깁니다">\u2713 승인</button>`
+          + `<button class="ac-no" data-deny="${em}" data-who="${nm}" title="읽기 전용 그대로 두고 요청 표시만 지웁니다 — 명단에서 빼지 않습니다">거절</button>`
         : "";
       return `<div class="ac-row${pend?" pend":""}"><span class="ac-nm">${nm}</span><span class="ac-em">${em}</span>${act}`
         + (locked

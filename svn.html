@@ -255,12 +255,12 @@ body.nohist .right{display:none}
 .hb2{display:grid;grid-template-columns:20px 1fr auto;gap:6px;align-items:center;margin:5px 0} .hb2 .rk{color:var(--muted);text-align:right} .hb2 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sttbl tbody tr[data-pick]{cursor:pointer}
 /* 사람 목록 오른쪽 (build 2026122306) */
-.stp{height:92vh}
-.stgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 430px}
+.stp{height:96vh;width:98vw !important;max-height:96vh !important} #statMask{padding:1vh 1vw}
+.stgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 430px} @media (min-width:1700px){ .stgrid{grid-template-columns:minmax(0,1fr) 480px} }
 .stleft{overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .stright{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel2)}
 .stcols2{display:grid;grid-template-columns:1fr 1.5fr;gap:14px} .bkwrap .sttbl th,.bkwrap .sttbl td{padding:5px 5px;font-size:12px} .stbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);min-width:0} .stbox h4{margin:0 0 8px;font-size:13px}
-.bkwrap{overflow:auto;max-height:300px} .stbox .hb{grid-template-columns:minmax(0,1.5fr) 1fr auto} .stbox .hb .nm{white-space:normal;line-height:1.3}
+.bkwrap{overflow:auto;max-height:40vh} .stbox .hb{grid-template-columns:minmax(0,1.5fr) 1fr auto} .stbox .hb .nm{white-space:normal;line-height:1.3}
 .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
 .pph{padding:12px 14px 6px;border-bottom:1px solid var(--line)} .pph h4{margin:0 0 8px;font-size:14px} .pph h4 b{font-size:18px;color:var(--accent)}
 .pptools{display:flex;align-items:center;gap:8px} .pptools input{flex:0 1 150px;min-width:90px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font:inherit;font-size:12.5px}
@@ -879,7 +879,7 @@ function renderStats(){
   { const l=$("#stPeople"); if(l) l.scrollTop=keepScroll; }
 }
 function statChart(groups, by, val){
-  const W=760, H=200, L=30, R=6, T=14, B=26;
+  const W=Math.round(Math.max(600, Math.min(2000, innerWidth*0.98 - (innerWidth>1000?430:0) - 70))), H=Math.round(Math.max(200, Math.min(300, innerHeight*0.26))), L=30, R=6, T=14, B=26;
   const n=Math.max(1,groups.length), max=Math.max(1,...groups.map(val));
   const step=Math.max(1,Math.ceil(max/4)), top=step*4;
   const pw=W-L-R, ph=H-T-B, slot=pw/n, bw=Math.max(2,Math.min(42,slot-3));
