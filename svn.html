@@ -924,9 +924,10 @@ function bucketTable(groups, by){
 }
 function deptBox(people, sel, by){
   const m=new Map(); people.forEach(p=>{ const d=p.dept||"(부서 없음)"; const x=m.get(d)||{ppl:0,n:0}; x.ppl++; x.n+=p.n; m.set(d,x); });
-  const list=[...m.entries()].sort((a,b)=>b[1].ppl-a[1].ppl || b[1].n-a[1].n), mx=Math.max(1,...list.map(x=>x[1].ppl));
-  return `<h4>부서별 신청 인원${sel?` <span class="mut">· ${E(bucketLabel(sel.k,by))}</span>`:""}</h4>
-    ${list.map(([d,x])=>`<div class="hb"><span class="nm" title="${E(d)}">${E(d)}</span><span class="tr"><i style="width:${x.ppl/mx*100}%"></i></span><span class="ct2"><b>${x.ppl}명</b> · ${x.n}건</span></div>`).join("")}`;
+  /* [stated] 2026-12-23 "부서별 신청 인원은 명수가 아니라, 건으로 순위를 매기고 동일할 경우에 인원수가 많은 순" */
+  const list=[...m.entries()].sort((a,b)=>b[1].n-a[1].n || b[1].ppl-a[1].ppl || a[0].localeCompare(b[0])), mx=Math.max(1,...list.map(x=>x[1].n));
+  return `<h4>부서별 신청 건수${sel?` <span class="mut">· ${E(bucketLabel(sel.k,by))}</span>`:""}</h4>
+    ${list.map(([d,x])=>`<div class="hb"><span class="nm" title="${E(d)}">${E(d)}</span><span class="tr"><i style="width:${x.n/mx*100}%"></i></span><span class="ct2"><b>${x.n}건</b> · ${x.ppl}명</span></div>`).join("")}`;
 }
 
 async function doAction(a, btn){
